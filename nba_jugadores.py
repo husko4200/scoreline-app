@@ -2023,7 +2023,8 @@ def _datos_rival(equipo, rival, sede, fecha, jugador):
         bajas_riv = fe._bajas_hoy(e_riv["id"], e_riv["nombre"])
         bajas_eq = fe._bajas_hoy(e_mio["id"], e_mio["nombre"]) if e_mio else None
     propias = [b for b in (bajas_eq or []) if str(b.get("Jugador", "")).strip().lower() != str(jugador).strip().lower()]
-    return {"fr": fr, "ritmo": ritmo, "bajas": list(bajas_riv or []), "bajas_equipo": propias}
+    return {"fr": fr, "ritmo": ritmo, "bajas": list(bajas_riv or []), "bajas_equipo": propias,
+            "margen": pr.get("margen") if pr else None}
 
 
 def _factor_stat(fr, stat, series):
@@ -2064,6 +2065,147 @@ def _ficha_vacia(por_id):
     series = {c: [0.0] * 10 for c in ("PTS", "REB", "AST", "REB+AST", "PTS+REB", "PTS+AST", "P+R+A", "3PM", "STL", "BLK")}
     ficha_linea.render(nombre="Elige un jugador", foto_url=ficha_linea.SILUETA, contexto="sin partidos · todo en 0",
                        series=series, key="fl_0", buscador=lambda: _buscador_linea(por_id, [], 0, opciones))
+
+
+_CSS_PALIZA = """
+<style>
+.sl-pal-card {
+    background: linear-gradient(155deg, #16123B 0%, #1E1A4D 100%);
+    border: 1px solid rgba(167, 139, 250, 0.24);
+    border-radius: 16px;
+    padding: 18px 20px;
+    margin: 12px 0 14px;
+    text-align: center;
+    color: #F8FAFC;
+    box-shadow: 0 14px 32px -14px rgba(9, 6, 28, 0.55);
+}
+.sl-pal-kicker {
+    font-size: 0.70rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #94A3B8;
+    margin-bottom: 6px;
+}
+.sl-pal-val {
+    font-size: 1.55rem;
+    font-weight: 800;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 6px;
+}
+.sl-pal-val.alto { color: #F87171; }
+.sl-pal-val.mod { color: #FBBF24; }
+.sl-pal-val.bajo { color: #4ADE80; }
+.sl-pal-sub {
+    font-size: 0.78rem;
+    color: #CBD5E1;
+    margin-bottom: 10px;
+}
+.sl-pal-comp {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 0.84rem;
+    color: #E2E8F0;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    padding: 7px 14px;
+    margin-bottom: 10px;
+    font-variant-numeric: tabular-nums;
+}
+.sl-pal-comp b { color: #FFFFFF; font-weight: 800; }
+.sl-pal-nota {
+    font-size: 0.76rem;
+    color: #94A3B8;
+    line-height: 1.4;
+    max-width: 640px;
+    margin: 0 auto;
+}
+</style>
+"""
+
+
+def _riesgo_paliza_html(eq: str, ctx: dict, hist: list, clave_stat: str = "PTS") -> str:
+    """Construye la tarjeta profesional de Riesgo de Paliza combinando el modelo del próximo partido y su historial."""
+    import nba_hoy
+
+    esc = html.escape
+    stat = clave_stat if clave_stat in NOMBRES else "PTS"
+    etq_stat = {"PTS": "pts", "REB": "reb", "AST": "ast", "MIN": "min", "3PM": "3P"}.get(stat, stat.lower())
+
+    # 1. Separar su historial reciente (últimos 20 partidos con marcador) en palizas (15+) vs partidos parejos
+    pal_vals, par_vals = [], []
+    for g in hist[:20]:
+        mios, rival_pts = _marcador(g)
+        v = g.get(stat)
+        if mios is None or v is None:
+            continue
+        if abs(mios - rival_pts) >= 15:
+            pal_vals.append(float(v))
+        else:
+            par_vals.append(float(v))
+
+    # 2. Probabilidad de paliza según el modelo del próximo partido (si hay rival y sede en calendario)
+    margen = None
+    if ctx.get("rival") and ctx.get("sede") in ("Local", "Visita"):
+        try:
+            d_riv = _datos_rival(eq, ctx["rival"], ctx["sede"], ctx.get("fecha"), "")
+            if d_riv:
+                margen = d_riv.get("margen")
+        except Exception:
+            margen = None
+
+    if margen is not None:
+        p_pal = round(nba_hoy._prob_paliza(margen) * 100)
+        fav = eq if ((ctx["sede"] == "Local" and margen >= 0) or (ctx["sede"] == "Visita" and margen < 0)) else ctx["rival"]
+        sub_txt = f"{esc(fav)} favorito por {abs(margen):.1f} · según el modelo · diferencia de 15+"
+    elif pal_vals or par_vals:
+        tot_n = len(pal_vals) + len(par_vals)
+        p_pal = round(100 * len(pal_vals) / max(tot_n, 1))
+        sub_txt = f"Frecuencia histórica en sus últimos {tot_n} partidos · diferencia de 15+"
+    else:
+        return ""
+
+    if p_pal >= 35:
+        nivel, cls = "Alto", "alto"
+    elif p_pal >= 20:
+        nivel, cls = "Moderado", "mod"
+    else:
+        nivel, cls = "Bajo", "bajo"
+
+    comp_html = ""
+    if pal_vals and par_vals:
+        prom_pal = sum(pal_vals) / len(pal_vals)
+        prom_par = sum(par_vals) / len(par_vals)
+        comp_html = (
+            f'<div class="sl-pal-comp">'
+            f'<span>En sus palizas: <b>{prom_pal:.1f}</b> {esc(etq_stat)} de promedio ({len(pal_vals)})</span>'
+            f'<span style="opacity:.45;">·</span>'
+            f'<span>en partidos parejos: <b>{prom_par:.1f}</b> ({len(par_vals)})</span>'
+            f'</div>'
+        )
+    elif par_vals:
+        prom_par = sum(par_vals) / len(par_vals)
+        comp_html = (
+            f'<div class="sl-pal-comp">'
+            f'<span>Sin palizas recientes · en partidos parejos: <b>{prom_par:.1f}</b> {esc(etq_stat)} ({len(par_vals)})</span>'
+            f'</div>'
+        )
+
+    nota = "Si el partido se decide pronto, los titulares suelen jugar menos en el último cuarto: riesgo para «más de»."
+    return (
+        f'<div class="sl-pal-card">'
+        f'  <div class="sl-pal-kicker">RIESGO DE PALIZA</div>'
+        f'  <div class="sl-pal-val {cls}">{p_pal}% · {nivel}</div>'
+        f'  <div class="sl-pal-sub">{sub_txt}</div>'
+        f'  {comp_html}'
+        f'  <div class="sl-pal-nota">{nota}</div>'
+        f'</div>'
+    )
 
 
 def _autoanalisis_ventanas(nombre, hist_vs, pid, es_pro):
@@ -2244,6 +2386,11 @@ def render():
                         partidos=_partidos_contexto(ultimos, _titulares_con_aviso(pid, ultimos)),
                         proximo=_proximo_rival(n, eq, prep_sim["ctx"], series))
                     _autoanalisis_ventanas(n, hist_vs, pid, True)
+                    _clave_pal = st.session_state.get(f"fl_{idx}_stat", "PTS")
+                    _html_pal = _riesgo_paliza_html(eq, prep_sim["ctx"], hist, _clave_pal)
+                    if _html_pal:
+                        st.markdown(_CSS_PALIZA, unsafe_allow_html=True)
+                        st.markdown(_html_pal, unsafe_allow_html=True)
                     if rival_sel and len(ultimos) < 10:
                         st.caption(f"Solo hay {len(ultimos)} partido(s) de {n} contra {EQUIPOS_NBA.get(rival_sel, rival_sel)} "
                                    "en las temporadas elegidas; agrega más temporadas arriba para tener más muestra.")
@@ -2263,6 +2410,11 @@ def render():
                         historico={"PTS": [float(g.get("PTS") or 0) for g in reversed(hist_vs[:5])]},
                         detalles=detalles_tt)
                     _autoanalisis_ventanas(n, hist_vs, pid, False)
+                    _ctx_free = _contexto_rival(eq, rival_sel)
+                    _html_pal_f = _riesgo_paliza_html(eq, _ctx_free, hist, "PTS")
+                    if _html_pal_f:
+                        st.markdown(_CSS_PALIZA, unsafe_allow_html=True)
+                        st.markdown(_html_pal_f, unsafe_allow_html=True)
                     planes.bloque_pro(
                         "Simulación de stats vs rival reciente y métricas completas",
                         "La simulación contra el próximo rival, ventanas de 10/15/20 partidos y estadísticas avanzadas están disponibles en ScoreLine Pro.",
