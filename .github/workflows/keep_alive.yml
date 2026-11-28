@@ -1,30 +1,56 @@
 name: Keep Streamlit Alive
 
-# Hace un ping cada 20 minutos (entre las 06:00 y las 03:00 UTC)
-# para que Streamlit Community Cloud nunca duerma la app.
+# Simula una visita real con navegador headless (Playwright) cada 20 minutos.
+# Esto establece la conexión WebSocket con Streamlit igual que un usuario real,
+# evitando que la app entre en modo sleep.
 on:
   schedule:
-    # Cada 20 minutos, 24/7
-    - cron: '*/20 * * * *'
-  workflow_dispatch:   # también se puede lanzar manualmente desde GitHub
+    - cron: '*/20 * * * *'   # cada 20 minutos, 24/7
+  workflow_dispatch:          # también lanzable a mano desde la pestaña Actions
 
 jobs:
-  ping:
+  visita:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
-      - name: Ping ScoreLine Streamlit
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Instalar Playwright (solo Chromium)
+        run: npm install playwright-core @playwright/browser-chromium
+
+      - name: Simular visita a ScoreLine
         run: |
-          echo "Pinging ScoreLine at $(date -u)"
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-            --max-time 25 \
-            --retry 2 \
-            --retry-delay 5 \
-            -A "ScoreLine-KeepAlive/1.0" \
-            "https://scoreline.streamlit.app/?embed=true")
-          echo "HTTP status: $STATUS"
-          if [ "$STATUS" -ge 200 ] && [ "$STATUS" -lt 400 ]; then
-            echo "✅ App respondió correctamente."
-          else
-            echo "⚠️  App devolvió $STATUS — puede estar despertando."
-          fi
+          node - <<'EOF'
+          const { chromium } = require('playwright-core');
+
+          (async () => {
+            const URL = 'https://scoreline.streamlit.app/?embed=true';
+            console.log(`[${new Date().toISOString()}] Abriendo ScoreLine…`);
+
+            const browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+            const page = await browser.newPage();
+
+            // Simular un navegador real con viewport y user-agent
+            await page.setViewportSize({ width: 390, height: 844 });
+            await page.setExtraHTTPHeaders({ 'Accept-Language': 'es-AR,es;q=0.9' });
+
+            try {
+              // Cargar la página y esperar a que Streamlit conecte el WebSocket
+              await page.goto(URL, { waitUntil: 'networkidle', timeout: 60000 });
+
+              // Esperar 8 segundos para que la sesión quede registrada
+              await page.waitForTimeout(8000);
+
+              const title = await page.title();
+              console.log(`✅ Visita completada. Título: "${title}"`);
+            } catch (err) {
+              console.log(`⚠️  Tiempo de carga excedido (app despertando): ${err.message}`);
+              // Aunque falle, la petición ya llegó y Streamlit registra la actividad
+            } finally {
+              await browser.close();
+            }
+          })();
+          EOF
