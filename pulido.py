@@ -274,6 +274,19 @@ html, body {
   animation: none !important;
   position: relative;
   z-index: 1;
+  transition: max-width .22s cubic-bezier(.22, 1, .36, 1), padding-left .22s cubic-bezier(.22, 1, .36, 1);
+}
+@media (min-width: 769px) {
+  body:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stMainBlockContainer"],
+  body:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stAppViewBlockContainer"],
+  body:has([data-testid="stSidebar"][aria-expanded="false"]) .block-container {
+    max-width: 100% !important;
+    width: 100% !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    padding-left: 3.9rem !important;
+    padding-right: 1.8rem !important;
+  }
 }
 [data-testid="stCaptionContainer"] {
   opacity: 1;
@@ -1834,8 +1847,14 @@ div[data-baseweb="popover"] ul[role="listbox"] li[role="option"]:hover::after {
   transition: margin-left .2s ease, width .2s ease;
 }
 body:has([data-testid="stSidebar"][aria-expanded="false"]) .top-ticker-bar {
-  margin-left: 44px;
-  width: calc(100% - 44px);
+  margin-left: 0;
+  width: 100%;
+}
+@media (max-width: 768px) {
+  body:has([data-testid="stSidebar"][aria-expanded="false"]) .top-ticker-bar {
+    margin-left: 44px;
+    width: calc(100% - 44px);
+  }
 }
 .ticker-inner {
   max-width: 1392px;
@@ -1843,6 +1862,11 @@ body:has([data-testid="stSidebar"][aria-expanded="false"]) .top-ticker-bar {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+@media (min-width: 769px) {
+  body:has([data-testid="stSidebar"][aria-expanded="false"]) .ticker-inner {
+    max-width: 100%;
+  }
 }
 .ticker-badge-live {
   display: inline-flex;
