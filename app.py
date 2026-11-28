@@ -335,6 +335,7 @@ st.sidebar.markdown('<div class="sl-sb-sep"></div>', unsafe_allow_html=True)
 planes.insignia_sidebar()   # tarjeta Pro dorada (gratis) o insignia Pro dorada
 st.sidebar.markdown('<div class="sl-sb-sep"></div>', unsafe_allow_html=True)
 auth.perfil_sidebar()
+auth.mostrar_anuncio("sidebar")
 if auth.es_admin():
     if st.sidebar.button(
         "🛠️ Estado de fuentes" + (" (activo)" if seccion == DIAGNOSTICO else ""),
@@ -571,6 +572,9 @@ if _cambio_seccion:
 _pg_slug = _ETIQUETAS_MENU.get(seccion, "diag").lower().replace(" ", "_")
 with st.container(key=f"sl_pg_{_pg_slug}"):
     PAGINAS[seccion]()
+
+if not _modal_abierto and seccion != DIAGNOSTICO:
+    auth.mostrar_anuncio("banner")
 
 if not _modal_abierto and seccion == INICIO:
     auth.barra_superior()

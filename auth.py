@@ -9,6 +9,7 @@ Permite:
 - Panel de administración para activar clientes con fechas de vencimiento.
 """
 import hashlib
+from html import escape as _esc
 import json
 import os
 import secrets
@@ -400,30 +401,141 @@ _CSS_AUTH = """
     margin: 0 auto 1.4rem;
     line-height: 1.5;
 }
-/* Banner de anuncios para usuarios gratis */
+/* Banner de anuncios inteligente para usuarios gratuitos (se oculta en PRO) */
 .ad-banner {
-    background: linear-gradient(90deg, #F8FAFC 0%, #EEF2F6 100%);
-    border: 1px dashed #CBD5E1;
-    border-radius: 12px;
-    padding: 0.9rem 1.2rem;
-    margin: 1rem 0;
+    background: linear-gradient(135deg, #F8FAFC 0%, #EEF2FF 100%);
+    border: 1px solid rgba(99, 102, 241, 0.22);
+    border-radius: 14px;
+    padding: 0.95rem 1.2rem;
+    margin: 1.25rem 0 0.75rem;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
+    box-shadow: 0 4px 16px -6px rgba(15, 23, 42, 0.08);
+    transition: border-color 0.2s cubic-bezier(.22, 1, .36, 1), box-shadow 0.2s cubic-bezier(.22, 1, .36, 1);
 }
-.ad-text {
-    font-size: 0.82rem;
-    color: #64748B;
+.ad-banner:hover {
+    border-color: rgba(79, 70, 229, 0.42);
+    box-shadow: 0 8px 22px -8px rgba(79, 70, 229, 0.16);
+}
+.ad-info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+}
+.ad-head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
 }
 .ad-tag {
-    font-size: 0.68rem;
+    font-size: 0.64rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    background: rgba(79, 70, 229, 0.10);
+    color: #4338CA;
+    border: 1px solid rgba(79, 70, 229, 0.20);
+    padding: 0.14rem 0.5rem;
+    border-radius: 999px;
+}
+.ad-title {
+    font-size: 0.92rem;
     font-weight: 700;
-    background: #E2E8F0;
+    color: #0F172A;
+}
+.ad-text {
+    font-size: 0.80rem;
     color: #475569;
-    padding: 0.15rem 0.45rem;
-    border-radius: 4px;
-    margin-right: 0.4rem;
+    line-height: 1.4;
+}
+.ad-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.35rem;
+    flex-shrink: 0;
+}
+.ad-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    background: linear-gradient(135deg, #4F46E5 0%, #6366F1 100%);
+    color: #FFFFFF !important;
+    text-decoration: none !important;
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 0.48rem 0.95rem;
+    border-radius: 10px;
+    white-space: nowrap;
+    box-shadow: 0 4px 12px -3px rgba(79, 70, 229, 0.45);
+    transition: transform 0.18s cubic-bezier(.22, 1, .36, 1), filter 0.18s ease;
+}
+.ad-cta:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.06);
+}
+.ad-pro-note {
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: #64748B;
+    white-space: nowrap;
+}
+/* Tarjeta de anuncio dark-aware para el sidebar */
+.ad-sidebar {
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.05) 0%, rgba(99, 102, 241, 0.08) 100%);
+    border: 1px solid rgba(167, 139, 250, 0.24);
+    border-radius: 12px;
+    padding: 0.85rem 0.9rem;
+    margin: 0.75rem 0 0.5rem;
+    text-align: left;
+}
+.ad-sidebar .ad-tag {
+    background: rgba(167, 139, 250, 0.16);
+    color: #DDD6FE;
+    border-color: rgba(167, 139, 250, 0.30);
+    display: inline-block;
+    margin-bottom: 0.45rem;
+}
+.ad-sidebar .ad-title {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: #F8FAFC;
+    margin-bottom: 0.25rem;
+}
+.ad-sidebar .ad-text {
+    font-size: 0.74rem;
+    color: #CBD5E1;
+    margin-bottom: 0.65rem;
+}
+.ad-sidebar .ad-cta {
+    width: 100%;
+    justify-content: center;
+    padding: 0.45rem 0.8rem;
+    font-size: 0.76rem;
+}
+.ad-sidebar .ad-pro-note {
+    display: block;
+    text-align: center;
+    color: #94A3B8;
+    margin-top: 0.45rem;
+    font-size: 0.66rem;
+}
+@media (max-width: 768px) {
+    .ad-banner {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 0.9rem 1rem;
+    }
+    .ad-actions {
+        width: 100%;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
 }
 [data-testid="stHorizontalBlock"]:has(.sl-auth-status) {
     background: #FFFFFF;
@@ -655,33 +767,93 @@ def tarjeta_bloqueo_pro(herramienta: str = "esta herramienta", descripcion: str 
             st.rerun()
 
 
+# Configuración por defecto de espacios publicitarios (se puede sobreescribir en st.secrets["ANUNCIOS"])
+_ANUNCIOS_DEFAULT = {
+    "banner": {
+        "activo": True,
+        "badge": "Patrocinado",
+        "titulo": "Espacio disponible para patrocinadores deportivos",
+        "descripcion": "Promociona tu casa de apuestas, tipster o marca deportiva frente a usuarios activos.",
+        "cta": "Anunciarse aquí",
+        "url": "",
+    },
+    "sidebar": {
+        "activo": True,
+        "badge": "Patrocinado",
+        "titulo": "Tu marca deportiva aquí",
+        "descripcion": "Banner fijo visible para usuarios gratuitos.",
+        "cta": "Espacio disponible",
+        "url": "",
+    },
+}
+
+
+def _obtener_anuncio(formato: str) -> dict | None:
+    """Obtiene la configuración del anuncio desde st.secrets['ANUNCIOS'] o usa los valores por defecto."""
+    base = dict(_ANUNCIOS_DEFAULT.get(formato, _ANUNCIOS_DEFAULT["banner"]))
+    try:
+        sec = st.secrets.get("ANUNCIOS", None)
+        if sec and formato in sec:
+            custom = sec[formato]
+            for k in ("activo", "badge", "titulo", "descripcion", "cta", "url"):
+                if k in custom:
+                    base[k] = custom[k]
+    except Exception:
+        pass
+    if not base.get("activo", True):
+        return None
+    return base
+
+
 def mostrar_anuncio(formato: str = "banner"):
     """Si el usuario es PRO o Admin, NUNCA muestra anuncios. Si es gratuito, muestra el espacio publicitario."""
     try:
         if es_pro():
             return  # Sin anuncios para usuarios de pago
 
+        cfg = _obtener_anuncio(formato)
+        if not cfg:
+            return
+
+        badge = _esc(str(cfg.get("badge", "Patrocinado")))
+        titulo = _esc(str(cfg.get("titulo", "")))
+        desc = _esc(str(cfg.get("descripcion", "")))
+        cta = _esc(str(cfg.get("cta", "Ver más")))
+        url = str(cfg.get("url", "") or "").strip()
+
+        if url and (url.startswith("https://") or url.startswith("http://") or url.startswith("mailto:")):
+            cta_html = f'<a class="ad-cta" href="{_esc(url)}" target="_blank" rel="noopener noreferrer sponsored">{cta} &rarr;</a>'
+        else:
+            cta_html = f'<span class="ad-cta" style="opacity:0.9;cursor:default;">{cta}</span>'
+
         if formato == "sidebar":
             st.sidebar.markdown(
-                """
-                <div style="background: #F1F5F9; border: 1px dashed #94A3B8; border-radius: 10px; padding: 0.8rem; text-align: center; margin: 1rem 0;">
-                    <span style="font-size: 0.65rem; font-weight: 700; color: #64748B; background: #E2E8F0; padding: 0.1rem 0.4rem; border-radius: 4px;">PUBLICIDAD</span>
-                    <div style="font-size: 0.8rem; font-weight: 700; color: #1E293B; margin: 0.4rem 0;">Tu Anuncio Aquí</div>
-                    <div style="font-size: 0.7rem; color: #64748B;">Espacio disponible para patrocinadores deportivos.</div>
-                    <div style="font-size: 0.68rem; color: #4F46E5; margin-top: 0.4rem; font-weight: 600;">Pasa a PRO para no ver anuncios</div>
+                f"""
+                <div class="ad-sidebar">
+                    <span class="ad-tag">{badge}</span>
+                    <div class="ad-title">{titulo}</div>
+                    <div class="ad-text">{desc}</div>
+                    {cta_html}
+                    <span class="ad-pro-note">Sin anuncios con ScoreLine Pro</span>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
         else:
             st.markdown(
-                """
+                f"""
                 <div class="ad-banner">
-                    <div>
-                        <span class="ad-tag">ANUNCIO</span>
-                        <span class="ad-text">¿Quieres anunciar tu canal de apuestas o marca deportiva aquí? Contáctanos para publicidad.</span>
+                    <div class="ad-info">
+                        <div class="ad-head">
+                            <span class="ad-tag">{badge}</span>
+                            <span class="ad-title">{titulo}</span>
+                        </div>
+                        <div class="ad-text">{desc}</div>
                     </div>
-                    <span style="font-size: 0.74rem; font-weight: 700; color: #4F46E5; white-space: nowrap;">⚡ Eliminar anuncios con PRO</span>
+                    <div class="ad-actions">
+                        {cta_html}
+                        <span class="ad-pro-note">Sin anuncios con ScoreLine Pro</span>
+                    </div>
                 </div>
                 """,
                 unsafe_allow_html=True,
