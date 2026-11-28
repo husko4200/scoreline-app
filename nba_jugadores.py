@@ -2143,7 +2143,7 @@ def render():
     # quitar al jugador, no aparecen ni desaparecen elementos encima de las pestañas (si eso cambia, Streamlit las
     # reinicia y te devuelve a la primera). Las pestañas se crean ya; su contenido se llena más abajo.
     avisos = st.container()
-    tab_linea, tab_part = st.tabs(["🎯 Línea y tendencia", "🗓️ Partidos (reciente → pasado)"])
+    tab_linea, tab_part, tab_ficha = st.tabs(["🎯 Línea y tendencia", "🗓️ Partidos (reciente → pasado)", "🪪 Ficha y carrera"])
 
     # El buscador de jugadores (hasta 4 en Pro, 1 en Gratis) vive en la pestaña de partidos
     with tab_part:
@@ -2165,6 +2165,8 @@ def render():
             _ficha_vacia(por_id)
         with tab_part:
             st.info("Elige al menos un jugador para ver sus partidos.")
+        with tab_ficha:
+            st.info("Elige al menos un jugador en «Partidos» para ver su ficha, carrera y traspasos.")
         return
     if not temporadas:
         avisos.warning("Elige al menos una temporada.")
@@ -2302,3 +2304,11 @@ def render():
                     st.session_state["jug_elegidos_modal"] = list(elegidos)   # y el buscador, con los jugadores actuales
                     _abrir_tabla_grande(por_id, temporadas, playoffs, clave)
                 _lado_a_lado(nombres, [r for r in recortados], clave, NOMBRES[clave], ids=elegidos, equipos=equipos)
+
+    # ---- Ficha, carrera y traspasos ----
+    with tab_ficha:
+        import ficha_jugador
+        pest_f = st.tabs([f"👤 {n}" for n in nombres]) if len(elegidos) > 1 else [st.container()]
+        for pf, pid, n, eq in zip(pest_f, elegidos, nombres, equipos):
+            with pf:
+                ficha_jugador.render(pid, nombre_fallback=n, equipo_fallback=eq)
