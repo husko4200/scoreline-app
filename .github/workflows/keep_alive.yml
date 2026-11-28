@@ -5,7 +5,7 @@ name: Keep Streamlit Alive
 # evitando que la app entre en modo sleep.
 on:
   schedule:
-    - cron: '*/20 * * * *'   # cada 20 minutos, 24/7
+    - cron: '0 * * * *'    # cada hora, 24/7 (≈ 72 min/día · 30 días = 2160 min/mes, dentro del límite gratuito)
   workflow_dispatch:          # también lanzable a mano desde la pestaña Actions
 
 jobs:
