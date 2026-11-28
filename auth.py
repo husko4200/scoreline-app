@@ -597,6 +597,7 @@ def barra_superior():
             else:
                 if st.button("Iniciar sesión / Registrarse", type="primary", key="top_login", use_container_width=True):
                     st.session_state[MODAL_KEY] = True
+                    st.rerun()
 
         # Si se pulsa el botón, mostrar formulario desplegable
         if st.session_state.get(MODAL_KEY, False):
@@ -606,14 +607,15 @@ def barra_superior():
 
 
 def dialogo_autenticacion():
-    """Ventana elegante de inicio de sesión, registro gratuito y plan Pro."""
-    with st.expander("ScoreLine · Acceso a tu cuenta", expanded=True):
+    """Vista enfocada de inicio de sesión, registro gratuito y plan Pro."""
+    st.markdown(_CSS_AUTH, unsafe_allow_html=True)
+    with st.container(border=True):
         st.markdown(
-            '<div style="background:#F8FAFC;border:1px solid #E2E8F0;border-left:3px solid #4F46E5;'
-            'border-radius:10px;padding:9px 14px;margin-bottom:8px;font-size:.83rem;color:#334155;">'
-            '<b style="color:#0F172A;">Bienvenido a ScoreLine</b> · '
+            '<div style="text-align:center;margin-bottom:8px;">'
+            '<div style="font-size:1.15rem;font-weight:800;color:#0F172A;letter-spacing:-0.02em;">ScoreLine · Acceso a tu cuenta</div>'
+            '<div style="font-size:.82rem;color:#64748B;margin-top:3px;">'
             'Guarda tus equipos favoritos, sigue marcadores en vivo y accede a proyecciones avanzadas.'
-            '</div>',
+            '</div></div>',
             unsafe_allow_html=True,
         )
         t1, t2, t3 = st.tabs(["Iniciar sesión", "Crear cuenta gratis", "ScoreLine Pro"])
@@ -704,7 +706,7 @@ def dialogo_autenticacion():
                 unsafe_allow_html=True,
             )
             st.caption("👉 ¿Listo para activarlo? Inicia sesión o crea tu cuenta gratis y elige el plan Pro.")
-        if st.button("Cerrar ventana", key="cerrar_modal"):
+        if st.button("← Volver a ScoreLine", key="cerrar_modal", use_container_width=True):
             st.session_state[MODAL_KEY] = False
             st.rerun()
 

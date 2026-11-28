@@ -525,9 +525,37 @@ PAGINAS = {
     DIAGNOSTICO: diagnostico.pagina_diagnostico,
 }
 
-# Si se solicitó abrir el login o no estamos en Inicio, mostrar barra superior arriba; en Inicio va debajo del panel principal.
+# Si se solicitó abrir el login, ocultar todo lo de alrededor y dejar solo la vista enfocada de acceso.
 _modal_abierto = st.session_state.get(auth.MODAL_KEY, False)
-if _modal_abierto or seccion != INICIO:
+if _modal_abierto:
+    st.markdown(
+        """
+        <style>
+        [data-testid="stSidebar"],
+        [data-testid="stSidebarCollapsedControl"],
+        [data-testid="collapsedControl"],
+        [data-testid="stHeader"],
+        .pl-dock,
+        [class*="st-key-sl_mob_bar"],
+        [class*="st-key-sl_pulse"],
+        .sl-pulse-wrap,
+        .sl-pulse-bar {
+            display: none !important;
+        }
+        [data-testid="stMainBlockContainer"] {
+            max-width: 480px !important;
+            margin: 0 auto !important;
+            padding-top: 1.4rem !important;
+            padding-bottom: 2rem !important;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+    auth.dialogo_autenticacion()
+    st.stop()
+
+if seccion != INICIO:
     auth.barra_superior()
 
 # Si un diálogo solicitó abrir el modal Pro, se abre aquí fuera de cualquier otro diálogo.
