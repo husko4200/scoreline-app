@@ -531,6 +531,7 @@ def _parsear_estadisticas_y_alineacion(resumen_json, m):
                     "nom": nom,
                     "pos": pos,
                     "dorsal": dorsal,
+                    "foto": (info_a.get("headshot") or {}).get("href") or "",
                     "stats": " · ".join(partes) if partes else ("DNP" if ath.get("didNotPlay") else ""),
                 }
                 if ath.get("starter"):
@@ -651,41 +652,8 @@ def _mostrar_detalle_partido(m, permitir_gratis: bool = False):
             st.info("Las estadísticas en vivo estarán disponibles en cuanto comience el partido.")
 
     with tab_alin:
-        alin_h = parsed["alineaciones"].get("h")
-        alin_a = parsed["alineaciones"].get("a")
-        if (alin_h and (alin_h["titulares"] or alin_h["suplentes"])) or (alin_a and (alin_a["titulares"] or alin_a["suplentes"])):
-            ca1, ca2 = st.columns(2)
-            for col_a, eq_inf, alin in ((ca1, h, alin_h), (ca2, a, alin_a)):
-                with col_a:
-                    form_txt = f" · `{alin['formacion']}`" if alin and alin.get("formacion") else ""
-                    st.markdown(f"**{eq_inf['nombre']}**{form_txt}")
-                    if not alin or (not alin["titulares"] and not alin["suplentes"]):
-                        st.caption("Sin datos de alineación.")
-                        continue
-                    if alin["titulares"]:
-                        st.caption("Titulares")
-                        filas_t = "".join(
-                            f"<div style='display:flex;justify-content:space-between;align-items:center;padding:5px 8px;border-bottom:1px solid #F1F5F9;font-size:.8rem;'>"
-                            f"<span><b style='color:#4F46E5;'>{_esc(f['dorsal'] or '•')}</b> <b style='color:#0F172A;'>{_esc(f['nom'])}</b> "
-                            f"<span style='color:#64748B;font-size:.72rem;'>{_esc(f['pos'])}</span></span>"
-                            f"<span style='font-family:var(--pl-font-mono);font-size:.73rem;color:#334155;'>{_esc(f['stats'])}</span>"
-                            f"</div>"
-                            for f in alin["titulares"]
-                        )
-                        st.markdown(f"<div style='background:#FFFFFF;border:1px solid #E2E8F0;border-radius:10px;margin-bottom:8px;'>{filas_t}</div>", unsafe_allow_html=True)
-                    if alin["suplentes"]:
-                        with st.expander(f"Banca / Suplentes ({len(alin['suplentes'])})"):
-                            filas_s = "".join(
-                                f"<div style='display:flex;justify-content:space-between;align-items:center;padding:4px 6px;border-bottom:1px solid #F1F5F9;font-size:.78rem;'>"
-                                f"<span><span style='color:#64748B;'>{_esc(f['dorsal'] or '•')}</span> {_esc(f['nom'])} "
-                                f"<span style='color:#94A3B8;font-size:.7rem;'>{_esc(f['pos'])}</span></span>"
-                                f"<span style='font-family:var(--pl-font-mono);font-size:.72rem;color:#475569;'>{_esc(f['stats'])}</span>"
-                                f"</div>"
-                                for f in alin["suplentes"]
-                            )
-                            st.markdown(f"<div>{filas_s}</div>", unsafe_allow_html=True)
-        else:
-            st.info("Alineación oficial aún no publicada (se habilita cerca del inicio del partido).")
+        import alineaciones
+        alineaciones.render(parsed, resumen_json, m, es_nba=(m["deporte"] == NBA))
 
     with tab_forma:
         # Barra de probabilidad (solo Pro o partido gratuito de muestra)

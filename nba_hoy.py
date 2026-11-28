@@ -3040,6 +3040,29 @@ def _panel_cuotas(juegos, pron):
             st.caption("Apuesta sugerida = ¼ de Kelly con tope de 2 % del banco. Con valor esperado negativo no se sugiere apostar.")
 
 
+@st.dialog("Alineaciones del partido", width="large")
+def _dialogo_alineaciones(j: dict, logos: dict):
+    """Muestra la cancha visual, titulares, suplentes, ausentes y entrenadores para un partido NBA."""
+    import alineaciones
+    import inicio
+
+    L, V = j["local"], j["visita"]
+    hl = logos.get(str(L["id"])) or ""
+    vl = logos.get(str(V["id"])) or ""
+    m = {
+        "id": str(j["id"]),
+        "deporte": inicio.NBA,
+        "liga": "NBA",
+        "liga_slug": "nba",
+        "home": {"id": str(L["id"]), "nombre": L["nombre"], "abrev": L.get("abrev") or L["nombre"], "logo": hl, "score": str(int(L["puntos"])) if L.get("puntos") is not None else ""},
+        "away": {"id": str(V["id"]), "nombre": V["nombre"], "abrev": V.get("abrev") or V["nombre"], "logo": vl, "score": str(int(V["puntos"])) if V.get("puntos") is not None else ""},
+    }
+    with st.spinner("Cargando alineaciones y bajas…"):
+        resumen = inicio._resumen_evento(m["id"], inicio.NBA, "nba")
+    parsed = inicio._parsear_estadisticas_y_alineacion(resumen, m)
+    alineaciones.render(parsed, resumen, m, es_nba=True)
+
+
 def _proximos_cuerpo():
     from datetime import timedelta
 
@@ -3115,6 +3138,9 @@ def _proximos_cuerpo():
             c2.button("🎯 Analizar", key=f"nba_prox_lin_{j['id']}", use_container_width=True, type="primary",
                       on_click=_a_lineas, args=(L["id"], V["id"], j.get("linea_total")),
                       help="Carga estos dos equipos (A = local, B = visita) y la línea de total de ESPN en el análisis de abajo.")
+            if c2.button("👥 Alineaciones", key=f"nba_prox_alin_{j['id']}", use_container_width=True,
+                         help="Ver quinteto en cancha, titulares, suplentes y lesionados."):
+                _dialogo_alineaciones(j, logos)
             if mostrar:
                 pr = pron.get(j["id"])
                 st.markdown(_html_pron(j, pr, logos) if pr else
