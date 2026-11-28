@@ -115,6 +115,8 @@ def _auto_abrir_sidebar_escritorio():
       stStyle.textContent = '[data-testid="manage-app-button"],[class*="viewerBadge"],[class*="profileContainer"],[class*="profilePreview"],[class*="embeddedAppMetaInfoBar"],[class*="embedFooter"],[data-testid="stEmbedFooter"],[data-testid="stStatusWidget"],[data-testid="stToolbarActions"],footer,a[href*="streamlit.io"],a[href*="share.streamlit.io"]{display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;height:0!important;max-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;}';
       (P.document.head || P.document.documentElement).appendChild(stStyle);
     }
+    var oldMobNav = P.document.getElementById('sl-mobile-nav-root');
+    if (oldMobNav) oldMobNav.remove();
     function maskLogoGleam() {
       var wraps = P.document.querySelectorAll('.sl-brand-logo-wrap');
       for (var w = 0; w < wraps.length; w++) {
@@ -532,10 +534,19 @@ _motivo_pro = st.session_state.pop("_abrir_modal_pro", None)
 if _motivo_pro:
     planes.modal_pro(_motivo_pro)
 
-# Botones ocultos puente para la barra inferior móvil (cambia de sección sin recargar URL ni depender del sidebar)
-with st.container(key="sl_mob_nav_bridge"):
-    for _m_clave, _m_sec in (("inicio", INICIO), ("vivo", VIVO), ("nba", NBA), ("futbol", FUTBOL)):
-        if st.button(_m_clave, key=f"sl_mob_go_{_m_clave}"):
+# Barra inferior móvil nativa (idéntica en funcionamiento al menú lateral izquierdo)
+with st.container(key="sl_mob_bar"):
+    _mob_cols = st.columns(4)
+    for _col, (_m_clave, _m_sec, _m_lbl) in zip(
+        _mob_cols,
+        (("inicio", INICIO, "Inicio"), ("vivo", VIVO, "En vivo"), ("nba", NBA, "NBA"), ("futbol", FUTBOL, "Fútbol")),
+    ):
+        if _col.button(
+            _m_lbl,
+            key=f"sl_mob_go_{_m_clave}",
+            type="primary" if seccion == _m_sec else "secondary",
+            use_container_width=True,
+        ):
             st.session_state["seccion"] = _m_sec
             st.rerun()
 
@@ -563,5 +574,3 @@ with st.container(key=f"sl_pg_{_pg_slug}"):
 
 if not _modal_abierto and seccion == INICIO:
     auth.barra_superior()
-
-pulido.barra_inferior_movil(seccion)

@@ -42,7 +42,7 @@ html.pl-lite #pl-aurora { display: none; }
 
 /* ============ Entrada escalonada (Emil Kowalski: rápida, sutil, curva exponencial). Las tablas no se animan. ============ */
 @keyframes pl-in-__IDX__ { from { opacity: 0; transform: translate3d(0, 8px, 0); } to { opacity: 1; transform: none; } }
-[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"]:not(:has(.tabla-wrap)):not(:has([data-testid="stDataFrame"])):not(:has([data-testid="stTable"])):not(:has(.tg-wrap)) {
+[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"]:not(:has(.tabla-wrap)):not(:has([data-testid="stDataFrame"])):not(:has([data-testid="stTable"])):not(:has(.tg-wrap)):not(:has([class*="st-key-sl_mob_bar"])) {
   animation: pl-in-__IDX__ .34s cubic-bezier(.22, 1, .36, 1) both; }
 [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"]:nth-child(2) { animation-delay: .03s; }
 [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"]:nth-child(3) { animation-delay: .06s; }
