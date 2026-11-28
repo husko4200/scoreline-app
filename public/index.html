@@ -260,11 +260,18 @@
       var loader = document.getElementById("sl-loader");
       var msg = document.getElementById("sl-msg");
       var retryBtn = document.getElementById("sl-retry");
+      var listo = false;
+      var intentos = 0;
+      var MAX_INTENTOS = 6;   // reintentos automáticos antes de mostrar el botón manual
 
+      // Mensajes rotativos mientras carga / despierta
       var pasos = [
         "Conectando con marcadores en vivo…",
         "Sincronizando probabilidades y rachas…",
-        "Preparando tu panel de análisis…"
+        "Preparando tu panel de análisis…",
+        "Despertando el servidor… un momento…",
+        "Cargando datos en tiempo real…",
+        "Ya casi está listo…"
       ];
       var idx = 0;
       var msgTimer = setInterval(function () {
@@ -274,7 +281,7 @@
           msg.textContent = pasos[idx];
           msg.style.opacity = "1";
         }, 200);
-      }, 2400);
+      }, 3500);
 
       var base = (STREAMLIT_APP_URL || "").replace(/\/+$/, "");
       if (!base || base.indexOf("TU-APP") !== -1) {
@@ -284,29 +291,63 @@
         return;
       }
 
-      frame.src = base + "/?embed=true";
-
-      retryBtn.addEventListener("click", function () {
-        retryBtn.classList.remove("is-visible");
-        msg.textContent = "Reconectando con ScoreLine…";
+      function cargar() {
         frame.src = base + "/?embed=true&_t=" + Date.now();
-      });
+      }
+
+      cargar();
 
       function ocultarLoader() {
+        if (listo) return;
+        listo = true;
         clearInterval(msgTimer);
+        clearInterval(wakeTimer);
         setTimeout(function () {
           loader.classList.add("is-ready");
         }, 350);
       }
 
-      frame.addEventListener("load", ocultarLoader);
+      frame.addEventListener("load", function () {
+        // El iframe cargó — esperamos 3 s para que Streamlit renderice antes de quitar el loader.
+        // Si sigue mostrando la pantalla de "sleeping", el wakeTimer lo reintentará solo.
+        setTimeout(ocultarLoader, 3000);
+      });
 
-      // Si después de 15 s el iframe aún no respondió, mostrar botón de reintento local
-      setTimeout(function () {
-        if (!loader.classList.contains("is-ready")) {
+      // Botón manual de reintento
+      retryBtn.addEventListener("click", function () {
+        retryBtn.classList.remove("is-visible");
+        intentos = 0;
+        listo = false;
+        msg.style.opacity = "0";
+        setTimeout(function () { msg.textContent = "Reconectando…"; msg.style.opacity = "1"; }, 200);
+        cargar();
+      });
+
+      // Si tarda más de 20 s en mostrar algo, reintentamos automáticamente hasta MAX_INTENTOS veces.
+      // Después de eso mostramos el botón manual.
+      var wakeTimer = setInterval(function () {
+        if (listo) { clearInterval(wakeTimer); return; }
+        intentos++;
+        if (intentos <= MAX_INTENTOS) {
+          msg.style.opacity = "0";
+          setTimeout(function () {
+            msg.textContent = intentos <= 2
+              ? "Despertando ScoreLine… (puede tardar ~30 s)"
+              : "Todavía cargando… intento " + intentos + " de " + MAX_INTENTOS;
+            msg.style.opacity = "1";
+          }, 200);
+          // Forzar recarga del iframe para despertar la app
+          frame.src = base + "/?embed=true&_wake=" + intentos + "&_t=" + Date.now();
+        } else {
+          clearInterval(wakeTimer);
           retryBtn.classList.add("is-visible");
+          msg.style.opacity = "0";
+          setTimeout(function () {
+            msg.textContent = "El servidor tardó más de lo normal.";
+            msg.style.opacity = "1";
+          }, 200);
         }
-      }, 15000);
+      }, 20000);
     })();
   </script>
 </body>
