@@ -1283,11 +1283,11 @@ def _paneles_destacados(partidos):
         st.markdown(html_col3, unsafe_allow_html=True)
 
 
-_SEC_ANALIZADOR = "📈 Analizador"   # misma clave que app.ANALIZADOR
+_SEC_RACHAS = "🔥 Rachas"   # misma clave que app.RACHAS (reemplazó al Analizador en el menú)
 
 
-def _ir_analizador():
-    st.session_state["seccion"] = _SEC_ANALIZADOR
+def _ir_rachas():
+    st.session_state["seccion"] = _SEC_RACHAS
 
 
 def _estado_sin_partidos(error: bool) -> None:
@@ -1301,7 +1301,7 @@ def _estado_sin_partidos(error: bool) -> None:
         icono = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
                  'stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 3v3M16 3v3"/></svg>')
         titulo = "Hoy no hay partidos publicados"
-        texto = "Cuando las ligas publiquen la programación aparecerá aquí. Mientras tanto, revisa tendencias en el Analizador."
+        texto = "Cuando las ligas publiquen la programación aparecerá aquí. Mientras tanto, revisa quién llega en racha."
     with st.container(key="sl_vacio_inicio"):
         st.markdown(f'<div class="sl-vacio"><div class="sl-vacio-ico{" is-error" if error else ""}">{icono}</div>'
                     f'<h3>{titulo}</h3><p>{texto}</p></div>', unsafe_allow_html=True)
@@ -1310,7 +1310,7 @@ def _estado_sin_partidos(error: bool) -> None:
                 _resumen_dia_red.clear()
                 st.rerun()
         else:
-            st.button("Abrir el Analizador", key="inicio_ir_analizador", on_click=_ir_analizador)
+            st.button("Ver las rachas", key="inicio_ir_rachas", on_click=_ir_rachas)
 
 
 @st.fragment(run_every=60)
