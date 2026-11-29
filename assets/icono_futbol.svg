@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="12" r="9"/>
+  <polygon points="12,8.7 15.14,10.98 13.94,14.67 10.06,14.67 8.86,10.98" fill="currentColor"/>
+  <path d="M12 8.7L12 5.8M12 5.8L7.91 3.98M12 5.8L16.09 3.98M15.14 10.98L17.9 10.08M17.9 10.08L18.36 5.64M17.9 10.08L20.89 13.41M13.94 14.67L15.64 17.02M15.64 17.02L20.02 16.09M15.64 17.02L13.41 20.89M10.06 14.67L8.36 17.02M8.36 17.02L10.59 20.89M8.36 17.02L3.98 16.09M8.86 10.98L6.1 10.08M6.1 10.08L3.11 13.41M6.1 10.08L5.64 5.64"/>
+</svg>
