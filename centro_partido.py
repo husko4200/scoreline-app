@@ -126,6 +126,25 @@ def nota_nba(fila):
     return round(max(3.0, min(10.0, 6.5 + (gmsc - 10) / 4)), 1)
 
 
+def nota_futbol(stats, pos=""):
+    """Nota ScoreLine de un futbolista (3,0 a 10,0) con las estadísticas que publica ESPN.
+
+    Parte de 6,0 (partido correcto) y suma o resta por lo que se puede medir:
+      gol +1,1 · asistencia +0,7 · tiro al arco +0,25 · falta recibida +0,1 · atajada (arquero) +0,3
+      falta cometida −0,1 · fuera de juego −0,1 · amarilla −0,4 · roja −2,0 · autogol −1,2 · gol recibido (arquero) −0,4
+    `stats` es {nombre ESPN: valor}. Devuelve None si no jugó.
+    """
+    s = {k: float(v or 0) for k, v in (stats or {}).items()}
+    if not s.get("appearances") and not s.get("subIns"):
+        return None
+    nota = (6.0 + 1.1 * s.get("totalGoals", 0) + 0.7 * s.get("goalAssists", 0) + 0.25 * s.get("shotsOnTarget", 0)
+            + 0.1 * s.get("foulsSuffered", 0) - 0.1 * s.get("foulsCommitted", 0) - 0.1 * s.get("offsides", 0)
+            - 0.4 * s.get("yellowCards", 0) - 2.0 * s.get("redCards", 0) - 1.2 * s.get("ownGoals", 0))
+    if str(pos or "").upper() in ("G", "GK"):
+        nota += 0.3 * s.get("saves", 0) - 0.4 * s.get("goalsConceded", 0)
+    return round(max(3.0, min(10.0, nota)), 1)
+
+
 def nota_equipo(resumen, team_id):
     """Nota del equipo: promedio de las notas de sus jugadores ponderado por los minutos jugados."""
     total = peso = 0.0
@@ -161,7 +180,7 @@ def nivel_nota(nota):
 def nota_html(nota, cls_extra=""):
     if nota is None:
         return ""
-    return f'<span class="sl-nota {nivel_nota(nota)} {cls_extra}" title="Nota del partido (Game Score)">{nota:.1f}</span>'
+    return f'<span class="sl-nota {nivel_nota(nota)} {cls_extra}" title="Nota ScoreLine del partido">{nota:.1f}</span>'
 
 
 # --------------------------------------------------------------------------- estadísticas por grupos

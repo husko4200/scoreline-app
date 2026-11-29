@@ -287,6 +287,23 @@ def _completar_fotos_futbol(jugadores: list[dict]) -> None:
             j["foto"] = url
 
 
+def _aplicar_recortes(jugadores: list[dict]) -> int:
+    """Pone la cabeza sin fondo (recorte.py) a los que ya la tienen lista. Devuelve cuántas siguen en proceso."""
+    for j in jugadores:   # los recortes de ESPN ya vienen sin fondo: se usan tal cual
+        if "espncdn.com" in str(j.get("foto") or ""):
+            j["foto_recorte"] = j["foto"]
+    try:
+        import recorte
+        listas, pendientes = recorte.cabezas([j.get("foto") or "" for j in jugadores if not j.get("foto_recorte")])
+    except Exception:  # noqa: BLE001
+        return 0
+    for j in jugadores:
+        uri = listas.get(j.get("foto") or "")
+        if uri:
+            j["foto_recorte"] = uri
+    return pendientes
+
+
 def _headshot_url(jugador: dict, es_nba: bool) -> str:
     if jugador.get("foto"):
         return str(jugador["foto"])
@@ -449,22 +466,6 @@ def _svg_cancha_nba(color_top: str = "#1E1B4B", color_bot: str = "#DC2626") -> s
     )
 
 
-def _svg_cancha_futbol() -> str:
-    return (
-        '<svg class="sl-al-svg" viewBox="0 0 300 425" preserveAspectRatio="none" aria-hidden="true">'
-        '<g fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1.6">'
-        '<rect x="12" y="12" width="276" height="401" rx="4" />'
-        '<line x1="12" y1="212.5" x2="288" y2="212.5" />'
-        '<circle cx="150" cy="212.5" r="36" />'
-        '<circle cx="150" cy="212.5" r="2.5" fill="rgba(255,255,255,0.6)" />'
-        '<rect x="78" y="12" width="144" height="58" />'
-        '<rect x="114" y="12" width="72" height="22" />'
-        '<rect x="78" y="355" width="144" height="58" />'
-        '<rect x="114" y="391" width="72" height="22" />'
-        '</g></svg>'
-    )
-
-
 def _extraer_lesiones_y_dts(resumen_json: dict | None, hid: str, aid: str) -> tuple[dict, dict]:
     """Extrae jugadores ausentes (lesionados) y entrenadores desde el summary JSON de ESPN."""
     ausentes = {"h": [], "a": []}
@@ -577,14 +578,26 @@ def render(parsed: dict, resumen_json: dict | None, m: dict, es_nba: bool = True
         return
 
     # 1. Cancha visual con titulares (arriba = visitante, abajo = local)
-    if hay_titulares:
+    def _cancha():
         ubicador = _ubicar_quinteto_nba if es_nba else _ubicar_once_futbol
         import centro_partido
         col_h, col_a = centro_partido.colores(resumen_json, m)
-        nodos_top = [_html_jugador_en_cancha(j, x, y, False, es_nba, col_a) for j, x, y in ubicador(tit_a, "top")]
-        nodos_bot = [_html_jugador_en_cancha(j, x, y, True, es_nba, col_h) for j, x, y in ubicador(tit_h, "bot")]
+        if es_nba:
+            nodos_top = [_html_jugador_en_cancha(j, x, y, False, es_nba, col_a) for j, x, y in ubicador(tit_a, "top")]
+            nodos_bot = [_html_jugador_en_cancha(j, x, y, True, es_nba, col_h) for j, x, y in ubicador(tit_h, "bot")]
+        else:   # fútbol: cada jugador en su puesto de la formación, en busto sin fondo con su nota
+            import cancha_futbol as cf
+            st.markdown(cf.CSS, unsafe_allow_html=True)
+            _aplicar_recortes(tit_h + tit_a)
+            fig = lambda j, x, y: cf.figura_html(j, x, y, _nota(j, "en-fp"))  # noqa: E731
+            nodos_top = [fig(j, x, y) for j, x, y in cf.ubicar(tit_a, "top", alin_a.get("formacion"))]
+            nodos_bot = [fig(j, x, y) for j, x, y in cf.ubicar(tit_h, "bot", alin_h.get("formacion"))]
         def _equipo(t, lado):
-            nota = centro_partido.nota_equipo(resumen_json, t.get("id")) if es_nba else None
+            if es_nba:
+                nota = centro_partido.nota_equipo(resumen_json, t.get("id"))
+            else:   # fútbol: promedio de las notas de sus titulares (Ø junto al escudo)
+                import cancha_futbol as cf
+                nota = cf.nota_media(tit_h if lado == "bot" else tit_a)
             logo = f'<img src="{_esc(t["logo"])}" alt="">' if t.get("logo") else f'<b>{_esc((t.get("abrev") or "")[:3])}</b>'
             badge = centro_partido.nota_html(nota, "en-equipo") if nota is not None else ""
             return (f'<div class="sl-al-team {lado}" title="{_esc(t["nombre"])}'
@@ -593,7 +606,8 @@ def render(parsed: dict, resumen_json: dict | None, m: dict, es_nba: bool = True
         if es_nba:
             svg = _svg_cancha_nba(col_a, col_h)   # arriba la visita, abajo el local
         else:
-            svg = _svg_cancha_futbol()
+            import cancha_futbol as cf
+            svg = cf.svg_cancha()
         cls_f = "" if es_nba else " is-futbol"
 
         st.markdown(
@@ -603,6 +617,13 @@ def render(parsed: dict, resumen_json: dict | None, m: dict, es_nba: bool = True
             f'</div></div>',
             unsafe_allow_html=True,
         )
+
+    if hay_titulares:
+        if not es_nba and _aplicar_recortes(tit_h + tit_a):
+            # caras sin fondo en proceso (segundo plano): la cancha se vuelve a dibujar sola hasta tenerlas todas
+            st.fragment(run_every=3)(_cancha)()
+        else:
+            _cancha()
 
     hdr_teams = (
         f'<div class="sl-al-teams-hdr">'

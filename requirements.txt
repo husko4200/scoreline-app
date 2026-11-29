@@ -9,3 +9,4 @@ firebase-admin>=6.5
 anthropic>=0.40
 SpeechRecognition
 tzdata
+onnxruntime>=1.20
