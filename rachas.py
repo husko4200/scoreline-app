@@ -433,6 +433,34 @@ def panel(deporte: str, prefijo: str = "rch") -> None:
                 unsafe_allow_html=True)
 
 
+SECCION_DEPORTES = {"Fútbol": "⚽ Fútbol", "NBA": "🏀 NBA", "Tenis": "🎾 Tenis"}
+
+
+def pagina() -> None:
+    """Sección «Rachas» del menú (reemplaza al Analizador): Fútbol, con el botón «Analizar» que busca la mejor racha de
+    una liga y la compara con la cuota de la casa, y las rachas activas de Fútbol, NBA y Tenis."""
+    import analizar_futbol as af
+    st.markdown(CSS + af.CSS, unsafe_allow_html=True)
+    st.markdown('<h1 class="rch-h1">Rachas</h1><p class="rch-sub">Quién llega en racha y si la cuota de la casa la paga bien.</p>',
+                unsafe_allow_html=True)
+    if st.session_state.get("rch_pag_dep") not in SECCION_DEPORTES:
+        st.session_state["rch_pag_dep"] = "Fútbol"
+    dep = st.segmented_control("Deporte", list(SECCION_DEPORTES), format_func=SECCION_DEPORTES.get, key="rch_pag_dep",
+                               label_visibility="collapsed") or "Fútbol"
+    if dep == "Fútbol":
+        st.markdown('<div class="af-hero"><div class="af-hero-ico">🔍</div><div><b>Analizador de rachas</b><span>Busca el equipo '
+                    'con la mejor racha de lo que elijas (ganar, perder, tarjetas, córners, tiros, fueras de juego, faltas, '
+                    'atajadas, saques de puerta) y mira la cuota de la casa para su próximo partido y si es rentable.'
+                    '</span></div></div>', unsafe_allow_html=True)
+        if st.button("🔍 Analizar", type="primary", use_container_width=True, key="af_abrir"):
+            af.dialogo()
+        busqueda = st.session_state.get("af_busqueda")
+        if busqueda:
+            af.resultados(busqueda)
+        st.markdown('<div class="af-sub">Rachas activas · ligas principales y sus copas</div>', unsafe_allow_html=True)
+    panel(dep, "rpag")
+
+
 def _fotos_tenis(nombres: list[str]) -> list[str]:
     try:
         import tennis_lineas as tl
@@ -492,6 +520,8 @@ CSS = """
 .rch-fichas small { flex-basis: 100%; text-align: right; color: #A1A1AA; font-size: .66rem; margin-top: 2px; }
 .rch-txt { margin: 10px 0 0; color: #3F3F46; font-size: .82rem !important; line-height: 1.45; }
 .rch-pie { margin: 12px 0 0; color: #A1A1AA; font-size: .72rem; text-align: center; }
+.rch-h1 { margin: 0 0 .2rem; font-size: 1.75rem; font-weight: 650; letter-spacing: -.02em; }
+.rch-sub { margin: 0 0 .8rem; color: var(--sl-muted, #71717A); font-size: .9rem; }
 @media (max-width: 640px) {
   .rch-grid { grid-template-columns: 1fr; }
   .rch-num strong { font-size: 1.8rem; }

@@ -64,7 +64,8 @@ diseno.instalar_estilo_tablas()
 
 # Sección de Tenis y Top Expected: se agregan aquí sin tocar secciones.py.
 TENIS = "🎾 Tenis"
-ANALIZADOR = "📈 Analizador"
+ANALIZADOR = "📈 Analizador"   # ya no está en el menú (lo abre el buscador con equipos y jugadores NBA)
+RACHAS = "🔥 Rachas"
 FAVORITOS = "★ Favoritos"
 DEPORTES = ["NBA", "Fútbol", "Tenis"]          # selector global de la barra superior
 if st.session_state.get("sl_deporte") not in DEPORTES:   # valor inicial del selector (sin default= en el widget)
@@ -75,6 +76,7 @@ SECCIONES = {}
 for _nombre, _desc in DESCRIPCIONES.items():
     SECCIONES[_nombre] = _desc
     if _nombre == VIVO:
+        SECCIONES[RACHAS] = "Rachas activas y analizador de rachas de fútbol con la cuota de la casa."
         SECCIONES[ANALIZADOR] = "Elige equipo, mercado y línea y mira cuántas veces se cumplió."
         SECCIONES[EXPECTED] = "Mejores proyecciones, aciertos verificados y rachas activas."
         SECCIONES[FAVORITOS] = "Tus equipos y jugadores guardados."
@@ -215,7 +217,7 @@ def pagina_vivo():
         st.markdown('<div class="vc vc-vacio" style="background:#fff;border:1px solid var(--sl-border);border-radius:16px;'
                     'padding:40px 24px;text-align:center"><b>Los marcadores de tenis en vivo llegarán pronto</b>'
                     '<p style="margin:.4rem 0 0;color:var(--sl-muted)">Por ahora puedes revisar NBA y fútbol, '
-                    'o analizar líneas de tenis en el Analizador.</p></div>', unsafe_allow_html=True)
+                    'o revisar las rachas de tenis en Rachas.</p></div>', unsafe_allow_html=True)
         return
     # st.fragment vuelve a ejecutar solo el panel, sin recargar toda la página ni perder los controles.
     st.fragment(paneles[deporte], run_every=_VIVO_CADA_SEG)()
@@ -236,6 +238,7 @@ def pagina_favoritos():
 _ETIQUETAS_MENU = {
     INICIO: "Inicio",
     VIVO: "En vivo",
+    RACHAS: "Rachas",
     ANALIZADOR: "Analizador",
     EXPECTED: "Destacadas",
     FAVORITOS: "Favoritos",
@@ -245,7 +248,7 @@ _ETIQUETAS_MENU = {
 }
 # Cinco destinos. Las herramientas propias de cada deporte (próximos, planteles, calendario, combinadas…) siguen
 # disponibles en «Más herramientas», que abre la del deporte elegido en la barra superior.
-_SECCIONES_NAV = [INICIO, VIVO, ANALIZADOR, EXPECTED, FAVORITOS]
+_SECCIONES_NAV = [INICIO, VIVO, RACHAS, EXPECTED, FAVORITOS]
 _HERRAMIENTAS = {"NBA": NBA, "Fútbol": FUTBOL, "Tenis": TENIS}
 
 
@@ -383,7 +386,7 @@ if bienvenida.debe_mostrarse():
 _marca_sidebar()
 
 # Si quedó guardada una sección que ya no existe, se vuelve al inicio.
-_MAP_QUERY = {"inicio": INICIO, "vivo": VIVO, "analizador": ANALIZADOR, "expected": EXPECTED, "destacadas": EXPECTED,
+_MAP_QUERY = {"inicio": INICIO, "vivo": VIVO, "analizador": RACHAS, "rachas": RACHAS, "expected": EXPECTED, "destacadas": EXPECTED,
               "favoritos": FAVORITOS, "nba": NBA, "futbol": FUTBOL, "tenis": TENIS, "diag": DIAGNOSTICO}
 _q_sec = str(st.query_params.get("sec", "") or "").lower()
 _q_partido = str(st.query_params.get("partido", "") or "").strip()
@@ -403,6 +406,7 @@ _ICONS_NAV = {
     INICIO:   "inicio",
     VIVO:     "en-vivo",
     ANALIZADOR: "analizador",
+    RACHAS:   "rachas",
     EXPECTED: "top-expected",
     FAVORITOS: "favoritos",
     NBA:      "nba",
@@ -460,7 +464,7 @@ st.sidebar.markdown(
 )
 
 # Tenis usa los colores de Fútbol (verde), porque diseno.py y efectos.py solo conocen las secciones de secciones.py.
-estilo = FUTBOL if seccion == TENIS else (INICIO if seccion in (EXPECTED, ANALIZADOR, FAVORITOS) else seccion)
+estilo = FUTBOL if seccion == TENIS else (INICIO if seccion in (EXPECTED, ANALIZADOR, RACHAS, FAVORITOS) else seccion)
 diseno.aplicar_estilos(list(DESCRIPCIONES).index(estilo))
 estilos.cargar("deporte")  # capa global «app deportiva» (css/deporte.css o la copia incluida en estilos.py)
 efectos.aplicar(estilo)  # colores por deporte + animaciones
@@ -511,6 +515,7 @@ _comp.html(
       "Inicio": "inicio",
       "En vivo": "en-vivo",
       "Analizador": "analizador",
+      "Rachas": "rachas",
       "Destacadas": "destacadas",
       "Favoritos": "favoritos",
       "Más herramientas de la NBA": "herramientas",
@@ -655,6 +660,7 @@ PAGINAS = {
     INICIO: pagina_inicio,
     VIVO: pagina_vivo,
     ANALIZADOR: analizador.render,
+    RACHAS: rachas.pagina,
     EXPECTED: expected.render,
     FAVORITOS: pagina_favoritos,
     NBA: nba_panel.render,
@@ -678,7 +684,7 @@ with st.container(key="sl_mob_bar"):
     _mob_cols = st.columns(5)
     for _col, (_m_clave, _m_sec, _m_lbl) in zip(
         _mob_cols,
-        (("inicio", INICIO, "Inicio"), ("vivo", VIVO, "En vivo"), ("analizar", ANALIZADOR, "Analizar"),
+        (("inicio", INICIO, "Inicio"), ("vivo", VIVO, "En vivo"), ("rachas", RACHAS, "Rachas"),
          ("destacadas", EXPECTED, "Destacadas"), ("favoritos", FAVORITOS, "Favoritos")),
     ):
         if _col.button(
