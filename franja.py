@@ -49,7 +49,7 @@ html body a.slt-card { flex: 0 0 156px; display: flex; flex-direction: column; j
 html body a.slt-card:hover { background: var(--sl-hover, #F4F4F5); }
 html body a.slt-card:focus-visible { outline: 2px solid var(--sl-accent, #4F46E5); outline-offset: -2px; }
 html body .slt-meta { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: .66rem; line-height: 1.2; }
-html body .slt-liga { color: var(--sl-faint, #A1A1AA); font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
+html body .slt-liga { color: var(--sl-muted, #71717A); font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 html body .slt-estado { color: var(--sl-muted, #71717A); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 html body .slt-card.is-live .slt-estado { color: var(--sl-live, #DC2626); }

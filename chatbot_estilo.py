@@ -52,7 +52,7 @@ CSS = """
 
 /* ═════════ Tema Pro: cristal oscuro, desenfoque y dorado ═════════ */
 %PRO% {
-  --ai-bg: transparent; --ai-text: #F6F0E1; --ai-text-2: #DDD3BB; --ai-muted: #A99F88; --ai-faint: #7A7262;
+  --ai-bg: transparent; --ai-text: #F6F0E1; --ai-text-2: #DDD3BB; --ai-muted: #B5AB93; --ai-faint: #A39983;
   --ai-border: rgba(231, 190, 98, .34); --ai-surface: rgba(255, 255, 255, .04); --ai-accent: #E7BE62;
   --ai-accent-soft: rgba(231, 190, 98, .12); --ai-accent-line: rgba(231, 190, 98, .40);
   --ai-user-bg: linear-gradient(135deg, #F3DC97 0%, #E2B65B 55%, #C3913A 100%); --ai-user-text: #1E1605;

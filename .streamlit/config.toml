@@ -1,6 +1,20 @@
+# Tema: claro u oscuro según el dispositivo («Custom Theme Auto» de Streamlit). Los widgets nativos (campos, diálogos,
+# tablas) siguen al sistema; el resto del diseño lo pinta tema.py (claro) y oscuro.py (oscuro, con el degradado de la
+# portada), que usa la misma condición: @media (prefers-color-scheme: dark).
 [theme]
-base = "light"
 primaryColor = "#4F46E5"
+
+[theme.light]
+primaryColor = "#4F46E5"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F0F2F6"
+textColor = "#31333F"
+
+[theme.dark]
+primaryColor = "#6366F1"
+backgroundColor = "#0F0C2B"
+secondaryBackgroundColor = "#1A1645"
+textColor = "#EDEBFA"
 
 [browser]
 gatherUsageStats = false
