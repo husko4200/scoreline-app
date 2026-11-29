@@ -542,6 +542,9 @@ def _consulta_tenis(prefijo, jugadores, rankings, etiqueta="", cols=None):
     ini = "".join(p[0] for p in nombre.replace(".", " ").split()[:2]).upper()
     ent = {"id": nombre, "nombre": nombre, "abbr": ini, "color": tl._color_jugador(nombre),
            "sub": f"#{rankings[nombre]} del ranking" if nombre in rankings else ""}
+    foto = tl.foto_tenistas([nombre]).get(nombre)
+    if foto:   # misma cabecera con foto redonda que los jugadores NBA
+        ent.update(logo=foto, foto=True)
     return ent, nombre_m, mercado, mas, col_l
 
 

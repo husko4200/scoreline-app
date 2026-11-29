@@ -855,6 +855,20 @@ html body .potd-hero .sl-prob-labels small { font-size: .68rem; font-weight: 600
 html body .potd-hero .sl-prob-bar { height: 10px; margin-top: 8px; }
 html body .potd-hero .sl-prob-home { background: linear-gradient(90deg, #4F46E5, #7C3AED) !important; }
 
+/* Fútbol: fotos con fondo (Wikipedia) en retrato redondo con aro del color del equipo */
+html body .sl-al-avatar-wrap.is-retrato::after { display: none; }
+html body .sl-al-avatar-wrap.is-retrato .sl-al-avatar { width: 62px !important; height: 62px !important; border-radius: 50% !important;
+  overflow: hidden !important; background: #FFFFFF !important; border: 3px solid var(--eq, #1E1B4B) !important;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, .9), 0 10px 18px -8px rgba(0, 0, 0, .65) !important; }
+html body .sl-al-avatar-wrap.is-retrato .sl-al-avatar img { object-fit: cover !important; object-position: 50% 18% !important; filter: none !important; }
+html body .sl-al-avatar-wrap.is-retrato .sl-al-pill { position: relative !important; left: auto; bottom: auto; transform: none; margin-top: -8px !important;
+  width: auto !important; max-width: 100% !important; }
+html body .sl-al-avatar-wrap.is-retrato .sl-nota.en-cancha { top: -4px !important; right: 18px !important; }
+@media (max-width: 640px) {
+  html body .sl-al-avatar-wrap.is-retrato .sl-al-avatar { width: 44px !important; height: 44px !important; border-width: 2px !important; }
+  html body .sl-al-avatar-wrap.is-retrato .sl-nota.en-cancha { right: 8px !important; }
+}
+
 /* ═════════ Pronósticos ScoreLine (Inicio) ═════════ */
 html body .spr-card { margin-top: 12px; padding: 16px !important; }
 html body .spr-card .dp-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }

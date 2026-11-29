@@ -271,6 +271,22 @@ def _iniciales(nombre: str) -> str:
     return (partes[0][0] + partes[-1][0]).upper()
 
 
+def _completar_fotos_futbol(jugadores: list[dict]) -> None:
+    """ESPN casi no publica caras de futbolistas: las que faltan se buscan en Wikipedia (fotos_jugadores)."""
+    faltan = [j for j in jugadores if not j.get("foto")]
+    if not faltan:
+        return
+    try:
+        import fotos_jugadores
+        halladas = fotos_jugadores.fotos([j.get("nom_largo") or j.get("nom") or "" for j in faltan], "futbol")
+    except Exception:  # noqa: BLE001
+        return
+    for j in faltan:
+        url = halladas.get(j.get("nom_largo") or j.get("nom") or "")
+        if url:
+            j["foto"] = url
+
+
 def _headshot_url(jugador: dict, es_nba: bool) -> str:
     if jugador.get("foto"):
         return str(jugador["foto"])
@@ -500,6 +516,8 @@ def _html_jugador_en_cancha(j: dict, x: float, y: float, es_bot: bool, es_nba: b
     ini = _esc(_iniciales(nom))
     url = _headshot_url(j, es_nba)
     cls_bot = " is-bot" if es_bot else ""
+    # NBA: recortes de ESPN de pie sobre la cancha. Fútbol: retrato redondo para todos (casi todas las fotos traen fondo)
+    retrato = " is-retrato" if url and not es_nba else ""
     if url:
         avatar_inner = (
             f'<img src="{_esc(url)}" alt="{ap}" loading="lazy" '
@@ -511,7 +529,7 @@ def _html_jugador_en_cancha(j: dict, x: float, y: float, es_bot: bool, es_nba: b
 
     return (
         f'<div class="sl-al-player{cls_bot}" style="left:{x:.1f}%;top:{y:.1f}%;--eq:{_esc(color or "#1E1B4B")};" title="{_esc(nom)}">'
-        f'  <div class="sl-al-avatar-wrap"><div class="sl-al-avatar">{avatar_inner}</div>{_nota(j, "en-cancha")}'
+        f'  <div class="sl-al-avatar-wrap{retrato}"><div class="sl-al-avatar">{avatar_inner}</div>{_nota(j, "en-cancha")}'
         f'  <div class="sl-al-pill"><span class="sl-al-num">{dorsal}</span><span class="sl-al-name">{ap}</span></div></div>'
         f'</div>'
     )
@@ -548,6 +566,8 @@ def render(parsed: dict, resumen_json: dict | None, m: dict, es_nba: bool = True
 
     tit_h, tit_a = alin_h.get("titulares") or [], alin_a.get("titulares") or []
     sup_h, sup_a = alin_h.get("suplentes") or [], alin_a.get("suplentes") or []
+    if not es_nba:
+        _completar_fotos_futbol(tit_h + tit_a)
 
     hay_titulares = bool(tit_h or tit_a)
     hay_algo = hay_titulares or bool(sup_h or sup_a or ausentes["h"] or ausentes["a"])
