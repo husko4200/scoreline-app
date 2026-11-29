@@ -121,6 +121,12 @@ def _probabilidad_partido(state, h_score, a_score, linea_txt, h_ab):
     return 52, 48
 
 
+def _extras_nba(t: dict) -> dict:
+    """Antes del partido ESPN trae los líderes de la temporada de cada equipo: con ellos se eligen y se guardan las
+    líneas de jugador recomendadas (pronosticos.py). En juego pasan a ser los líderes del partido y no sirven."""
+    return {"leaders": t.get("leaders") or []}
+
+
 def _extraer_partidos(datos, deporte, liga_nombre, liga_slug=""):
     """Extrae partidos reales con escudos, marcador, probabilidad y hora desde el JSON de ESPN."""
     salida = []
@@ -166,6 +172,7 @@ def _extraer_partidos(datos, deporte, liga_nombre, liga_slug=""):
                     "abrev": ab,
                     "logo": logo,
                     "score": str(t.get("score") or "0") if state in ("in", "post") else "-",
+                    **(_extras_nba(t) if deporte == NBA and state == "pre" else {}),
                 }
 
             h_inf, a_inf = _info_t(home), _info_t(away)
