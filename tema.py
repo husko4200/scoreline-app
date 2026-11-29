@@ -806,6 +806,210 @@ html body .sl-al-player.is-bot .sl-al-avatar { border: 0 !important; }
   html body .sl-nota.en-equipo { min-width: 24px; height: 16px; font-size: .6rem; border-radius: 4px; }
 }
 
+/* ═════════ Inicio sin marcadores: una sola tarjeta ═════════ */
+html body .stApp [class*="st-key-sl_vacio_inicio"] { background: var(--sl-surface); border: 1px solid var(--sl-border);
+  border-radius: 14px; padding: 34px 20px 26px !important; box-shadow: var(--sl-shadow); gap: 6px !important; }
+html body .sl-vacio { text-align: center; }
+html body .stApp [class*="st-key-sl_vacio_inicio"] .stButton { display: flex; justify-content: center; margin-top: 8px; }
+html body .stApp [class*="st-key-sl_vacio_inicio"] [data-testid="stElementContainer"]:has(.stButton) { align-self: center !important; width: auto !important; }
+html body .stApp [class*="st-key-sl_vacio_inicio"] .stButton > button { width: auto !important; min-width: 200px; padding: 0 22px !important; }
+html body .sl-vacio-ico { width: 48px; height: 48px; margin: 0 auto 12px; border-radius: 14px; display: grid; place-items: center;
+  background: var(--sl-accent-soft); color: var(--sl-accent); }
+html body .sl-vacio-ico.is-error { background: var(--sl-warn-soft); color: var(--sl-warn); }
+html body .sl-vacio-ico svg { width: 24px; height: 24px; }
+html body .stApp .sl-vacio h3 { margin: 0 0 6px !important; padding: 0 !important; font-size: 1.08rem !important; font-weight: 650 !important; }
+html body .sl-vacio p { margin: 0 auto !important; max-width: 440px; font-size: .88rem; line-height: 1.5; color: var(--sl-muted); }
+html body .sl-respaldo { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: .8rem; color: var(--sl-warn); }
+html body .sl-respaldo i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+/* ═════════ Scripts invisibles ═════════
+   Los scripts de components.html (iframes de alto 0) no deben sumar separación arriba de la página */
+html body [data-testid="stMain"] [data-testid="stElementContainer"]:has(> iframe[data-testid="stIFrame"][srcdoc*="<script"]) {
+  position: absolute !important; width: 0 !important; height: 0 !important; overflow: hidden !important; margin: 0 !important; }
+
+/* ═════════ Inicio: «Partido del día» destacado ═════════ */
+@keyframes potd-pulso { 0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, .35); } 50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); } }
+html body .dash-panel-box.potd-hero { position: relative; overflow: hidden; border: 1px solid var(--sl-accent-line) !important;
+  background: radial-gradient(130% 70% at 50% -10%, rgba(79, 70, 229, .13), transparent 62%), var(--sl-surface) !important;
+  box-shadow: 0 16px 36px -18px rgba(79, 70, 229, .55), 0 1px 2px rgba(9, 9, 11, .04) !important; }
+html body .dash-panel-box.potd-hero::before { content: "" !important; display: block !important; position: absolute; inset: 0 0 auto 0; height: 3px;
+  background: linear-gradient(90deg, #4F46E5, #8B5CF6, #4F46E5) !important; }
+html body .potd-hero .dp-kicker { display: inline-flex !important; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+  background: var(--sl-accent) !important; color: #FFFFFF !important; letter-spacing: .07em !important; box-shadow: 0 4px 12px -4px rgba(79, 70, 229, .6); }
+html body .potd-hero .dp-kicker svg { color: #FDE68A !important; }
+html body .potd-hero.is-live .dp-kicker { background: var(--sl-live) !important; animation: potd-pulso 1.8s ease-in-out infinite; }
+html body .potd-hero .dp-title { font-size: 1.3rem !important; font-weight: 700 !important; letter-spacing: -.02em !important; margin-top: 6px; }
+html body .potd-hero .potd-matchup { background: var(--sl-surface) !important; border: 1px solid var(--sl-accent-line) !important;
+  padding: 18px 10px !important; border-radius: 12px !important; }
+html body .potd-hero .potd-side img { width: 62px !important; height: 62px !important; filter: drop-shadow(0 8px 12px rgba(9, 9, 11, .14));
+  transition: transform .2s ease; }
+html body .potd-hero .potd-side.is-fav img { transform: scale(1.08); }
+html body .potd-hero .potd-name { font-size: 1.02rem !important; font-weight: 700 !important; margin-top: 6px; }
+html body .potd-hero .potd-side.is-fav .potd-name::after { content: "Favorito"; display: block; margin: 4px auto 0; width: max-content; padding: 1px 7px;
+  border-radius: 999px; background: var(--sl-accent-soft); color: var(--sl-accent); font-size: .62rem; font-weight: 700; letter-spacing: .04em; }
+html body .potd-hero .potd-vs { width: 36px; height: 36px; border-radius: 50% !important; display: grid !important; place-items: center;
+  background: var(--sl-accent-soft) !important; color: var(--sl-accent) !important; font-weight: 800 !important; font-size: .72rem !important;
+  text-transform: uppercase; }
+html body .potd-hero .sl-prob-labels { font-size: 1rem !important; }
+html body .potd-hero .sl-prob-labels small { font-size: .68rem; font-weight: 600; color: var(--sl-muted); }
+html body .potd-hero .sl-prob-bar { height: 10px; margin-top: 8px; }
+html body .potd-hero .sl-prob-home { background: linear-gradient(90deg, #4F46E5, #7C3AED) !important; }
+
+/* Botón «Analizar partido con IA»: oscuro y dorado (estilo Pro); en el plan gratis lleva la etiqueta PRO */
+@keyframes potd-brillo { 0% { background-position: -160% 0; } 55%, 100% { background-position: 260% 0; } }
+html body .stApp [data-testid="stMain"] [class*="st-key-btn_potd_ia"] .stButton button,
+html body .stApp [data-testid="stMain"] [class*="st-key-btn_potd_ia"] .stButton button:hover {
+  min-height: 48px !important; border-radius: 12px !important; position: relative; overflow: hidden;
+  border: 1px solid rgba(231, 190, 98, .6) !important;
+  background: radial-gradient(120% 160% at 0% 0%, rgba(231, 190, 98, .28), transparent 55%), linear-gradient(135deg, #1D1912, #0B0A08) !important;
+  color: #F3DC97 !important; -webkit-text-fill-color: #F3DC97 !important; font-weight: 700 !important; font-size: .95rem !important;
+  box-shadow: 0 12px 26px -14px rgba(185, 138, 50, .9), inset 0 1px 0 rgba(255, 236, 179, .16) !important;
+  transition: transform .15s ease, border-color .15s ease !important; }
+html body .stApp [data-testid="stMain"] [class*="st-key-btn_potd_ia"] .stButton button:hover { transform: translateY(-1px); border-color: #E7BE62 !important; }
+html body .stApp [data-testid="stMain"] [class*="st-key-btn_potd_ia"] .stButton button :is(p, span, div),
+html body .stApp [data-testid="stMain"] [class*="st-key-btn_potd_ia"] .stButton button:hover :is(p, span, div) {
+  color: inherit !important; -webkit-text-fill-color: inherit !important; }
+html body .stApp [data-testid="stMain"] [class*="st-key-btn_potd_ia"] .stButton button::after {
+  content: "" !important; display: block !important; position: absolute; inset: 0; width: auto !important; transform: none !important; pointer-events: none;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 236, 179, .28) 50%, transparent 70%) no-repeat !important;
+  background-size: 60% 100% !important; animation: potd-brillo 3.8s ease-in-out infinite !important; }
+html body .stApp [data-testid="stMain"] [class*="st-key-btn_potd_ia_free"] .stButton button { padding-right: 58px !important; }
+html body .stApp [data-testid="stMain"] [class*="st-key-btn_potd_ia_free"] .stButton button::before {
+  content: "PRO" !important; display: block !important; position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+  padding: 2px 7px; border-radius: 999px; font-size: .62rem; font-weight: 800; letter-spacing: .08em; line-height: 1.4;
+  background: linear-gradient(135deg, #F8E7AE, #E7BE62 45%, #B98A32) !important; color: #241A06; -webkit-text-fill-color: #241A06;
+  width: auto !important; height: auto !important; -webkit-mask: none !important; mask: none !important; }
+
+/* ═════════ Inicio: en pantallas angostas «Partido del día» va antes que «Marcadores» ═════════ */
+@media (max-width: 768px) {
+  html body .stApp [class*="st-key-sl_paneles_inicio"] [data-testid="stHorizontalBlock"]:not([data-testid="stColumn"] [data-testid="stHorizontalBlock"]) > [data-testid="stColumn"]:nth-child(2) { order: -1; }
+}
+
+/* ═════════ Favoritos: «Tus deportes» + Personalizar en una fila flexible ═════════ */
+html body .stApp [class*="st-key-sl_fav_prefs_fila"] { flex-direction: row !important; flex-wrap: wrap; align-items: center !important; justify-content: space-between;
+  gap: 8px 12px !important; padding: 10px 12px !important; margin-bottom: 6px; border-radius: 14px;
+  background: radial-gradient(120% 140% at 0% 0%, rgba(99, 102, 241, .12), transparent 60%), var(--sl-surface);
+  border: 1px solid var(--sl-accent-line); }
+html body .stApp [class*="st-key-sl_fav_prefs_fila"] > [data-testid="stElementContainer"] { width: auto !important; flex: 0 1 auto; min-width: 0; }
+html body .sl-invita { font-size: .88rem; color: var(--sl-text-2); line-height: 1.45; }
+html body .sl-invita b { color: var(--sl-text); font-weight: 650; }
+
+/* ═════════ Botón principal dentro de diálogos (quedan fuera de stMain y un estilo global los dejaba en blanco) ═════════ */
+html body [role="dialog"] .stButton > button[kind="primary"] { background: linear-gradient(135deg, #4F46E5, #7C3AED) !important;
+  border: 0 !important; color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; font-weight: 600 !important;
+  box-shadow: 0 10px 22px -12px rgba(79, 70, 229, .8) !important; }
+html body [role="dialog"] .stButton > button[kind="primary"] :is(p, span) { color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; }
+html body [role="dialog"] .stButton > button[kind="primary"]:hover { filter: brightness(1.06); }
+
+/* ═════════ Centro en vivo: partido destacado con escudos grandes ═════════ */
+@keyframes vh-pulso { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+html body .sl-vhero { position: relative; overflow: hidden; margin: 2px 0 16px; padding: 16px 18px 20px; border-radius: 16px;
+  border: 1px solid var(--sl-accent-line);
+  background: radial-gradient(120% 80% at 50% -25%, rgba(79, 70, 229, .15), transparent 62%), var(--sl-surface);
+  box-shadow: 0 18px 38px -22px rgba(79, 70, 229, .6), 0 1px 2px rgba(9, 9, 11, .04); }
+html body .sl-vhero::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, #4F46E5, #8B5CF6, #4F46E5); }
+html body .sl-vhero.is-in::before { background: linear-gradient(90deg, #DC2626, #F97316, #DC2626); }
+html body .sl-vh-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+html body .sl-vh-kicker { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: .66rem;
+  font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: #FFFFFF; background: var(--sl-accent);
+  box-shadow: 0 4px 12px -4px rgba(79, 70, 229, .6); }
+html body .sl-vh-kicker i { width: 6px; height: 6px; border-radius: 50%; background: #FDE68A; }
+html body .sl-vhero.is-in .sl-vh-kicker { background: var(--sl-live); box-shadow: 0 4px 12px -4px rgba(220, 38, 38, .6); }
+html body .sl-vhero.is-in .sl-vh-kicker i { background: #FFFFFF; animation: vh-pulso 1.4s ease-in-out infinite; }
+html body .sl-vhero.is-post .sl-vh-kicker { background: var(--sl-text-2); box-shadow: none; }
+html body .sl-vh-liga { font-size: .72rem; font-weight: 600; letter-spacing: .05em; color: var(--sl-muted); }
+html body .sl-vh-grid { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
+html body .sl-vh-eq { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; min-width: 0; }
+html body .sl-vh-escudo { width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; background: #FFFFFF;
+  box-shadow: 0 14px 28px -14px rgba(15, 23, 42, .4), 0 0 0 1px var(--sl-border), 0 0 0 6px rgba(79, 70, 229, .05);
+  transition: transform .2s ease; }
+html body .sl-vh-escudo img { width: 70px; height: 70px; object-fit: contain; }
+html body .sl-vh-sigla { font-size: 1.2rem; font-weight: 800; color: var(--sl-accent); }
+html body .sl-vh-eq b { font-size: 1.05rem; font-weight: 700; color: var(--sl-text); line-height: 1.2; }
+html body .sl-vh-eq small { font-size: .74rem; color: var(--sl-muted); font-variant-numeric: tabular-nums; }
+html body .sl-vh-eq.is-lead .sl-vh-escudo { transform: scale(1.06); box-shadow: 0 16px 30px -14px rgba(79, 70, 229, .55), 0 0 0 2px var(--sl-accent-line); }
+html body .sl-vh-centro { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+html body .sl-vh-hora { padding: 6px 14px; border-radius: 999px; font-size: .9rem; font-weight: 700; color: var(--sl-accent);
+  background: var(--sl-accent-soft); border: 1px solid var(--sl-accent-line); white-space: nowrap; }
+html body .sl-vh-score { display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
+html body .sl-vh-score b { font-size: 2.3rem; font-weight: 800; letter-spacing: -.03em; color: var(--sl-faint); line-height: 1; }
+html body .sl-vh-score b.is-lead { color: var(--sl-text); }
+html body .sl-vh-score i { font-style: normal; color: var(--sl-faint); font-size: 1.2rem; }
+html body .sl-vh-estado { font-size: .72rem; font-weight: 700; letter-spacing: .04em; color: var(--sl-muted); }
+html body .sl-vhero.is-in .sl-vh-estado { color: var(--sl-live); }
+html body .sl-vh-linea { font-size: .76rem; font-weight: 600; color: var(--sl-text-2); padding: 3px 10px; border-radius: 999px;
+  background: var(--sl-surface-2); border: 1px solid var(--sl-border); white-space: nowrap; }
+html body .sl-vh-prob { margin-top: 14px; }
+html body .sl-vh-prob > div:first-child { display: flex; justify-content: space-between; font-size: .8rem; font-weight: 700; color: var(--sl-text);
+  font-variant-numeric: tabular-nums; }
+html body .sl-vh-prob .t { font-size: .68rem; font-weight: 500; color: var(--sl-muted); text-transform: uppercase; letter-spacing: .05em; }
+html body .sl-vh-prob .bar { display: flex; gap: 2px; height: 8px; margin-top: 6px; border-radius: 999px; overflow: hidden; background: var(--sl-hover); }
+html body .sl-vh-prob .bar i:first-child { background: var(--sl-border-strong); }
+html body .sl-vh-prob .bar i:last-child { background: linear-gradient(90deg, #4F46E5, #7C3AED); }
+@media (max-width: 640px) {
+  html body .sl-vhero { padding: 14px 12px 16px; }
+  html body .sl-vh-grid { gap: 6px; }
+  html body .sl-vh-escudo { width: 68px; height: 68px; }
+  html body .sl-vh-escudo img { width: 52px; height: 52px; }
+  html body .sl-vh-eq b { font-size: .9rem; }
+  html body .sl-vh-score b { font-size: 1.8rem; }
+  html body .sl-vh-hora { font-size: .8rem; padding: 5px 10px; }
+  html body .sl-vh-linea { font-size: .7rem; white-space: normal; }
+}
+
+/* ═════════ Centro en vivo: «Centro del partido» (una sola tarjeta: selector, enfrentamiento y análisis) ═════════ */
+html body .stApp [class*="st-key-nba_panel_partido"] { position: relative; overflow: hidden; margin: 2px 0 16px; padding: 16px 16px 14px !important; gap: 10px !important;
+  border-radius: 18px; border: 1px solid var(--sl-accent-line);
+  background: radial-gradient(120% 55% at 50% -8%, rgba(79, 70, 229, .13), transparent 62%), var(--sl-surface);
+  box-shadow: 0 18px 38px -22px rgba(79, 70, 229, .55), 0 1px 2px rgba(9, 9, 11, .04); }
+html body .stApp [class*="st-key-nba_panel_partido"]::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; z-index: 1;
+  background: linear-gradient(90deg, #4F46E5, #8B5CF6, #4F46E5); }
+html body .stApp [class*="st-key-nba_panel_partido"]:has(.sl-vhero.is-in)::before { background: linear-gradient(90deg, #DC2626, #F97316, #DC2626); }
+html body .stApp [class*="st-key-nba_panel_partido"] [data-baseweb="select"] > div { min-height: 42px; border-radius: 12px !important; border: 1px solid var(--sl-border) !important;
+  background: rgba(255, 255, 255, .85) !important; font-weight: 600; font-size: .9rem; }
+/* Streamlit pone margin-bottom:-1rem a cada bloque de texto (compensa el margen de los <p>). Nuestros bloques son
+   HTML sin <p>: sin esto el siguiente elemento se sube y tapa la última línea. */
+html body .stApp :is([class*="st-key-nba_panel_partido"], [class*="st-key-sl_fav_prefs_fila"], [class*="st-key-sl_vacio_inicio"],
+  [class*="st-key-sl_ai_drawer"]) [data-testid="stMarkdownContainer"]:has(> div:last-child) { margin-bottom: 0 !important; }
+/* el enfrentamiento se funde con el panel: sin borde, sombra ni fondo propios */
+html body .stApp [class*="st-key-nba_panel_partido"] .sl-vhero { margin: 0; padding: 4px 0 2px; background: none; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
+html body .stApp [class*="st-key-nba_panel_partido"] .sl-vhero::before { display: none; }
+/* separación entre el enfrentamiento y el análisis */
+html body .sl-pp-nota { display: flex; gap: 9px; align-items: flex-start; padding: 12px 2px 0; border-top: 1px dashed var(--sl-border-strong);
+  font-size: .8rem; line-height: 1.45; color: var(--sl-muted); }
+html body .sl-pp-nota span { flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--sl-accent-soft); color: var(--sl-accent); font-size: .7rem; font-weight: 800; font-style: italic; }
+html body .sl-vh-kpis { padding-top: 12px; border-top: 1px dashed var(--sl-border-strong); }
+html body .sl-vh-kpis > div { margin-top: 0 !important; padding-top: 0 !important; border-top: 0 !important; }
+html body .stApp [class*="st-key-nba_panel_partido"] [data-testid="stExpander"] details { border-radius: 12px !important; background: var(--sl-surface) !important; }
+
+/* ═════════ Barra superior (búsqueda, deporte, actualización, cuenta) ═════════ */
+html body .sl-filtro { font-size: .86rem; color: var(--sl-text-2); }
+html body .sl-filtro b { color: var(--sl-text); font-weight: 600; }
+html body .stApp [class*="st-key-sl_topbar"] { margin: 0 0 2px !important; }
+html body .stApp [class*="st-key-sl_topbar"] [data-testid="stHorizontalBlock"] { gap: 10px !important; align-items: center !important; }
+html body .stApp [class*="st-key-sl_topbar"] [data-testid="stColumn"] { min-width: 0 !important; }
+html body .stApp [class*="st-key-sl_topbar"] .stButton > button,
+html body .stApp [class*="st-key-sl_topbar"] [data-testid="stPopover"] button { min-height: 38px !important; height: 38px !important; }
+html body .sl-upd { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; font-size: .78rem; color: var(--sl-muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body .sl-upd i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--sl-win); box-shadow: 0 0 0 3px var(--sl-win-soft); }
+html body .sl-upd.is-respaldo i { background: var(--sl-warn); box-shadow: 0 0 0 3px var(--sl-warn-soft); }
+html body .sl-upd.is-error { color: var(--sl-live); }
+html body .sl-upd.is-error i { background: var(--sl-live); box-shadow: 0 0 0 3px var(--sl-live-soft); }
+@media (max-width: 768px) {
+  /* Fila 1: búsqueda + cuenta · Fila 2: deporte + actualización (en vez de 4 filas apiladas) */
+  html body .stApp [class*="st-key-sl_topbar"] [data-testid="stHorizontalBlock"] { flex-wrap: wrap !important; row-gap: 8px !important; }
+  html body .stApp [class*="st-key-sl_topbar"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) {
+    order: 1; flex: 1 1 calc(100% - 118px) !important; min-width: 0 !important; width: auto !important; }
+  html body .stApp [class*="st-key-sl_topbar"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(4) {
+    order: 2; flex: 0 0 108px !important; min-width: 0 !important; width: auto !important; }
+  html body .stApp [class*="st-key-sl_topbar"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(2) {
+    order: 3; flex: 0 0 auto !important; min-width: 0 !important; width: auto !important; }
+  html body .stApp [class*="st-key-sl_topbar"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(3) {
+    order: 4; flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; text-align: right; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html body *, html body *::before, html body *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
 }

@@ -1,9 +1,11 @@
 """Página de Inicio: Centro Deportivo ScoreLine claro, compacto y directo."""
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone, timedelta
+from datetime import date, datetime, timezone, timedelta
 from html import escape as _esc
 import json
+import os
 import textwrap
+import time
 import unicodedata
 try:
     from zoneinfo import ZoneInfo
@@ -23,6 +25,7 @@ import football
 import nba
 import nba_panel
 import planes
+import preferencias
 from common import _session
 from secciones import DIAGNOSTICO, FUTBOL, NBA, VIVO
 
@@ -53,9 +56,9 @@ _ESTRELLAS_RESPALDO = [
 ]
 
 
-def _descargar_json(url):
+def _descargar_json(url, timeout=6):
     try:
-        r = _session.get(url, timeout=6)
+        r = _session.get(url, timeout=timeout)
         r.raise_for_status()
         return r.json()
     except Exception:  # noqa: BLE001
@@ -183,13 +186,80 @@ def _extraer_partidos(datos, deporte, liga_nombre, liga_slug=""):
     return salida
 
 
-@st.cache_data(ttl=60, show_spinner=False)
+class _SinMarcadores(Exception):
+    """Ninguna fuente respondió: no se guarda en caché (el próximo intento vuelve a pedir)."""
+
+
+_RESPALDO_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cache_box", "_resumen_dia.json")
+_RESPALDO = {"dia": "", "ts": 0.0, "datos": None}   # últimos marcadores buenos del día (compartidos entre sesiones)
+_ESTADO = {"respaldo": False, "ts": 0.0, "error": False}
+
+
+def estado_marcadores() -> dict:
+    """Cómo se obtuvieron los últimos marcadores: {"respaldo", "hace_min", "error"}.
+
+    respaldo=True: ESPN no respondió y se muestran los últimos datos buenos de hoy (hace_min minutos).
+    error=True: no respondió y no hay respaldo del día."""
+    hace = int((time.time() - _ESTADO["ts"]) // 60) if _ESTADO["ts"] else 0
+    return {"respaldo": _ESTADO["respaldo"], "hace_min": hace, "error": _ESTADO["error"]}
+
+
+def _guardar_respaldo(datos) -> None:
+    _RESPALDO.update(dia=date.today().isoformat(), ts=time.time(), datos=datos)
+    try:
+        os.makedirs(os.path.dirname(_RESPALDO_PATH), exist_ok=True)
+        tmp = _RESPALDO_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"dia": _RESPALDO["dia"], "ts": _RESPALDO["ts"], "datos": datos}, f, ensure_ascii=False)
+        os.replace(tmp, _RESPALDO_PATH)
+    except (OSError, TypeError, ValueError):
+        pass
+
+
+def _leer_respaldo():
+    """Últimos datos buenos de hoy (memoria y, tras un reinicio, disco) o None."""
+    hoy = date.today().isoformat()
+    if _RESPALDO["datos"] is None or _RESPALDO["dia"] != hoy:
+        try:
+            with open(_RESPALDO_PATH, encoding="utf-8") as f:
+                guardado = json.load(f)
+            if guardado.get("dia") == hoy and guardado.get("datos"):
+                _RESPALDO.update(dia=hoy, ts=float(guardado.get("ts") or 0), datos=guardado["datos"])
+        except (OSError, ValueError, AttributeError):
+            pass
+    if _RESPALDO["dia"] == hoy and _RESPALDO["datos"]:
+        return _RESPALDO["datos"], _RESPALDO["ts"]
+    return None
+
+
 def _resumen_dia():
+    """(resumen, partidos) de hoy. Si ESPN no responde, devuelve los últimos datos buenos del día."""
+    try:
+        resumen, partidos = _resumen_dia_red()
+        if partidos or any(r["ok"] for r in resumen.values()):
+            _guardar_respaldo([resumen, partidos])
+        _ESTADO.update(respaldo=False, ts=time.time(), error=False)
+        return resumen, partidos
+    except _SinMarcadores as e:
+        guardado = _leer_respaldo()
+        if guardado:
+            (resumen, partidos), ts = guardado
+            _ESTADO.update(respaldo=True, ts=ts, error=False)
+            return resumen, partidos
+        _ESTADO.update(respaldo=False, ts=0.0, error=True)
+        return e.args[0], []
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def _resumen_dia_red():
     pedidos = ([(NBA, "NBA", "nba", nba.BASE + "/scoreboard")]
                + [(FUTBOL, _NOMBRES_LIGA.get(liga, "Fútbol"), liga, football.ESPN.format(liga=liga))
                   for liga in LIGAS_RESUMEN])
     with ThreadPoolExecutor(max_workers=8) as pool:
         respuestas = list(pool.map(lambda p: _descargar_json(p[3]), pedidos))
+    for i, (p, datos) in enumerate(zip(pedidos, respuestas)):   # un segundo intento para las que fallaron
+        if datos is None:
+            respuestas[i] = _descargar_json(p[3], timeout=9)
     resumen = {d: {"vivo": 0, "pre": 0, "post": 0, "ok": 0, "total": 0} for d in (NBA, FUTBOL)}
     partidos = []
     for (deporte, liga_nom, liga_slug, _), datos in zip(pedidos, respuestas):
@@ -204,6 +274,8 @@ def _resumen_dia():
             partidos.extend(_extraer_partidos(datos, deporte, liga_nom, liga_slug))
     orden = {"in": 0, "pre": 1, "post": 2}
     partidos.sort(key=lambda m: orden.get(m["state"], 3))
+    if all(r["ok"] == 0 for r in resumen.values()):
+        raise _SinMarcadores(resumen)   # las excepciones no quedan en caché
     return resumen, partidos
 
 
@@ -1027,9 +1099,24 @@ def _render_explorador_partidos(partidos, filtro_texto=""):
     _render_tarjetas_partido(filtrados[:6], "hoy")
 
 
+def _pedir_analisis_ia(m):
+    """Abre ScoreLine AI con un análisis profundo del partido (lo responde chatbot_ai.panel_chat)."""
+    h, a = m["home"]["nombre"], m["away"]["nombre"]
+    st.session_state["sl_ai_pendiente"] = {
+        "partido_id": str(m.get("id") or ""),
+        "mostrar": f"Analiza a fondo {h} vs {a}",
+        "pregunta": (f"Hazme un análisis profundo de {h} vs {a}, que juegan hoy: forma reciente de ambos equipos, "
+                     "rendimiento de local y de visita, la probabilidad que muestra ScoreLine y los factores clave "
+                     "a favor y en contra de cada uno."),
+    }
+    st.session_state["_sl_ai_drawer_open"] = True
+
+
 def _paneles_destacados(partidos):
-    """Tres tarjetas alineadas: Partidos destacados, Partido del día (sin Empate en NBA) y Pulso analítico."""
-    col1, col2, col3 = st.columns(3, gap="medium")
+    """Tres tarjetas alineadas: Partidos destacados, Partido del día (sin Empate en NBA) y Pulso analítico.
+
+    En pantallas angostas las columnas se apilan y «Partido del día» va primero (CSS en tema.py, sl_paneles_inicio)."""
+    col1, col2, col3 = st.container(key="sl_paneles_inicio").columns(3, gap="medium")
 
     if not partidos:
         st.markdown('<div class="sl-empty">Aún no hay partidos publicados para hoy.</div>', unsafe_allow_html=True)
@@ -1088,7 +1175,8 @@ def _paneles_destacados(partidos):
     ph, pa = int(foco.get("prob_h", 50)), int(foco.get("prob_a", 50))
     potd_prob_html = (
         f'<div class="sl-prob-wrap potd-prob">'
-        f'<div class="sl-prob-labels"><span>{ph}%</span><span class="sl-prob-title">Prob. de victoria</span><span>{pa}%</span></div>'
+        f'<div class="sl-prob-labels"><span><small>{_esc(h_ab)}</small> {ph}%</span><span class="sl-prob-title">Prob. de victoria</span>'
+        f'<span>{pa}% <small>{_esc(a_ab)}</small></span></div>'
         f'<div class="sl-prob-bar"><div class="sl-prob-home" style="width:{ph}%;"></div>'
         f'<div class="sl-prob-away" style="width:{pa}%;"></div></div>'
         f'</div>'
@@ -1096,11 +1184,11 @@ def _paneles_destacados(partidos):
 
     with col2:
         html_col2 = textwrap.dedent(f"""
-        <div class="dash-panel-box">
+        <div class="dash-panel-box potd-hero{' is-live' if foco.get('state') == 'in' else ''}">
           <div>
             <div class="dp-header">
               <span class="dp-kicker">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="m12 2.8 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.6l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg>
                 PARTIDO DEL DÍA
               </span>
               <span class="dp-time-tag">{_esc(foco["liga"])} · {_esc(foco["hora"])}</span>
@@ -1108,12 +1196,12 @@ def _paneles_destacados(partidos):
             <div class="dp-title">¿Quién gana hoy?</div>
           </div>
           <div class="potd-matchup" style="margin-bottom:0;">
-            <div class="potd-side">
+            <div class="potd-side{' is-fav' if ph > pa else ''}">
               {h_badge}
               <div class="potd-name">{_esc(h_nom)}</div>
             </div>
             <div class="potd-vs">vs</div>
-            <div class="potd-side">
+            <div class="potd-side{' is-fav' if pa > ph else ''}">
               {a_badge}
               <div class="potd-name">{_esc(a_nom)}</div>
             </div>
@@ -1147,6 +1235,18 @@ def _paneles_destacados(partidos):
         if voto:
             etiquetas = {"1": h_nom, "X": "Empate", "2": a_nom}
             st.markdown(f'<div class="potd-pick-msg">Tu voto: {_esc(etiquetas.get(voto, h_nom))}</div>', unsafe_allow_html=True)
+
+        # Análisis con IA: función Pro. Está dentro de un fragmento, así que pide una recarga completa (st.rerun)
+        # para que se abra el chat o el modal de Pro, que viven fuera del fragmento.
+        if planes.es_pro():
+            if st.button("✦ Analizar partido con IA", key="btn_potd_ia_pro", use_container_width=True,
+                         help="ScoreLine AI analiza la forma reciente, la localía y la probabilidad de este partido"):
+                _pedir_analisis_ia(foco)
+                st.rerun()
+        elif st.button("✦ Analizar partido con IA", key="btn_potd_ia_free", use_container_width=True,
+                       help="Función de ScoreLine Pro"):
+            st.session_state["_abrir_modal_pro"] = "El análisis de partidos con IA es parte de ScoreLine Pro."
+            st.rerun()
 
         if len(partidos) > 1:
             foco2 = partidos[1]
@@ -1226,15 +1326,52 @@ def _paneles_destacados(partidos):
         st.markdown(html_col3, unsafe_allow_html=True)
 
 
+_SEC_ANALIZADOR = "📈 Analizador"   # misma clave que app.ANALIZADOR
+
+
+def _ir_analizador():
+    st.session_state["seccion"] = _SEC_ANALIZADOR
+
+
+def _estado_sin_partidos(error: bool) -> None:
+    """Tarjeta única cuando no hay marcadores: por error de conexión (con Reintentar) o porque no hay partidos hoy."""
+    if error:
+        icono = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
+                 'stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg>')
+        titulo = "No pudimos cargar los marcadores"
+        texto = "La fuente de resultados no respondió. Lo intentamos de nuevo cada minuto, o puedes reintentar ahora."
+    else:
+        icono = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
+                 'stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 3v3M16 3v3"/></svg>')
+        titulo = "Hoy no hay partidos publicados"
+        texto = "Cuando las ligas publiquen la programación aparecerá aquí. Mientras tanto, revisa tendencias en el Analizador."
+    with st.container(key="sl_vacio_inicio"):
+        st.markdown(f'<div class="sl-vacio"><div class="sl-vacio-ico{" is-error" if error else ""}">{icono}</div>'
+                    f'<h3>{titulo}</h3><p>{texto}</p></div>', unsafe_allow_html=True)
+        if error:
+            if st.button("Reintentar ahora", key="inicio_reintentar", type="primary"):
+                _resumen_dia_red.clear()
+                st.rerun()
+        else:
+            st.button("Abrir el Analizador", key="inicio_ir_analizador", on_click=_ir_analizador)
+
+
 @st.fragment(run_every=60)
 def _bloque_jornada(busqueda=""):
     """Sección auto-actualizable cada 60s con skeleton loader, En vivo ahora y Partidos de hoy."""
     skel = st.empty()
     skel.markdown(_skeleton_partidos(3), unsafe_allow_html=True)
     resumen, partidos = _resumen_dia()
+    partidos = preferencias.ordenar_partidos(partidos)   # sus deportes primero
     skel.empty()
-    if all(r["ok"] == 0 for r in resumen.values()):
-        st.warning("No se pudieron actualizar los marcadores en este momento. Intenta recargar en unos segundos.")
+    estado = estado_marcadores()
+    if not partidos:   # un solo aviso claro en vez de cuatro bloques vacíos
+        _estado_sin_partidos(estado["error"])
+        return partidos
+    if estado["respaldo"]:
+        hace = "hace menos de 1 min" if estado["hace_min"] < 1 else f"hace {estado['hace_min']} min"
+        st.markdown(f'<div class="sl-respaldo"><i></i>Sin conexión con los marcadores · mostramos los de {hace} '
+                    'y reintentamos cada minuto</div>', unsafe_allow_html=True)
     _render_en_vivo_ahora(partidos, busqueda)
     _paneles_destacados(partidos)
     _render_explorador_partidos(partidos, busqueda)
@@ -1380,7 +1517,7 @@ def _catalogo_busqueda(partidos):
 
 
 def _inyectar_buscador_js(catalogo):
-    """Inyecta autocompletado instantáneo con logos/fotos sobre el buscador de Inicio."""
+    """Inyecta autocompletado instantáneo con logos/fotos sobre el buscador de la barra superior (app.py, clave sl_q)."""
     payload = json.dumps(catalogo, ensure_ascii=False).replace("</", "<\\/")
     html = f"""<script>
 (function() {{
@@ -1478,7 +1615,7 @@ def _inyectar_buscador_js(catalogo):
     }};
 
     var bind = function() {{
-      var wrap = doc.querySelector('.st-key-inicio_busqueda');
+      var wrap = doc.querySelector('.st-key-sl_q');
       var inp = wrap ? wrap.querySelector('input') : null;
       if (!inp) return;
 
@@ -1641,38 +1778,25 @@ def _inyectar_buscador_js(catalogo):
     components.html(html, height=0, width=0)
 
 
+def _quitar_filtro():
+    st.session_state["sl_filtro_inicio"] = ""
+    st.session_state["sl_q"] = ""
+
+
 def pagina_inicio():
     """Pantalla principal: compacta, directa y con En vivo + Partidos de hoy visibles sin scroll."""
     _abrir_alertas_js()
 
-    # 1. Línea de saludo/resumen + buscador compacto con autocompletado en vivo
-    c_sal, c_bus = st.columns([1.3, 1.4], vertical_alignment="center")
-    c_sal.markdown(
-        '<div class="sl-top-bar">'
-        '<div class="sl-top-ico">'
-        '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'
-        '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>'
-        '</svg>'
-        '</div>'
-        '<div>'
-        '<div class="sl-top-title">Centro de análisis deportivo</div>'
-        '<div class="sl-top-sub">Marcadores en directo, partidos de hoy y tus favoritos en un solo lugar.</div>'
-        '</div>'
-        '</div>',
-        unsafe_allow_html=True,
-    )
-    busqueda = c_bus.text_input(
-        "Buscar",
-        placeholder="Buscar equipo, liga o jugador...",
-        label_visibility="collapsed",
-        key="inicio_busqueda",
-    )
+    # 1. Filtro que viene del buscador de la barra superior (equipos de fútbol, ligas…); el buscador es uno solo
+    busqueda = str(st.session_state.get("sl_filtro_inicio", "") or "")
+    if busqueda:
+        c_txt, c_btn = st.columns([5, 1.2], vertical_alignment="center")
+        c_txt.markdown(f'<div class="sl-filtro">Mostrando partidos que coinciden con <b>«{_esc(busqueda)}»</b></div>',
+                       unsafe_allow_html=True)
+        c_btn.button("Quitar filtro", key="inicio_quitar_filtro", on_click=_quitar_filtro, use_container_width=True)
 
     # 2. En vivo ahora + Paneles destacados (Partido del día) + Partidos de hoy
     partidos = _bloque_jornada(busqueda)
 
     # 3. Jugadores destacados con foto real y líneas clave
     _render_jugadores_destacados(busqueda)
-
-    # 4. Autocompletado instantáneo con fotos de jugadores y escudos de equipos
-    _inyectar_buscador_js(_catalogo_busqueda(partidos or []))

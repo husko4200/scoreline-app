@@ -4,8 +4,36 @@
     {
       "name": "scoreline",
       "runtimeExecutable": ".venv/Scripts/python.exe",
-      "runtimeArgs": ["-m", "streamlit", "run", "app.py", "--server.port", "8501", "--server.headless", "true"],
+      "runtimeArgs": [
+        "-m",
+        "streamlit",
+        "run",
+        "app.py",
+        "--server.port",
+        "8501",
+        "--server.headless",
+        "true"
+      ],
       "port": 8501
+    },
+    {
+      "name": "scoreline-8502",
+      "runtimeExecutable": ".venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "-m",
+        "streamlit",
+        "run",
+        "app.py",
+        "--server.port",
+        "8502",
+        "--server.headless",
+        "true",
+        "--server.fileWatcherType",
+        "poll",
+        "--server.runOnSave",
+        "true"
+      ],
+      "port": 8502
     }
   ]
 }

@@ -462,7 +462,9 @@ def _num_stat(val):
         return None
 
 
-def _detalle(j: dict):
+def _detalle(j: dict, con_cabecera: bool = True):
+    """Análisis detallado de un partido. Con con_cabecera=False omite la tarjeta de equipos (en Centro en vivo ya la
+    muestra la tarjeta destacada de arriba) y deja solo indicadores, parciales, probabilidad, box score y lesionados."""
     from html import escape as _e
     import favoritos_datos as _fd
 
@@ -477,7 +479,8 @@ def _detalle(j: dict):
         hora, _ = _fd.cuando(j["fecha"])
         hora_lbl = hora.capitalize() if hora else pd.to_datetime(j["fecha"], utc=True).tz_convert(ZONA).strftime("%d/%m %H:%M")
         linea_txt = f"{j['linea_txt'] or 'Sin línea'}" + (f" · Total {j['linea_total']}" if j.get("linea_total") else "")
-        st.markdown(
+        if con_cabecera:
+            st.markdown(
             f'<div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;padding:18px 20px;margin:6px 0 12px;'
             f'box-shadow:0 4px 18px -6px rgba(15,23,42,.07);">'
             f'<div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px;">'
@@ -495,7 +498,11 @@ def _detalle(j: dict):
             f'</div></div>',
             unsafe_allow_html=True,
         )
-        st.caption("El panel en vivo, box score y gráfico de probabilidad se activan al iniciar el partido.")
+        if con_cabecera:
+            st.caption("El panel en vivo, box score y gráfico de probabilidad se activan al iniciar el partido.")
+        else:
+            st.markdown('<div class="sl-pp-nota"><span>i</span>Las estadísticas en vivo, el box score y la probabilidad '
+                        'se activan cuando empiece el partido.</div>', unsafe_allow_html=True)
         try:
             import nba_extra
 
@@ -552,7 +559,10 @@ def _detalle(j: dict):
             f'</div>'
         )
 
-    st.markdown(
+    if not con_cabecera:   # la tarjeta destacada ya muestra equipos y marcador: aquí solo los indicadores
+        st.markdown(f'<div class="sl-vh-kpis">{extra_kpis}</div>', unsafe_allow_html=True)
+    else:
+        st.markdown(
         f'<div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;padding:18px 22px;margin:4px 0 12px;'
         f'box-shadow:0 6px 22px -8px rgba(15,23,42,.08);">'
         f'<div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;">'
@@ -819,6 +829,80 @@ def _avisar_marcadores(juegos):
         st.markdown("".join(marcas), unsafe_allow_html=True)
 
 
+def elegir_destacado(juegos: list[dict]) -> dict | None:
+    """El partido en vivo; si no hay, el próximo por jugar; si todos terminaron, el último en terminar."""
+    vivos = [j for j in juegos if j.get("estado") == "in"]
+    proximos = sorted((j for j in juegos if j.get("estado") == "pre"), key=lambda j: str(j.get("fecha") or ""))
+    finales = sorted((j for j in juegos if j.get("estado") == "post"), key=lambda j: str(j.get("fecha") or ""), reverse=True)
+    return (vivos or proximos or finales or [None])[0]
+
+
+def _tarjeta_destacada_html(juegos: list[dict], j: dict | None = None) -> str:
+    """Tarjeta grande en Centro en vivo: escudos grandes, récords, hora o marcador y línea.
+
+    Muestra `j` (el partido elegido en el panel) o, si no se indica, el destacado del día."""
+    from html import escape as _e
+
+    import favoritos_datos as _fd
+
+    destacado = elegir_destacado(juegos)
+    j = j or destacado
+    if j is None:
+        return ""
+    L, V, estado = j["local"], j["visita"], j.get("estado", "pre")
+    if j is destacado:
+        kicker = {"in": "En vivo ahora", "pre": "Próximo partido", "post": "Último resultado"}.get(estado, "Partido destacado")
+    else:
+        kicker = {"in": "En vivo ahora", "pre": "Por jugar", "post": "Finalizado"}.get(estado, "Partido")
+
+    def _pts(eq):
+        try:
+            return float(eq.get("puntos"))
+        except (TypeError, ValueError):
+            return None
+
+    pv, pl = _pts(V), _pts(L)
+    con_marcador = estado in ("in", "post") and pv is not None and pl is not None
+
+    def _equipo(eq, lado, lider):
+        ab = (eq.get("abrev") or eq.get("nombre", "")[:3]).upper()
+        logo = _fd.escudo(ab)
+        img = f'<img src="{_e(logo)}" alt="">' if logo else f'<b class="sl-vh-sigla">{_e(ab)}</b>'
+        record = f'{_e(eq["record"])} · ' if eq.get("record") else ""
+        return (f'<div class="sl-vh-eq{" is-lead" if lider else ""}"><span class="sl-vh-escudo">{img}</span>'
+                f'<b>{_e(eq.get("nombre", ""))}</b><small>{record}{lado}</small></div>')
+
+    if con_marcador:
+        centro = (f'<div class="sl-vh-score"><b class="{"is-lead" if pv > pl else ""}">{pv:.0f}</b><i>–</i>'
+                  f'<b class="{"is-lead" if pl > pv else ""}">{pl:.0f}</b></div>'
+                  f'<span class="sl-vh-estado">{_e("EN VIVO · " + str(j.get("detalle", "")) if estado == "in" else "Final")}</span>')
+    else:
+        hora, _ = _fd.cuando(j.get("fecha"))
+        centro = f'<span class="sl-vh-hora">{_e(hora.capitalize() if hora else str(j.get("detalle", "")))}</span>'
+    linea = j.get("linea_txt") or ""
+    if j.get("linea_total"):
+        linea = f"{linea} · Total {j['linea_total']}" if linea else f"Total {j['linea_total']}"
+    if linea:
+        centro += f'<span class="sl-vh-linea">{_e(linea)}</span>'
+
+    prob = ""
+    if estado == "in":
+        try:
+            p_l = round(analisis_vivo(j)["prob_local"] * 100)
+            prob = (f'<div class="sl-vh-prob"><div><span>{_e((V.get("abrev") or "").upper())} {100 - p_l}%</span>'
+                    f'<span class="t">Prob. de victoria</span><span>{p_l}% {_e((L.get("abrev") or "").upper())}</span></div>'
+                    f'<div class="bar"><i style="width:{100 - p_l}%"></i><i style="width:{p_l}%"></i></div></div>')
+        except Exception:  # noqa: BLE001
+            prob = ""
+
+    lider_v = con_marcador and pv > pl
+    lider_l = con_marcador and pl > pv
+    return (f'<div class="sl-vhero is-{estado}">'
+            f'<div class="sl-vh-top"><span class="sl-vh-kicker"><i></i>{_e(kicker)}</span><span class="sl-vh-liga">NBA</span></div>'
+            f'<div class="sl-vh-grid">{_equipo(V, "Visita", lider_v)}<div class="sl-vh-centro">{centro}</div>'
+            f'{_equipo(L, "Local", lider_l)}</div>{prob}</div>')
+
+
 def live_panel():
     hoy = pd.Timestamp.now(tz="America/New_York").date()
     try:
@@ -854,6 +938,21 @@ def live_panel():
         f'</div>',
         unsafe_allow_html=True,
     )
+    # Panel del partido: selector + tarjeta con escudos grandes + análisis detallado, todo junto arriba
+    destacado = elegir_destacado(juegos)
+    with st.container(key="nba_panel_partido"):   # una sola tarjeta: selector, enfrentamiento y análisis
+        idx = st.selectbox(
+            "Elige un partido para analizarlo", range(len(juegos)), key="nba_live_sel", label_visibility="collapsed",
+            index=next((i for i, x in enumerate(juegos) if x is destacado), 0),
+            format_func=lambda i: (
+                f"🔴 {juegos[i]['visita']['nombre']} @ {juegos[i]['local']['nombre']} · {juegos[i]['detalle']}"
+                if juegos[i]["estado"] == "in" else
+                f"{'✅' if juegos[i]['estado'] == 'post' else '⏳'} {juegos[i]['visita']['nombre']} @ "
+                f"{juegos[i]['local']['nombre']} · {filas[i]['Estado']}"),
+        )
+        elegido = juegos[idx]
+        st.markdown(_tarjeta_destacada_html(juegos, elegido), unsafe_allow_html=True)
+        _detalle(elegido, con_cabecera=False)
 
     # Tarjetas visuales con escudos de los equipos (dashboard más atractivo)
     from html import escape as _esc
@@ -898,26 +997,7 @@ def live_panel():
     with st.expander("📋 Ver tabla completa de marcadores y líneas", expanded=False):
         st.dataframe(df_vivo, hide_index=True, use_container_width=True)
     _avisar_marcadores(juegos)   # movimiento.py: fanfarria, confeti y aviso cuando cambia un marcador
-
-    # Selector visual de partido para análisis detallado
-    st.markdown(
-        '<div style="margin:14px 0 6px;"><span style="font-size:.72rem;font-weight:700;text-transform:uppercase;'
-        'letter-spacing:.08em;color:#64748B;">📋 Seleccionar partido para análisis detallado</span></div>',
-        unsafe_allow_html=True,
-    )
-    idx = st.selectbox(
-        "Partido",
-        range(len(juegos)),
-        key="nba_live_sel",
-        index=next((i for i, j in enumerate(juegos) if j["estado"] == "in"), 0),
-        format_func=lambda i: (
-            f"🔴 {juegos[i]['visita']['nombre']} @ {juegos[i]['local']['nombre']}  ·  EN VIVO {filas[i].get('Detalle', '')}"
-            if juegos[i]["estado"] == "in"
-            else f"{'✅' if juegos[i]['estado'] == 'post' else '⏳'} {juegos[i]['visita']['nombre']} @ {juegos[i]['local']['nombre']}  ·  {filas[i]['Estado']}"
-        ),
-        label_visibility="collapsed",
-    )
-    _detalle(juegos[idx])
+    # (el análisis detallado ya no va aquí abajo: vive en el «Centro del partido» de arriba)
 
 
 # ================================================================ H2H

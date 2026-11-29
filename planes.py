@@ -268,6 +268,11 @@ def modal_pro(motivo: str = ""):
     cupon_in = st.text_input("¿Tienes un cupón de descuento?", placeholder="Ej. SCORELINE20", key="pro_cupon_in")
     ok_cup, pct_cup, msg_cup = validar_cupon(cupon_in)
     precio_txt = f"${PRECIO_MENSUAL_CLP:,}".replace(",", ".")
+    try:   # import diferido: chatbot_ai importa planes
+        import chatbot_ai
+        cupo_ai = chatbot_ai.LIMITE_GRATIS
+    except Exception:  # noqa: BLE001
+        cupo_ai = 10
     precio_html = f'<span style="font-size:1.55rem;font-weight:800;color:#0F172A;">{precio_txt}</span> <span style="font-size:.82rem;color:#64748B;">CLP / mes</span>'
     if cupon_in.strip():
         if ok_cup:
@@ -301,6 +306,7 @@ def modal_pro(motivo: str = ""):
                 <div>✓ Posiciones y rachas básicas de equipos</div>
                 <div>✓ Top Expected pasados + 1 partido gratis</div>
                 <div>✓ Ficha individual (últimos 5 partidos)</div>
+                <div>✓ ScoreLine AI: {cupo_ai} preguntas gratis</div>
               </div>
             </div>
             <div style="margin-top:12px;padding-top:10px;border-top:1px dashed #E2E8F0;font-size:.74rem;color:#64748B;">
@@ -321,6 +327,7 @@ def modal_pro(motivo: str = ""):
                 <div><b style="color:#4F46E5;">★</b> <b>Cuotas con valor real (EV/ROI)</b> + análisis IA</div>
                 <div><b style="color:#4F46E5;">★</b> <b>Top Expected próximos</b> y alertas de favoritos</div>
                 <div><b style="color:#4F46E5;">★</b> <b>Verificación ilimitada</b>, boletas IA y métricas</div>
+                <div><b style="color:#B98A32;">★</b> <b>ScoreLine AI ilimitado</b>, con memoria y análisis profundo</div>
               </div>
             </div>
             <div style="margin-top:12px;padding-top:10px;border-top:1px dashed #C7D2FE;font-size:.74rem;color:#4338CA;font-weight:600;">

@@ -32,6 +32,7 @@ st.set_page_config(
 import streamlit.components.v1 as _comp  # noqa: E402
 
 import alertas  # noqa: E402
+import anuncios  # noqa: E402
 import analizador  # noqa: E402
 import auth  # noqa: E402
 import bienvenida  # noqa: E402
@@ -41,6 +42,7 @@ import diseno  # noqa: E402
 import efectos  # noqa: E402
 import estilos  # noqa: E402
 import expected  # noqa: E402
+import franja  # noqa: E402
 import favoritos  # noqa: E402
 import football  # noqa: E402
 import inicio  # noqa: E402
@@ -48,6 +50,7 @@ import movimiento  # noqa: E402
 import nba  # noqa: E402
 import nba_panel  # noqa: E402
 import planes  # noqa: E402
+import preferencias  # noqa: E402
 import portada  # noqa: E402
 import pulido  # noqa: E402
 import tema  # noqa: E402
@@ -182,15 +185,12 @@ def _auto_cerrar_sidebar_login():
     )
 
 
+def _pedir_preferencias():
+    st.session_state["_abrir_prefs"] = True
+
+
 def pagina_inicio():
-    """Inicio: franja de partidos (solo si hay en vivo o por jugar), y panel principal."""
-    try:
-        _, _hoy = inicio._resumen_dia()
-    except Exception:  # noqa: BLE001
-        _hoy = []
-    _activos = [m for m in _hoy if m.get("state") in ("in", "pre")]
-    if _activos:
-        pulido.ticker_superior(_activos)
+    """Inicio: panel principal (la franja de partidos va bajo la barra superior en todas las secciones)."""
     inicio.pagina_inicio()   # la portada de favoritos ahora vive en su propia sección (pagina_favoritos)
 
 
@@ -223,6 +223,10 @@ def pagina_favoritos():
     st.markdown('<h1 style="margin:0 0 .2rem;font-size:1.75rem;font-weight:650;letter-spacing:-.02em">Favoritos</h1>'
                 '<p style="margin:0 0 1rem;color:var(--sl-muted);font-size:.9rem">Tus equipos y jugadores, '
                 'su forma reciente y su próximo partido.</p>', unsafe_allow_html=True)
+    deps = " · ".join(f"{preferencias.ICONOS[d]} {d}" for d in preferencias.deportes())
+    with st.container(key="sl_fav_prefs_fila"):   # fila flexible (sin columnas: en el celular no se montan)
+        st.markdown(f'<div class="sl-invita">Tus deportes: <b>{deps}</b></div>', unsafe_allow_html=True)
+        st.button("⚙ Personalizar", key="sl_fav_prefs", on_click=_pedir_preferencias)
     portada.render()
 
 
@@ -263,24 +267,39 @@ def _indice_busqueda():
 
 
 def _buscar():
-    """Busca un equipo o jugador NBA y lo abre en el Analizador."""
+    """Buscador único de la barra superior.
+
+    - Equipo o jugador NBA: lo abre en el Analizador.
+    - Si no, y coincide con algún partido de hoy (equipo de fútbol, liga…): filtra Inicio con ese texto.
+    - Vacío: quita el filtro de Inicio."""
     q = str(st.session_state.get("sl_q", "") or "").strip().lower()
     if not q:
+        st.session_state["sl_filtro_inicio"] = ""
         return
     try:
         indice = _indice_busqueda()
     except Exception:  # noqa: BLE001
         indice = []
     hit = next((x for x in indice if x[0] == q), None) or next((x for x in indice if q in x[0]), None)
-    if not hit:
-        st.session_state["_sl_busqueda_sin"] = q
+    if hit:
+        _, etiqueta, tipo, ident = hit
+        st.session_state["sl_deporte"] = "NBA"
+        st.session_state["az_nba_tipo"] = "Equipos" if tipo == "equipo" else "Jugadores"
+        st.session_state["az_a_eq" if tipo == "equipo" else "az_a_jug"] = ident
+        st.session_state["seccion"] = ANALIZADOR
+        st.session_state["sl_q"] = ""
+        st.session_state["sl_filtro_inicio"] = ""
         return
-    _, etiqueta, tipo, ident = hit
-    st.session_state["sl_deporte"] = "NBA"
-    st.session_state["az_nba_tipo"] = "Equipos" if tipo == "equipo" else "Jugadores"
-    st.session_state["az_a_eq" if tipo == "equipo" else "az_a_jug"] = ident
-    st.session_state["seccion"] = ANALIZADOR
-    st.session_state["sl_q"] = ""
+    try:
+        _, hoy = inicio._resumen_dia()
+    except Exception:  # noqa: BLE001
+        hoy = []
+    if any(q in f"{(m.get('home') or {}).get('nombre', '')} {(m.get('away') or {}).get('nombre', '')} {m.get('liga', '')}".lower()
+           for m in hoy):
+        st.session_state["sl_filtro_inicio"] = q
+        st.session_state["seccion"] = INICIO
+        return
+    st.session_state["_sl_busqueda_sin"] = q
 
 
 def _cambiar_deporte():
@@ -305,14 +324,19 @@ def _barra_superior(seccion_actual):
     import time as _t
     with st.container(key="sl_topbar"):
         c_q, c_dep, c_upd, c_cta = st.columns([3.2, 2.1, 1.5, 1.1], vertical_alignment="center")
-        c_q.text_input("Buscar", key="sl_q", placeholder="Buscar equipo o jugador", label_visibility="collapsed",
+        c_q.text_input("Buscar", key="sl_q", placeholder="Buscar equipo, liga o jugador", label_visibility="collapsed",
                        on_change=_buscar)
         c_dep.segmented_control("Deporte", DEPORTES, key="sl_deporte", label_visibility="collapsed",
                                 on_change=_cambiar_deporte)
-        mins = int((_t.time() - _sello_datos()) // 60)
-        hace = "hace menos de 1 min" if mins < 1 else f"hace {mins} min"
-        c_upd.markdown(f'<span class="sl-upd" title="Fuentes: ESPN, football-data.co.uk y tennis-data.co.uk">'
-                       f'<i></i>Actualizado {hace}</span>', unsafe_allow_html=True)
+        est = inicio.estado_marcadores()   # el estado real de los marcadores, no un simple temporizador
+        if est["error"]:
+            clase, texto = " is-error", "Sin conexión con los marcadores"
+        else:
+            mins = est["hace_min"] if est["respaldo"] else int((_t.time() - _sello_datos()) // 60)
+            hace = "hace menos de 1 min" if mins < 1 else f"hace {mins} min"
+            clase, texto = (" is-respaldo" if est["respaldo"] else ""), f"Actualizado {hace}"
+        c_upd.markdown(f'<span class="sl-upd{clase}" title="Fuentes: ESPN, football-data.co.uk y tennis-data.co.uk">'
+                       f'<i></i>{texto}</span>', unsafe_allow_html=True)
         if auth.esta_autenticado():
             usr = auth.usuario_actual() or {}
             nombre = str(usr.get("nombre") or "Cuenta")
@@ -321,6 +345,7 @@ def _barra_superior(seccion_actual):
                 if not planes.es_pro() and st.button("Hazte Pro", key="sl_top_pro", type="primary", use_container_width=True):
                     st.session_state["_abrir_modal_pro"] = "Analiza hasta 25 partidos y todos los mercados con ScoreLine Pro."
                     st.rerun()
+                st.button("⚙ Mis preferencias", key="sl_top_prefs", on_click=_pedir_preferencias, use_container_width=True)
                 if st.button("Cerrar sesión", key="sl_top_logout", use_container_width=True):
                     auth.cerrar_sesion()
         elif c_cta.button("Entrar", key="sl_top_login", type="primary", use_container_width=True):
@@ -328,7 +353,7 @@ def _barra_superior(seccion_actual):
             st.rerun()
     sin = st.session_state.pop("_sl_busqueda_sin", None)
     if sin:
-        st.toast(f"No encontramos «{sin}». Prueba con el nombre de un equipo o jugador de la NBA.")
+        st.toast(f"No encontramos «{sin}» entre los equipos y jugadores NBA ni en los partidos de hoy.")
 
 
 # ---------------------------------------------------------------------------
@@ -586,7 +611,18 @@ _comp.html(
     width=0,
 )
 
+anuncios.banner_superior()   # espacio publicitario arriba de todo (solo plan gratis)
 _barra_superior(seccion)
+_est_marc = inicio.estado_marcadores()
+franja.render(_partidos_ticker, ir_a_vivo=lambda: _ir_a(VIVO),   # partidos de hoy, bajo la barra superior
+              aviso=(f"Datos de hace {max(1, _est_marc['hace_min'])} min" if _est_marc["respaldo"] else ""),
+              preferidos=preferencias.deportes())
+if st.session_state.pop("_abrir_prefs", False):   # «Mis preferencias» / «Personalizar» piden el diálogo
+    bienvenida.dialogo_preferencias()
+try:   # autocompletado con escudos y fotos para el buscador único de la barra superior
+    inicio._inyectar_buscador_js(inicio._catalogo_busqueda(_partidos_ticker))
+except Exception:  # noqa: BLE001
+    pass
 
 _abrir_pid = st.session_state.pop("_abrir_partido_id", None)
 if _abrir_pid:
