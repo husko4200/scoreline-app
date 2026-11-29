@@ -1372,8 +1372,9 @@ def _bloque_jornada(busqueda=""):
         hace = "hace menos de 1 min" if estado["hace_min"] < 1 else f"hace {estado['hace_min']} min"
         st.markdown(f'<div class="sl-respaldo"><i></i>Sin conexión con los marcadores · mostramos los de {hace} '
                     'y reintentamos cada minuto</div>', unsafe_allow_html=True)
-    _render_en_vivo_ahora(partidos, busqueda)
+    # Partido del día («¿Quién gana hoy?» + Analizar con IA) justo bajo la franja, antes de la lista en vivo
     _paneles_destacados(partidos)
+    _render_en_vivo_ahora(partidos, busqueda)
     _render_explorador_partidos(partidos, busqueda)
     return partidos
 

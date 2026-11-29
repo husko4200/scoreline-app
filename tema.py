@@ -884,6 +884,12 @@ html body .stApp [data-testid="stMain"] [class*="st-key-btn_potd_ia_free"] .stBu
 @media (max-width: 768px) {
   html body .stApp [class*="st-key-sl_paneles_inicio"] [data-testid="stHorizontalBlock"]:not([data-testid="stColumn"] [data-testid="stHorizontalBlock"]) > [data-testid="stColumn"]:nth-child(2) { order: -1; }
 }
+/* Anchos medianos: «Partido del día» a todo el ancho arriba; Marcadores y Resumen lado a lado debajo */
+@media (min-width: 769px) and (max-width: 1280px) {
+  html body .stApp [class*="st-key-sl_paneles_inicio"] [data-testid="stHorizontalBlock"]:not([data-testid="stColumn"] [data-testid="stHorizontalBlock"]) { flex-wrap: wrap !important; }
+  html body .stApp [class*="st-key-sl_paneles_inicio"] [data-testid="stHorizontalBlock"]:not([data-testid="stColumn"] [data-testid="stHorizontalBlock"]) > [data-testid="stColumn"] { flex: 1 1 calc(50% - 1rem) !important; width: auto !important; min-width: 0 !important; }
+  html body .stApp [class*="st-key-sl_paneles_inicio"] [data-testid="stHorizontalBlock"]:not([data-testid="stColumn"] [data-testid="stHorizontalBlock"]) > [data-testid="stColumn"]:nth-child(2) { order: -1; flex-basis: 100% !important; }
+}
 
 /* ═════════ Favoritos: «Tus deportes» + Personalizar en una fila flexible ═════════ */
 html body .stApp [class*="st-key-sl_fav_prefs_fila"] { flex-direction: row !important; flex-wrap: wrap; align-items: center !important; justify-content: space-between;
