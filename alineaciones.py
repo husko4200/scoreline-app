@@ -289,12 +289,9 @@ def _completar_fotos_futbol(jugadores: list[dict]) -> None:
 
 def _aplicar_recortes(jugadores: list[dict]) -> int:
     """Pone la cabeza sin fondo (recorte.py) a los que ya la tienen lista. Devuelve cuántas siguen en proceso."""
-    for j in jugadores:   # los recortes de ESPN ya vienen sin fondo: se usan tal cual
-        if "espncdn.com" in str(j.get("foto") or ""):
-            j["foto_recorte"] = j["foto"]
-    try:
+    try:   # también las de ESPN (ya sin fondo): pasan por el mismo encuadre para que todas las caras midan igual
         import recorte
-        listas, pendientes = recorte.cabezas([j.get("foto") or "" for j in jugadores if not j.get("foto_recorte")])
+        listas, pendientes = recorte.cabezas([j.get("foto") or "" for j in jugadores])
     except Exception:  # noqa: BLE001
         return 0
     for j in jugadores:
