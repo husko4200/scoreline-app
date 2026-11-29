@@ -28,6 +28,7 @@ _LADO = 320                      # resolución de entrada del modelo (lado corto
 _LOCK = threading.Lock()
 _POOL = ThreadPoolExecutor(max_workers=1, thread_name_prefix="recorte")
 _EN_COLA: set[str] = set()
+_FALLOS: dict[str, int] = {}     # descargas/recortes fallidos por URL (en memoria: tras un reinicio se reintenta)
 _SES = {"s": None, "error": False}
 
 
@@ -67,67 +68,112 @@ def _sesion():
 
 # ---------------------------------------------------------------- recorte
 def _matte(img, ses):
+    """Máscara del jugador (0..1) al tamaño ORIGINAL de la foto: el modelo corre a baja resolución y se amplía."""
     import numpy as np
     from PIL import Image
     w, h = img.size
     s = _LADO / min(w, h)
     W, H = max(32, int(round(w * s / 32)) * 32), max(32, int(round(h * s / 32)) * 32)
-    chico = img.convert("RGB").resize((W, H), Image.BILINEAR)
-    x = (np.asarray(chico, dtype=np.float32) / 255.0 - 0.5) / 0.5
-    alfa = ses.run(None, {ses.get_inputs()[0].name: x.transpose(2, 0, 1)[None]})[0][0, 0]
-    return chico, np.clip(alfa, 0, 1)
+    x = (np.asarray(img.convert("RGB").resize((W, H), Image.BILINEAR), dtype=np.float32) / 255.0 - 0.5) / 0.5
+    alfa = np.clip(ses.run(None, {ses.get_inputs()[0].name: x.transpose(2, 0, 1)[None]})[0][0, 0], 0, 1)
+    grande = Image.fromarray((alfa * 255).astype(np.uint8)).resize((w, h), Image.BILINEAR)
+    return img.convert("RGB"), np.asarray(grande, dtype=np.float32) / 255.0
 
 
-def recortar_busto(chico, alfa):
-    """Del retrato sin fondo deja cabeza y hombros (como las fotos de las alineaciones de TV), con corte recto abajo."""
+def medir_cabeza(m):
+    """(coronilla, centro x, ancho de la cabeza) en píxeles a partir de la máscara del jugador.
+
+    Se mide en píxeles reales (no en % de la foto), así sirve igual para un primer plano que para una foto de cuerpo
+    entero: la cabeza mide ~1,35 veces su ancho y el ancho se toma en la zona de la cara (sin coronilla ni cuello)."""
     import numpy as np
-    from PIL import Image
-    H, W = alfa.shape
-    m = alfa > 0.5
-    filas = np.where(m.sum(1) > W * 0.02)[0]
+    H, W = m.shape
+    filas = np.where(m.sum(1) > max(2, W * 0.01))[0]
     if not len(filas):
         return None
     top = int(filas[0])
+    hay = m.any(1)
+    izq = np.where(hay, m.argmax(1), -1)
+    der = np.where(hay, W - 1 - m[:, ::-1].argmax(1), -1)
+    anchos = np.where(hay, der - izq + 1, 0)
+    wh = float(np.median(anchos[top:top + max(3, H // 40)]) or 4) * 2   # semilla: lo ancho de la coronilla
+    for _ in range(4):
+        alto = 1.35 * wh
+        zona = anchos[int(top + 0.3 * alto):max(int(top + 0.3 * alto) + 1, int(top + 0.75 * alto))]
+        zona = zona[zona > 0]
+        if not len(zona):
+            break
+        wh = float(np.median(zona))
+    r0, r1 = int(top + 0.4 * wh), min(H, int(top + wh))
+    centros = [(izq[r] + der[r]) / 2 for r in range(r0, r1) if izq[r] >= 0]
+    cx = float(np.median(centros)) if centros else W / 2
+    return top, cx, wh
 
-    def ancho(r):
-        xs = np.where(m[r])[0]
-        return int(xs[-1] - xs[0] + 1) if len(xs) else 0
 
-    frente = [ancho(r) for r in range(top + int(H * 0.03), min(H, top + int(H * 0.09)))]
-    wh = float(np.median(frente)) if frente else W * 0.2   # ancho de la cabeza a la altura de la frente
-    if wh < 8:
+def recortar_busto(img, alfa, lado: int = 128, frac: float = 0.40, margen: float = 0.07):
+    """Busto con ENCUADRE FIJO: la cabeza ocupa `frac` del ancho y la coronilla queda a `margen` del borde superior.
+    Así todas las caras salen del mismo tamaño, venga la foto de un primer plano o de cuerpo entero.
+    Lo que la foto no alcanza a cubrir queda transparente (nunca se estira la imagen)."""
+    import numpy as np
+    from PIL import Image
+    m = alfa > 0.5
+    med = medir_cabeza(m)
+    if med is None or med[2] < 6:
         return None
-    corte = min(H, int(top + 2.15 * wh))                    # coronilla → inicio del pecho
-    xs = np.where(m[top:top + int(0.9 * wh)].any(0))[0]
-    cx = (xs[0] + xs[-1]) / 2 if len(xs) else W / 2
-    x0, x1 = int(max(0, cx - 1.3 * wh)), int(min(W, cx + 1.3 * wh))
-    rgba = np.dstack([np.asarray(chico), (alfa * 255).astype(np.uint8)])[max(0, top - 2):corte, x0:x1].copy()
-    n = rgba.shape[0]
-    f = max(1, int(n * 0.04))                               # apenas suaviza el borde del corte
-    rgba[n - f:, :, 3] = (rgba[n - f:, :, 3] * np.linspace(1, 0.15, f)[:, None]).astype(np.uint8)
-    out = Image.fromarray(rgba, "RGBA")
-    out.thumbnail((128, 128))
-    return out
+    top, cx, wh = med
+    S = int(round(wh / frac))
+    xi, yi = int(round(cx - S / 2)), int(round(top - margen * S))
+    H, W = m.shape
+    caja = (max(0, xi), max(0, yi), min(W, xi + S), min(H, yi + S))
+    if caja[2] <= caja[0] or caja[3] <= caja[1]:
+        return None
+    rgba = np.dstack([np.asarray(img.convert("RGB")), (alfa * 255).astype(np.uint8)])
+    lienzo = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    lienzo.paste(Image.fromarray(rgba, "RGBA").crop(caja), (caja[0] - xi, caja[1] - yi))
+    out = np.asarray(lienzo.resize((lado, lado), Image.LANCZOS)).copy()
+    f = max(1, int(lado * 0.05))                            # corte recto abajo, apenas suavizado
+    out[lado - f:, :, 3] = (out[lado - f:, :, 3] * np.linspace(1, 0.1, f)[:, None]).astype(np.uint8)
+    return Image.fromarray(out, "RGBA")
 
 
 def _ruta(url: str) -> str:
-    # «v2»: cabeza y hombros (la versión anterior guardaba solo la cabeza)
-    return os.path.join(_DIR_RECORTES, hashlib.sha1(("v2|" + url).encode("utf-8")).hexdigest() + ".png")
+    # «v3»: encuadre fijo (todas las cabezas del mismo tamaño). v2 = busto sin normalizar, v1 = solo la cabeza.
+    return os.path.join(_DIR_RECORTES, hashlib.sha1(("v3|" + url).encode("utf-8")).hexdigest() + ".png")
+
+
+def _descargar(url: str):
+    """La foto en la mejor resolución disponible (Wikipedia: miniatura de 500 px; si no existe, 330 o la original)."""
+    from PIL import Image
+    for fuente in dict.fromkeys([url.replace("/250px-", "/500px-"), url.replace("/250px-", "/330px-"), url]):
+        r = requests.get(fuente, headers=_HDRS, timeout=12)
+        if r.status_code == 200 and r.headers.get("content-type", "").startswith("image"):
+            return Image.open(io.BytesIO(r.content))
+    return None
+
+
+def _alfa_propio(img):
+    """Si la foto ya viene sin fondo (PNG de ESPN), su propia transparencia; si no, None."""
+    import numpy as np
+    if img.mode not in ("RGBA", "LA", "P"):
+        return None
+    a = np.asarray(img.convert("RGBA"))[:, :, 3]
+    return a.astype(np.float32) / 255.0 if (a < 20).mean() > 0.1 else None
 
 
 def _procesar(url: str) -> None:
     try:
-        ses = _sesion()
-        if ses is None:
+        img = _descargar(url)
+        if img is None:
+            _FALLOS[url] = _FALLOS.get(url, 0) + 1
             return
-        from PIL import Image
-        fuente = url.replace("/250px-", "/330px-")   # algo más de detalle (330 es un tamaño de miniatura permitido)
-        r = requests.get(fuente, headers=_HDRS, timeout=12)
-        if r.status_code != 200 and fuente != url:
-            r = requests.get(url, headers=_HDRS, timeout=12)
-        r.raise_for_status()
-        img = Image.open(io.BytesIO(r.content))
-        cab = recortar_busto(*_matte(img, ses))
+        alfa = _alfa_propio(img)
+        if alfa is not None:          # ya recortada: solo se encuadra igual que las demás
+            base = img.convert("RGB")
+        else:
+            ses = _sesion()
+            if ses is None:
+                return
+            base, alfa = _matte(img, ses)
+        cab = recortar_busto(base, alfa)
         os.makedirs(_DIR_RECORTES, exist_ok=True)
         if cab is None:
             open(_ruta(url) + ".sin", "w").close()   # no se reintenta en cada ejecución
@@ -135,7 +181,7 @@ def _procesar(url: str) -> None:
         cab.save(_ruta(url) + ".tmp", "PNG", optimize=True)
         os.replace(_ruta(url) + ".tmp", _ruta(url))
     except Exception:  # noqa: BLE001
-        pass
+        _FALLOS[url] = _FALLOS.get(url, 0) + 1
     finally:
         with _LOCK:
             _EN_COLA.discard(url)
@@ -153,8 +199,10 @@ def cabezas(urls: list[str]) -> tuple[dict[str, str], int]:
                 continue
             except OSError:
                 pass
-        if os.path.exists(ruta + ".sin") or _SES["error"]:
-            continue
+        if os.path.exists(ruta + ".sin") or _FALLOS.get(u, 0) >= 2:
+            continue   # sin silueta útil o falló dos veces: queda la silueta gris y la cancha deja de esperar
+        if _SES["error"] and "espncdn.com" not in u:
+            continue   # sin modelo solo se pueden encuadrar las fotos que ya vienen sin fondo (ESPN)
         pendientes += 1
         with _LOCK:
             if u not in _EN_COLA:
