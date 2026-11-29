@@ -648,7 +648,9 @@ def _parsear_estadisticas_y_alineacion(resumen_json, m):
                     continue
                 pos = (pl.get("position") or info_a.get("position") or {}).get("abbreviation") or ""
                 dorsal = pl.get("jersey") or info_a.get("jersey") or ""
-                fila = {"id": str(info_a.get("id") or ""), "nom": nom, "pos": pos, "dorsal": str(dorsal), "stats": ""}
+                fila = {"id": str(info_a.get("id") or ""), "nom": nom, "pos": pos, "dorsal": str(dorsal), "stats": "",
+                        "nom_largo": info_a.get("displayName") or nom,
+                        "foto": (info_a.get("headshot") or {}).get("href") or ""}
                 if pl.get("starter"):
                     titulares.append(fila)
                 else:

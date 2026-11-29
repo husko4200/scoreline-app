@@ -478,6 +478,7 @@ CSS = """<style>
 .tl{border:1px solid #dbe5de;border-radius:16px;padding:16px 16px 12px;background:#fff;color:#1f2a24;box-shadow:0 1px 2px rgba(16,40,28,.06),0 8px 24px -12px rgba(16,40,28,.25);animation:tlUp .55s cubic-bezier(.2,.7,.2,1) backwards;transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease}
 .tl:hover{transform:translateY(-3px);border-color:#16a34a;box-shadow:0 2px 4px rgba(16,40,28,.08),0 18px 34px -14px rgba(16,40,28,.35)}
 .tl-h{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.tl-b.is-foto{position:relative;overflow:hidden}.tl-b.is-foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 18%;z-index:1}
 .tl-b{width:44px;height:44px;border-radius:50%;box-shadow:0 0 0 3px #fff,0 0 0 4px rgba(0,0,0,.12);transition:transform .3s ease;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:15px;flex:none}
 .tl-n{font-weight:700;font-size:16px;line-height:1.15}
 .tl-s{font-size:12px;opacity:.7}
@@ -590,6 +591,15 @@ def _iniciales(nombre):
     return ("".join(p[0] for p in pal[:2]) or "?").upper()
 
 
+def foto_tenistas(nombres):
+    """{nombre: url} con la foto de cada tenista (Wikipedia); vacío si no hay o falla la red."""
+    try:
+        import fotos_jugadores
+        return fotos_jugadores.fotos(list(nombres), "tenis")
+    except Exception:  # noqa: BLE001
+        return {}
+
+
 def _color_jugador(nombre):
     return PALETA[zlib.crc32(nombre.encode()) % len(PALETA)]
 
@@ -639,7 +649,12 @@ def _tarjeta(jug, serie, m, linea, lado, etiqueta, h2h=False):
     pts = [(g, g[campo]) for g in serie if g.get(campo) is not None]
     nombre = _e(jug["nombre"])
     rank = f'#{int(jug["rank"])} del ranking' if jug.get("rank") and not pd.isna(jug["rank"]) else "sin ranking"
-    cab = (f'<div class="tl-h"><div class="tl-b" style="background:{jug["color"]}">{_e(jug["ini"])}</div>'
+    if jug.get("foto"):   # foto real (Wikipedia); si no carga, vuelven las iniciales
+        avatar = (f'<div class="tl-b is-foto" style="background:{jug["color"]}"><img src="{_e(jug["foto"], quote=True)}" alt="" '
+                  f'loading="lazy" onerror="this.remove()"><span>{_e(jug["ini"])}</span></div>')
+    else:
+        avatar = f'<div class="tl-b" style="background:{jug["color"]}">{_e(jug["ini"])}</div>'
+    cab = (f'<div class="tl-h">{avatar}'
            f'<div><div class="tl-n">{nombre}</div><div class="tl-s">{rank}</div></div></div>'
            f'<div class="tl-e">{_e(etiqueta)} · {"enfrentamientos directos" if h2h else f"últimos {len(serie)} partidos"}</div>')
     if not pts:
@@ -1024,6 +1039,10 @@ def render():
     dos = nom_b != "—"
     jug_a = {"nombre": nom_a, "rank": rankings.get(nom_a), "color": _color_jugador(nom_a), "ini": _iniciales(nom_a)}
     jug_b = {"nombre": nom_b, "rank": rankings.get(nom_b), "color": _color_jugador(nom_b), "ini": _iniciales(nom_b)} if dos else None
+    fotos = foto_tenistas([nom_a] + ([nom_b] if dos else []))
+    jug_a["foto"] = fotos.get(nom_a, "")
+    if jug_b:
+        jug_b["foto"] = fotos.get(nom_b, "")
 
     grupo = st.radio("Tipo de mercado", list(MERCADOS_T), horizontal=True, key="tl_grupo", label_visibility="collapsed")
     opciones_m = list(MERCADOS_T[grupo])
