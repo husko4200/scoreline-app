@@ -37,6 +37,7 @@ import analizador  # noqa: E402
 import auth  # noqa: E402
 import bienvenida  # noqa: E402
 import chatbot_ai  # noqa: E402
+import rachas  # noqa: E402
 import diagnostico  # noqa: E402
 import diseno  # noqa: E402
 import efectos  # noqa: E402
@@ -323,11 +324,15 @@ def _barra_superior(seccion_actual):
     """Búsqueda global, selector de deporte, estado de los datos y cuenta. Una sola fuente de verdad para la sesión."""
     import time as _t
     with st.container(key="sl_topbar"):
-        c_q, c_dep, c_upd, c_cta = st.columns([3.2, 2.1, 1.5, 1.1], vertical_alignment="center")
+        c_q, c_dep, c_rch, c_upd, c_cta = st.columns([3.0, 2.1, 1.05, 1.45, 1.1], vertical_alignment="center")
         c_q.text_input("Buscar", key="sl_q", placeholder="Buscar equipo, liga o jugador", label_visibility="collapsed",
                        on_change=_buscar)
         c_dep.segmented_control("Deporte", DEPORTES, key="sl_deporte", label_visibility="collapsed",
                                 on_change=_cambiar_deporte)
+        # Rachas activas del deporte elegido (se abre fuera de la barra, ver más abajo)
+        if c_rch.button("Rachas", key="sl_top_rachas", help="Rachas activas de jugadores y equipos del deporte elegido",
+                        use_container_width=True):
+            st.session_state["_abrir_rachas"] = True
         est = inicio.estado_marcadores()   # el estado real de los marcadores, no un simple temporizador
         if est["error"]:
             clase, texto = " is-error", "Sin conexión con los marcadores"
@@ -680,6 +685,8 @@ if _modal_abierto:
 _motivo_pro = st.session_state.pop("_abrir_modal_pro", None)
 if _motivo_pro:
     planes.modal_pro(_motivo_pro)
+elif st.session_state.pop("_abrir_rachas", False):
+    rachas.abrir(st.session_state.get("sl_deporte", "NBA"))
 
 # Barra inferior móvil nativa (idéntica en funcionamiento al menú lateral izquierdo)
 with st.container(key="sl_mob_bar"):

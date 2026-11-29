@@ -1066,12 +1066,14 @@ html body .sl-upd.is-error i { background: var(--sl-live); box-shadow: 0 0 0 3px
   html body .stApp [class*="st-key-sl_topbar"] [data-testid="stHorizontalBlock"] { flex-wrap: wrap !important; row-gap: 8px !important; }
   html body .stApp [class*="st-key-sl_topbar"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) {
     order: 1; flex: 1 1 calc(100% - 118px) !important; min-width: 0 !important; width: auto !important; }
-  html body .stApp [class*="st-key-sl_topbar"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(4) {
+  html body .stApp [class*="st-key-sl_topbar"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(5) {
     order: 2; flex: 0 0 108px !important; min-width: 0 !important; width: auto !important; }
   html body .stApp [class*="st-key-sl_topbar"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(2) {
     order: 3; flex: 0 0 auto !important; min-width: 0 !important; width: auto !important; }
   html body .stApp [class*="st-key-sl_topbar"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(3) {
-    order: 4; flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; text-align: right; }
+    order: 4; flex: 0 0 auto !important; min-width: 0 !important; width: auto !important; }
+  html body .stApp [class*="st-key-sl_topbar"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(4) {
+    order: 5; flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; text-align: right; }
 }
 
 /* ═════════ Selector de deporte (barra superior): cápsula oscura con íconos y color propio por deporte ═════════ */
@@ -1102,6 +1104,26 @@ html body .stApp [class*="st-key-sl_deporte"] [role="radiogroup"] > button:is([a
 html body .stApp [class*="st-key-sl_deporte"] [role="radiogroup"] > button:is([aria-checked="true"], [data-selected="true"])::after { content: ""; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .45) 50%, transparent 65%);
   animation: sl-dep-brillo 4.5s ease-in-out infinite; }
+
+/* ═════════ Botón «Rachas» (barra superior): cápsula oscura con llama del color del deporte elegido ═════════ */
+@keyframes sl-rch-llama { 0%, 100% { transform: scale(1) rotate(-4deg); } 50% { transform: scale(1.12) rotate(3deg); } }
+html body .stApp [class*="st-key-sl_top_rachas"] { --rch-g: linear-gradient(180deg, #FDBA74, #F97316 55%, #DC2626); --rch-glow: rgba(249, 115, 22, .55); }
+html:has([class*="st-key-sl_deporte"] [role="radiogroup"] > button:nth-child(2):is([aria-checked="true"], [data-selected="true"])) body .stApp [class*="st-key-sl_top_rachas"] {
+  --rch-g: linear-gradient(180deg, #A7F3D0, #10B981 55%, #047857); --rch-glow: rgba(16, 185, 129, .55); }
+html:has([class*="st-key-sl_deporte"] [role="radiogroup"] > button:nth-child(3):is([aria-checked="true"], [data-selected="true"])) body .stApp [class*="st-key-sl_top_rachas"] {
+  --rch-g: linear-gradient(180deg, #F7FEE7, #BEF264 50%, #65A30D); --rch-glow: rgba(163, 230, 53, .5); }
+html body .stApp [class*="st-key-sl_top_rachas"] button { height: 40px !important; min-height: 40px !important; padding: 0 14px 0 11px !important; border-radius: 999px !important;
+  background: linear-gradient(135deg, #17132E, #0B0A1A) !important; border: 1px solid rgba(169, 155, 255, .18) !important;
+  box-shadow: 0 8px 22px -12px rgba(23, 19, 46, .75), inset 0 1px 0 rgba(255, 255, 255, .06) !important;
+  color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; gap: 6px !important;
+  transition: transform .15s ease, box-shadow .2s ease !important; }
+html body .stApp [class*="st-key-sl_top_rachas"] button:hover { transform: translateY(-1px); box-shadow: 0 10px 24px -10px var(--rch-glow), inset 0 1px 0 rgba(255, 255, 255, .08) !important; }
+html body .stApp [class*="st-key-sl_top_rachas"] button:active { transform: scale(.97); }
+html body .stApp [class*="st-key-sl_top_rachas"] button :is(p, span, div) { color: inherit !important; -webkit-text-fill-color: inherit !important; font-size: .8rem !important;
+  font-weight: 700 !important; letter-spacing: .01em; white-space: nowrap; }
+html body .stApp [class*="st-key-sl_top_rachas"] button::before { content: ""; flex: 0 0 15px; width: 15px; height: 17px; background: var(--rch-g);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23000' d='M12 2c1 3.6-1.6 5.1-1.6 7.6 0 1.4 1 2.6 2.4 2.6 1.7 0 2.6-1.4 2.2-3.5C17.6 10.6 19 13.2 19 15.6 19 19.2 15.9 22 12 22s-7-2.8-7-6.4C5 10.9 9.5 8.4 12 2z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23000' d='M12 2c1 3.6-1.6 5.1-1.6 7.6 0 1.4 1 2.6 2.4 2.6 1.7 0 2.6-1.4 2.2-3.5C17.6 10.6 19 13.2 19 15.6 19 19.2 15.9 22 12 22s-7-2.8-7-6.4C5 10.9 9.5 8.4 12 2z'/%3E%3C/svg%3E") center / contain no-repeat;
+  filter: drop-shadow(0 0 4px var(--rch-glow)); animation: sl-rch-llama 1.8s ease-in-out infinite; transform-origin: 50% 90%; }
 
 @media (prefers-reduced-motion: reduce) {
   html body *, html body *::before, html body *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
