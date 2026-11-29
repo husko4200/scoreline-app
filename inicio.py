@@ -800,16 +800,14 @@ def _mostrar_detalle_partido(m, permitir_gratis: bool = False):
                 '🎁 Análisis gratuito de muestra desbloqueado</div>',
                 unsafe_allow_html=True,
             )
+        # Mismo modelo que «Pronóstico ScoreLine»: 1X2 con empate en fútbol, resultado real si terminó
+        try:
+            pron = pronostico_partido.calcular(m)
+        except Exception:  # noqa: BLE001
+            pron = None
         if tiene_acceso:
-            st.markdown(
-                f'<div class="sl-prob-wrap"><div class="sl-prob-labels">'
-                f'<span>{h["abrev"] or h["nombre"]} {m["prob_h"]}%</span>'
-                f'<span>Prob. de victoria</span>'
-                f'<span>{m["prob_a"]}% {a["abrev"] or a["nombre"]}</span></div>'
-                f'<div class="sl-prob-bar"><div class="sl-prob-home" style="width:{m["prob_h"]}%;"></div>'
-                f'<div class="sl-prob-away" style="width:{m["prob_a"]}%;"></div></div></div>',
-                unsafe_allow_html=True,
-            )
+            if pron:
+                st.markdown(pronostico_partido.barra_html(m, pron), unsafe_allow_html=True)
         else:
             st.markdown(
                 planes.html_bloque_pro(
@@ -820,25 +818,17 @@ def _mostrar_detalle_partido(m, permitir_gratis: bool = False):
                 unsafe_allow_html=True,
             )
 
-        linea_real = []
-        if m.get("linea_txt"):
-            linea_real.append(f"Hándicap {m['linea_txt']}")
-        if m.get("linea_total") is not None:
-            linea_real.append(f"Total {m['linea_total']}")
-        txt_real = " · ".join(linea_real) if linea_real else "Sin línea publicada aún"
+        # Línea recomendada: mercado claro (ganador 1X2 / hándicap de puntos) y total con «Más de» o «Menos de» explícito
+        bloque_lineas = pronostico_partido.lineas_html(m, pron) if pron else ""
         if tiene_acceso:
-            st.markdown(
-                f'<div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:10px 14px;margin:8px 0;">'
-                f'<div style="font-size:.72rem;font-weight:700;text-transform:uppercase;color:#64748B;margin-bottom:2px;">Línea recomendada y Over/Under</div>'
-                f'<div style="font-size:.9rem;font-weight:700;color:#0F172A;">{_esc(txt_real)}</div>'
-                f'</div>',
-                unsafe_allow_html=True,
-            )
+            st.markdown(pronostico_partido.CSS_LINEAS, unsafe_allow_html=True)   # aparte: la app oculta lo que trae <style>
+            st.markdown(bloque_lineas or ('<div class="ln"><div class="ln-h">Línea recomendada</div>'
+                                          '<div class="ln-d">Sin línea publicada aún.</div></div>'), unsafe_allow_html=True)
         else:
             planes.bloque_pro(
-                "Línea recomendada y Over/Under",
-                txt_real,
-                "Hándicap -3.5 · Total 218.5 · 64% acierto",
+                "Línea recomendada · más / menos",
+                "Disponible con ScoreLine Pro",
+                "Menos de 2,5 goles · 58% · Gana Local 46%",
                 key=f"det_pro_{m['id']}",
                 en_dialogo=True,
             )

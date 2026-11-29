@@ -398,6 +398,14 @@ html:root body .pp-pie { color: var(--sl-faint) !important; }
 html:root body .pp-sec { background: rgba(255, 255, 255, .04) !important; border-color: var(--sl-border) !important; }
 html:root body .pp-chip { background: rgba(255, 255, 255, .06) !important; border-color: var(--sl-border) !important; color: var(--sl-muted) !important; }
 
+/* Línea recomendada (centro del partido) */
+html:root body .ln { background: rgba(255, 255, 255, .04) !important; border-color: var(--sl-border) !important; }
+html:root body .ln-row { border-top-color: var(--sl-border) !important; }
+html:root body :is(.ln-h, .ln-k, .ln-d, .ln-c) { color: var(--sl-muted) !important; }
+html:root body .ln-pick b { color: #FFFFFF !important; }
+html:root body .ln-p { background: var(--sl-accent-soft) !important; color: #C7D2FE !important; }
+html:root body .ln-pie { color: var(--sl-faint) !important; }
+
 /* ═════════ 11b. Centro del partido: estadísticas, alineaciones, H2H, tabla ═════════ */
 html:root body :is(.cp-st-l, .cp-st-r) { background: rgba(255, 255, 255, .1) !important; }
 html:root body :is(.cp-st, .cp-p, .cp-tabla tbody th, .cp-tabla tbody td) { border-color: var(--sl-border) !important; }

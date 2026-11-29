@@ -682,8 +682,7 @@ def _render_lista_compacta(deporte):
             if es_pro:
                 if st.button("Verificar", key=f"exp_ver_{m['id']}", use_container_width=True):
                     inicio._mostrar_detalle_partido({
-                        **m,
-                        "hora": _fmt_fecha_chile(m.get("fecha")),
+                        **m,   # «hora» se deja tal cual: en vivo es el minuto (la fecha ya va aparte en la cabecera)
                         "prob_h": m.get("prob_h", 52),
                         "prob_a": m.get("prob_a", 48),
                     })
@@ -691,8 +690,7 @@ def _render_lista_compacta(deporte):
                 if st.button("✓ Gratis", key=f"exp_ver_{m['id']}", type="primary",
                              help="1 partido gratuito para verificar estadísticas, alineación y líneas", use_container_width=True):
                     inicio._mostrar_detalle_partido({
-                        **m,
-                        "hora": _fmt_fecha_chile(m.get("fecha")),
+                        **m,   # «hora» se deja tal cual: en vivo es el minuto (la fecha ya va aparte en la cabecera)
                         "prob_h": m.get("prob_h", 52),
                         "prob_a": m.get("prob_a", 48),
                     }, permitir_gratis=True)
