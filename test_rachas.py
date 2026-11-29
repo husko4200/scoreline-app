@@ -74,3 +74,25 @@ def test_tarjeta_html_escapa_y_marca_record():
     res = r.rachas_jugador_nba(jug, _juegos([18, 31, 33, 35, 30]))
     html = r.tarjeta_html(next(x for x in res if x["cat"] == "PTS"))
     assert "&lt;Shai&gt;" in html and "<Shai>" not in html and "rch-barras" in html
+
+
+def test_nba_usa_respaldo_si_espn_no_entrega_lideres(monkeypatch):
+    import common
+    import nba_h2h_jugadores as h
+
+    def falla(*a, **k):
+        raise TimeoutError("ESPN lento")
+
+    pedidos = []
+
+    def partidos(pid, temporada):
+        pedidos.append(pid)
+        return [dict(g, fecha=g["fecha"]) for g in _juegos([31, 32, 33, 34])] if pid == "4278073" else []
+
+    monkeypatch.setattr(common, "get_json", falla)
+    monkeypatch.setattr(h, "_partidos", partidos)
+    r.rachas_nba.clear()
+    res = r.rachas_nba()
+    r.rachas_nba.clear()
+    assert "4278073" in pedidos and len(pedidos) == len(r._NBA_RESPALDO)
+    assert any(x["sujeto"] == "Shai Gilgeous-Alexander" and x["cat"] == "PTS" for x in res)

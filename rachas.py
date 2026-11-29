@@ -203,6 +203,11 @@ def mejores(rachas: list[dict], n: int = 12, por_sujeto: int = 2) -> list[dict]:
 # ================================================================ datos (caché compartida: 30 min)
 _NBA_LIDERES = "https://site.web.api.espn.com/apis/site/v3/sports/basketball/nba/leaders?limit=25"
 _CATS_NBA = ("pointsPerGame", "reboundsPerGame", "assistsPerGame", "3PointsMadePerGame")
+# Si ESPN no entrega los líderes (pasa a veces con el servidor recién encendido), se revisan estas estrellas
+_NBA_RESPALDO = [("1966", "LeBron James", "LAL"), ("3112335", "Nikola Jokic", "DEN"), ("4278073", "Shai Gilgeous-Alexander", "OKC"),
+                 ("3945274", "Luka Doncic", "LAL"), ("4065648", "Jayson Tatum", "BOS"), ("3975", "Stephen Curry", "GS"),
+                 ("3032977", "Giannis Antetokounmpo", "MIL"), ("5104157", "Victor Wembanyama", "SA"),
+                 ("3136195", "Karl-Anthony Towns", "NY"), ("4222252", "Isaiah Hartenstein", "OKC")]
 
 
 @st.cache_data(ttl=1800, show_spinner=False)
@@ -210,7 +215,10 @@ def rachas_nba() -> list[dict]:
     import nba
     import nba_h2h_jugadores as h
     from common import get_json
-    js = get_json(_NBA_LIDERES)
+    try:
+        js = get_json(_NBA_LIDERES, timeout=12)
+    except Exception:  # noqa: BLE001
+        js = {}
     jugadores = {}
     for cat in (js.get("leaders") or {}).get("categories") or []:
         if cat.get("name") not in _CATS_NBA:
@@ -222,15 +230,22 @@ def rachas_nba() -> list[dict]:
                                       "equipo": (l.get("team") or {}).get("abbreviation") or "",
                                       "foto": (a.get("headshot") or {}).get("href")
                                       or f"https://a.espncdn.com/i/headshots/nba/players/full/{a['id']}.png"}
+    if not jugadores:
+        jugadores = {pid: {"id": pid, "nombre": nom, "equipo": eq,
+                           "foto": f"https://a.espncdn.com/i/headshots/nba/players/full/{pid}.png"}
+                     for pid, nom, eq in _NBA_RESPALDO}
     temporada = nba.temporada_actual()
-    with ThreadPoolExecutor(max_workers=10) as pool:
+    with ThreadPoolExecutor(max_workers=8) as pool:
         logs = list(pool.map(lambda j: h._partidos(j["id"], temporada), jugadores.values()))
     out = []
     for jug, juegos in zip(jugadores.values(), logs):
-        juegos = sorted((g for g in juegos or [] if g.get("fase") != "Pretemporada"), key=lambda g: g.get("fecha", ""))
-        out += rachas_jugador_nba(jug, juegos)
-    if not jugadores:
-        raise RuntimeError("ESPN no entregó los líderes de la NBA")   # no se guarda en caché un vacío por falla
+        try:   # un jugador con datos raros no tumba el análisis de los demás
+            juegos = sorted((g for g in juegos or [] if g.get("fecha")), key=lambda g: g["fecha"])
+            out += rachas_jugador_nba(jug, juegos)
+        except Exception:  # noqa: BLE001
+            continue
+    if not any(logs):
+        raise RuntimeError("ESPN no entregó partidos de la NBA")   # no se guarda en caché un vacío por falla
     return out
 
 
@@ -376,12 +391,19 @@ def abrir(deporte: str) -> None:
     opciones = list(_FILTROS[dep])
     filtro = c2.segmented_control("Filtro", opciones, default=opciones[0], key=f"rch_f_{dep}",
                                   label_visibility="collapsed") or opciones[0]
-    try:
-        with st.spinner("Analizando rachas…"):
-            todas = (rachas_nba() if dep == "NBA" else rachas_futbol() if dep == "Fútbol"
-                     else rachas_tenis(tour or "ATP"))
-    except Exception:  # noqa: BLE001
-        st.warning("No pudimos leer los datos ahora mismo. Intenta de nuevo en un minuto.")
+    calcular = (rachas_nba if dep == "NBA" else rachas_futbol if dep == "Fútbol"
+                else (lambda: rachas_tenis(tour or "ATP")))
+    todas = None
+    with st.spinner("Analizando rachas…"):
+        for _ in range(2):   # un reintento automático: la primera consulta con el servidor recién encendido a veces falla
+            try:
+                todas = calcular()
+                break
+            except Exception:  # noqa: BLE001
+                continue
+    if todas is None:
+        st.warning("No pudimos leer los datos ahora mismo.")
+        st.button("Reintentar", key="rch_reintentar")   # al pulsarlo el panel se vuelve a calcular
         return
     clave = _FILTROS[dep][filtro]
     lista = [r for r in todas if clave is None or r["cat"] == clave]
