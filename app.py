@@ -617,6 +617,18 @@ _comp.html(
     width=0,
 )
 
+# «Entrar»: vista de acceso a pantalla completa con el diseño de la portada. Va antes de la publicidad, la barra superior
+# (buscador) y la franja de partidos para que no se dibuje nada de eso; el menú y la barra móvil se ocultan con CSS.
+if st.session_state.get(auth.MODAL_KEY, False):
+    st.markdown('<style>.pl-dock, [class*="st-key-sl_mob_bar"], [class*="st-key-sl_pulse"], .sl-pulse-wrap, .sl-pulse-bar '
+                '{ display: none !important; }</style>', unsafe_allow_html=True)
+    try:
+        _logo_acc = _logo_base64(os.path.getmtime(_LOGO_APP))
+    except OSError:
+        _logo_acc = ""
+    bienvenida.render_acceso(_partidos_ticker, _logo_acc)
+    st.stop()
+
 anuncios.banner_superior()   # espacio publicitario arriba de todo (solo plan gratis)
 _barra_superior(seccion)
 _est_marc = inicio.estado_marcadores()
@@ -649,38 +661,6 @@ PAGINAS = {
     DIAGNOSTICO: diagnostico.pagina_diagnostico,
 }
 
-# Si se solicitó abrir el login, ocultar todo lo de alrededor y dejar solo la vista enfocada de acceso.
-_modal_abierto = st.session_state.get(auth.MODAL_KEY, False)
-if _modal_abierto:
-    st.markdown(
-        """
-        <style>
-        [data-testid="stSidebar"],
-        [data-testid="stSidebarCollapsedControl"],
-        [data-testid="collapsedControl"],
-        [data-testid="stHeader"],
-        .pl-dock,
-        [class*="st-key-sl_mob_bar"],
-        [class*="st-key-sl_pulse"],
-        .sl-pulse-wrap,
-        .sl-pulse-bar {
-            display: none !important;
-        }
-        body .stApp [data-testid="stMain"] [data-testid="stMainBlockContainer"],
-        [data-testid="stMainBlockContainer"] {
-            max-width: 480px !important;
-            margin: 0 auto !important;
-            padding-top: 1.4rem !important;
-            padding-bottom: 2rem !important;
-            padding-left: 1rem !important;
-            padding-right: 1rem !important;
-        }
-        </style>
-        """,
-        unsafe_allow_html=True,
-    )
-    auth.dialogo_autenticacion()
-    st.stop()
 
 # Si un diálogo solicitó abrir el modal Pro, se abre aquí fuera de cualquier otro diálogo.
 _motivo_pro = st.session_state.pop("_abrir_modal_pro", None)

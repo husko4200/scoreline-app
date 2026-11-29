@@ -327,6 +327,11 @@ def _finalizar() -> None:
         if guardadas:
             pf.aplicar(guardadas)
     st.session_state[CLAVE_VISTA] = True
+    st.session_state[auth.MODAL_KEY] = False   # si venía de «Entrar», también se cierra la vista de acceso
+
+
+def _cerrar_acceso() -> None:
+    st.session_state[auth.MODAL_KEY] = False
 
 
 # --------------------------------------------------------------------------- HTML de la presentación
@@ -510,6 +515,40 @@ def render(partidos=None, logo_b64: str = ""):
         with der:
             with st.container(key="bv_cuenta"):
                 {1: _paso_deportes, 2: _paso_objetivo}.get(_paso(), _paso_cuenta)()
+
+    st.markdown(_PIE, unsafe_allow_html=True)
+
+
+def render_acceso(partidos=None, logo_b64: str = ""):
+    """Vista de «Entrar» (botón de la barra superior): iniciar sesión o crear cuenta, con el mismo diseño de la portada.
+
+    Pantalla completa y FIJA (sin scroll), sin publicidad, buscador ni franja de partidos. Quien llama debe hacer
+    st.stop() después. El marcador «bv-paso-3» reutiliza las reglas del paso de registro de la portada: en el teléfono
+    se oculta la presentación y en pantallas bajas la descripción, para que el formulario quepa sin desplazar."""
+    partidos = list(partidos or [])
+    st.markdown(_CSS, unsafe_allow_html=True)
+
+    with st.container(key="bv_top"):
+        st.markdown(_logo_html(logo_b64), unsafe_allow_html=True)
+        st.button("← Volver a ScoreLine", key="bv_saltar_top", on_click=_cerrar_acceso)
+
+    with st.container(key="bv_main"):
+        izq, der = st.columns([1.25, 1], gap="large", vertical_alignment="center")
+        with izq:
+            st.markdown(_hero(partidos), unsafe_allow_html=True)
+        with der:
+            with st.container(key="bv_cuenta"):
+                st.markdown('<span class="bv-paso-3" hidden></span>'
+                            '<div class="bv-c-k">Tu cuenta ScoreLine</div>'
+                            '<div class="bv-c-t">Entra a tu ScoreLine</div>'
+                            '<div class="bv-c-d">Guarda tus favoritos, recibe alertas de sus partidos y lleva tus '
+                            'pronósticos contigo. Crear tu cuenta es gratis y sin tarjeta.</div>',
+                            unsafe_allow_html=True)
+                t_login, t_reg = st.tabs(["Iniciar sesión", "Crear cuenta gratis"])
+                with t_login:
+                    _form_login()
+                with t_reg:
+                    _form_registro()
 
     st.markdown(_PIE, unsafe_allow_html=True)
 
