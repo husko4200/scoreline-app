@@ -73,7 +73,10 @@ html body .stApp .st-key-bv_top > div { width: auto !important; flex: none !impo
 html body .stApp .st-key-bv_saltar_top button { min-height: 40px !important; padding: 0 18px !important; border-radius: 999px !important;
   background: rgba(255, 255, 255, .07) !important; border: 1px solid rgba(167, 139, 250, .35) !important; color: #EDEBFA !important;
   -webkit-text-fill-color: #EDEBFA !important; font-weight: 600 !important; backdrop-filter: blur(10px); box-shadow: none !important; white-space: nowrap; }
-html body .stApp .st-key-bv_saltar_top button:hover { background: rgba(255, 255, 255, .14) !important; border-color: #A5B4FC !important; }
+/* Al pasar el mouse (o al enfocar / pulsar): cristal algo más claro y texto blanco, como los demás botones de la portada.
+   Sin el color explícito heredaba el texto oscuro del hover del tema claro (tema.py). */
+html body .stApp .st-key-bv_saltar_top button:is(:hover, :focus, :focus-visible, :active) { background: rgba(255, 255, 255, .12) !important;
+  border-color: rgba(165, 180, 252, .65) !important; color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; }
 html body .stApp .st-key-bv_saltar_top button :is(p, span) { color: inherit !important; -webkit-text-fill-color: inherit !important; }
 
 /* ── Cuerpo: dos columnas centradas en el alto disponible ── */
