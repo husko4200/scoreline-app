@@ -686,7 +686,9 @@ def dialogo_autenticacion():
                             recibir_novedades=recibir_novedades,
                         )
                         if ok:
-                            st.success(f"{msg} Inicia sesión en la pestaña 'Iniciar sesión'.")
+                            iniciar_sesion(reg_mail, reg_pwd)   # quien se registra entra directamente
+                            st.session_state[MODAL_KEY] = False
+                            st.rerun()
                         else:
                             st.error(msg)
 

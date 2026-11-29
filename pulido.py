@@ -3878,11 +3878,16 @@ def ticker_superior(partidos=None):
             mid = _esc(str(m.get("id") or ""))
             tag_open = f'<a class="{cls}" href="?partido={mid}" target="_self" title="Ver estadísticas en vivo y alineación">' if mid else f'<div class="{cls}">'
             tag_close = '</a>' if mid else '</div>'
+            def _esc_img(t, ab):
+                if t.get("logo"):
+                    return f'<img class="ticker-logo" src="{_esc(t["logo"])}" alt="" loading="lazy"/>'
+                return f'<span class="ticker-logo is-txt">{_esc(ab[:3])}</span>'
             chips.append(
                 f'{tag_open}'
-                f'<span class="ticker-sport" data-icon="{icono}" data-size="14"></span>'
-                f'<span class="ticker-teams">{_esc(h_ab)} vs {_esc(a_ab)}</span>'
-                f'{marc}{hora_html}'
+                f'{_esc_img(m["home"], h_ab)}<span class="ticker-teams">{_esc(h_ab)}</span>'
+                f'{marc or "<span class=ticker-vs>vs</span>"}'
+                f'<span class="ticker-teams">{_esc(a_ab)}</span>{_esc_img(m["away"], a_ab)}'
+                f'{hora_html}'
                 f'{tag_close}'
             )
         chips_html = "".join(chips)

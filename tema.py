@@ -550,6 +550,69 @@ html body .stApp [data-testid="stMain"] [class*="st-key-sl_mob_bar"] .stButton >
 html body .stApp [data-testid="stMain"] [class*="st-key-sl_mob_bar"] .stButton > button[kind="primary"] :is(p, span) { color: var(--sl-accent) !important; -webkit-text-fill-color: var(--sl-accent) !important; }
 html body .stApp [data-testid="stMain"] [class*="st-key-sl_mob_bar"] .stButton > button::before { background-color: currentColor !important; }
 
+/* ═════════ Franja superior: escudos de los equipos ═════════ */
+html body .ticker-chip { gap: 7px !important; align-items: center !important; }
+html body .ticker-logo { width: 20px; height: 20px; object-fit: contain; flex: none; display: inline-block; }
+html body .ticker-logo.is-txt { width: auto; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 5px; background: var(--sl-hover);
+  font-size: .6rem; font-weight: 700; line-height: 20px; text-align: center; color: var(--sl-muted); }
+html body .ticker-chip .ticker-vs { font-size: .72rem; color: var(--sl-faint); }
+html body .ticker-chip .ticker-sport { display: none !important; }
+
+/* ═════════ Centro del partido ═════════ */
+html body [role="dialog"] .mc-head { margin: -4px -4px 14px; padding: 16px 12px 20px; border-radius: 14px; background: var(--sl-surface-2); border: 1px solid var(--sl-border); }
+html body .mc-liga { font-size: .78rem; font-weight: 600; color: var(--sl-muted); padding: 0 6px 12px; border-bottom: 1px solid var(--sl-border); margin-bottom: 16px; }
+html body .mc-duelo { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
+html body .mc-eq { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; text-align: center; }
+html body .mc-escudo { width: 84px; height: 84px; border-radius: 16px; background: #FFFFFF; border: 1px solid var(--sl-border);
+  box-shadow: 0 1px 2px rgba(9, 9, 11, .05); display: grid; place-items: center; }
+html body .mc-escudo img { width: 60px; height: 60px; object-fit: contain; }
+html body .mc-escudo span { font-size: 1.1rem; font-weight: 700; color: var(--sl-text-2); }
+html body .mc-nom { font-size: 1.02rem; font-weight: 500; line-height: 1.25; color: var(--sl-text); }
+html body .mc-eq.is-win .mc-nom { font-weight: 700; }
+html body .mc-eq.is-lose .mc-nom { color: var(--sl-text-2); }
+html body .mc-centro { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 8px; }
+html body .mc-fecha { font-size: .8rem; color: var(--sl-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+html body .mc-marc { display: flex; align-items: center; gap: 8px; font-size: 3rem; font-weight: 700; line-height: 1; letter-spacing: -.03em;
+  color: var(--sl-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+html body .mc-marc i { font-style: normal; font-weight: 500; color: var(--sl-faint); }
+html body .mc-marc.is-pre { font-size: 1.4rem; font-weight: 600; color: var(--sl-faint); }
+html body .mc-estado { font-size: .8rem; font-weight: 500; color: var(--sl-muted); }
+html body .mc-estado.is-live { color: var(--sl-live); font-weight: 600; }
+html body .mc-estado.is-live::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
+
+/* Parciales */
+html body .mc-parciales { margin: 0 0 14px; overflow-x: auto; }
+html body .mc-parciales table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .9rem; }
+html body .mc-parciales thead th { padding: 6px 10px; font-size: .75rem; font-weight: 600; color: var(--sl-muted); text-align: right; background: var(--sl-hover); border: 0 !important; }
+html body .mc-parciales thead th:first-child { border-radius: 8px 0 0 8px; }
+html body .mc-parciales thead th:last-child { border-radius: 0 8px 8px 0; }
+html body .mc-parciales tbody th { padding: 10px; text-align: left; font-weight: 500; color: var(--sl-text); border: 0 !important; white-space: nowrap; }
+html body .mc-parciales td { padding: 10px; width: 44px; text-align: right; color: var(--sl-muted); border: 0 !important; }
+html body .mc-parciales td.mc-tot, html body .mc-parciales th.mc-tot { color: var(--sl-text); font-weight: 600; }
+html body .mc-parciales tbody tr + tr { border-top: 1px solid var(--sl-border); }
+html body .mc-parciales tr.is-win th, html body .mc-parciales tr.is-win td.mc-tot { font-weight: 700; }
+
+/* Estadísticas comparadas */
+html body .mc-stats { display: flex; flex-direction: column; gap: 14px; padding: 4px 2px; }
+html body .mc-st-v { display: grid; grid-template-columns: 70px 1fr 70px; align-items: baseline; margin-bottom: 6px; }
+html body .mc-st-v b { font-size: .92rem; font-weight: 500; color: var(--sl-text-2); font-variant-numeric: tabular-nums; }
+html body .mc-st-v b:last-child { text-align: right; }
+html body .mc-st-v b.is-lead { font-weight: 700; color: var(--sl-text); }
+html body .mc-st-v span { text-align: center; font-size: .85rem; color: var(--sl-muted); }
+html body .mc-st-b { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+html body .mc-st-l, html body .mc-st-r { height: 6px; border-radius: 999px; background: var(--sl-hover); overflow: hidden; display: flex; }
+html body .mc-st-l { justify-content: flex-end; }
+html body .mc-st-b i { display: block; height: 100%; border-radius: 999px; background: #C4C4CC; }
+html body .mc-st-b i.is-lead { background: var(--sl-accent); }
+
+@media (max-width: 640px) {
+  html body .mc-escudo { width: 64px; height: 64px; border-radius: 14px; }
+  html body .mc-escudo img { width: 44px; height: 44px; }
+  html body .mc-marc { font-size: 2.2rem; }
+  html body .mc-nom { font-size: .9rem; }
+  html body .mc-st-v { grid-template-columns: 56px 1fr 56px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html body *, html body *::before, html body *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
 }

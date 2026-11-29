@@ -447,6 +447,24 @@ _STAT_NOMBRES = {
     "Yellow Cards": "Tarjetas amarillas", "yellowCards": "Tarjetas amarillas",
     "Red Cards": "Tarjetas rojas", "redCards": "Tarjetas rojas",
     "Offsides": "Fueras de juego", "offsides": "Fueras de juego",
+    "FG": "Tiros de campo", "fieldGoalsMade-fieldGoalsAttempted": "Tiros de campo",
+    "3PT": "Triples", "threePointFieldGoalsMade-threePointFieldGoalsAttempted": "Triples",
+    "FT": "Tiros libres", "freeThrowsMade-freeThrowsAttempted": "Tiros libres",
+    "Defensive Rebounds": "Rebotes defensivos", "defensiveRebounds": "Rebotes defensivos",
+    "Offensive Rebounds": "Rebotes ofensivos", "Rebounds": "Rebotes", "Assists": "Asistencias",
+    "Steals": "Robos", "Blocks": "Tapones", "Turnovers": "Pérdidas", "Total Turnovers": "Pérdidas totales",
+    "totalTurnovers": "Pérdidas totales", "Team Turnovers": "Pérdidas de equipo", "teamTurnovers": "Pérdidas de equipo",
+    "Points Conceded Off Turnovers": "Puntos tras pérdida", "turnoverPoints": "Puntos tras pérdida",
+    "Fast Break Points": "Puntos al contraataque", "fastBreakPoints": "Puntos al contraataque",
+    "Fouls": "Faltas", "fouls": "Faltas", "Technical Fouls": "Faltas técnicas", "technicalFouls": "Faltas técnicas",
+    "totalTechnicalFouls": "Faltas técnicas", "Flagrant Fouls": "Faltas flagrantes", "flagrantFouls": "Faltas flagrantes",
+    "Largest Lead": "Mayor ventaja", "largestLead": "Mayor ventaja",
+    "Lead Changes": "Cambios de líder", "leadChanges": "Cambios de líder", "Times Tied": "Empates", "timesTied": "Empates",
+    "Saves": "Atajadas", "saves": "Atajadas", "Accurate Passes": "Pases precisos", "accuratePasses": "Pases precisos",
+    "Passes": "Pases", "totalPasses": "Pases", "Pass Completion %": "Precisión de pases %", "passPct": "Precisión de pases %",
+    "Tackles": "Entradas", "totalTackles": "Entradas", "Interceptions": "Intercepciones", "interceptions": "Intercepciones",
+    "Clearances": "Despejes", "totalClearance": "Despejes", "Crosses": "Centros", "totalCrosses": "Centros",
+    "Blocked Shots": "Tiros bloqueados", "blockedShots": "Tiros bloqueados", "Shot %": "Efectividad de tiro %",
 }
 
 
@@ -490,7 +508,7 @@ def _parsear_estadisticas_y_alineacion(resumen_json, m):
                 mapa_stats[lbl] = {"h": "–", "a": "–"}
                 orden_claves.append(lbl)
             mapa_stats[lbl][lado] = val
-    for lbl in orden_claves[:10]:
+    for lbl in orden_claves[:18]:
         out["stats"].append((lbl, mapa_stats[lbl]["h"], mapa_stats[lbl]["a"]))
 
     # 3. Alineación NBA (boxscore.players)
@@ -577,27 +595,113 @@ def _num_val(s):
         return None
 
 
+_MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+
+
+def _fecha_partido(m):
+    """«28 nov 2026, 19:00» en hora de Chile, o cadena vacía si no hay fecha."""
+    try:
+        f = datetime.fromisoformat(str(m.get("fecha") or "").replace("Z", "+00:00")).astimezone(_TZ_CHILE)
+    except ValueError:
+        return ""
+    return f"{f.day} {_MESES_CORTOS[f.month - 1]} {f.year}, {f:%H:%M}"
+
+
+def _ganador(m):
+    """'h', 'a' o '' según quién va ganando o ganó."""
+    if m["state"] not in ("in", "post"):
+        return ""
+    sh, sa = _num_val(m["home"]["score"]), _num_val(m["away"]["score"])
+    if sh is None or sa is None or sh == sa:
+        return ""
+    return "h" if sh > sa else "a"
+
+
+def _cabecera_partido_html(m):
+    h, a = m["home"], m["away"]
+    gana = _ganador(m)
+
+    def lado(t, k):
+        img = (f'<img src="{_esc(t["logo"])}" alt="" loading="lazy"/>' if t.get("logo")
+               else f'<span>{_esc((t.get("abrev") or t["nombre"][:3]).upper())}</span>')
+        cls = "mc-eq is-win" if gana == k else ("mc-eq is-lose" if gana else "mc-eq")
+        return f'<div class="{cls}"><div class="mc-escudo">{img}</div><div class="mc-nom">{_esc(t["nombre"])}</div></div>'
+
+    if m["state"] in ("in", "post"):
+        centro = f'<div class="mc-marc"><span>{_esc(h["score"])}</span><i>-</i><span>{_esc(a["score"])}</span></div>'
+    else:
+        centro = '<div class="mc-marc is-pre">vs</div>'
+    estado_cls = {"in": "mc-estado is-live", "post": "mc-estado"}.get(m["state"], "mc-estado is-pre")
+    estado = _esc(m["hora"]) if m["state"] != "post" else "Finalizado"
+    fecha = _fecha_partido(m)
+    return (
+        '<div class="mc-head">'
+        f'<div class="mc-liga">{_esc(m["liga"])}</div>'
+        '<div class="mc-duelo">'
+        f'{lado(h, "h")}'
+        f'<div class="mc-centro">{f"<div class=mc-fecha>{_esc(fecha)}</div>" if fecha else ""}{centro}'
+        f'<div class="{estado_cls}">{estado}</div></div>'
+        f'{lado(a, "a")}'
+        '</div></div>'
+    )
+
+
+def _parciales_html(m, ch, ca):
+    """Tabla compacta de parciales: total en negrita y luego cada cuarto o tiempo."""
+    h, a = m["home"], m["away"]
+    gana = _ganador(m)
+    cab = "".join(f"<th>{i + 1}</th>" for i in range(len(ch)))
+
+    def fila(t, vals, k):
+        celdas = "".join(f"<td>{_esc(v)}</td>" for v in vals)
+        cls = ' class="is-win"' if gana == k else ""
+        total = _esc(t["score"]) if m["state"] in ("in", "post") else "-"
+        return f'<tr{cls}><th scope="row">{_esc(t["nombre"])}</th><td class="mc-tot">{total}</td>{celdas}</tr>'
+
+    return (
+        '<div class="mc-parciales"><table>'
+        f'<thead><tr><th></th><th class="mc-tot">T</th>{cab}</tr></thead>'
+        f'<tbody>{fila(h, ch, "h")}{fila(a, ca, "a")}</tbody>'
+        '</table></div>'
+    )
+
+
+def _valor_comparable(v):
+    """'40-84' → 40 (anotados); '45.2%' → 45.2; '12' → 12."""
+    txt = str(v).strip()
+    if "-" in txt[1:]:
+        txt = txt.split("-", 1)[0] if not txt.startswith("-") else txt
+    return _num_val(txt)
+
+
+def _estadisticas_html(stats):
+    """Filas tipo comparador: valores a los lados y dos barras que crecen desde el centro; resalta al que lidera."""
+    filas = []
+    for lbl, vh, va in stats:
+        nh, na = _valor_comparable(vh), _valor_comparable(va)
+        if nh is not None and na is not None and max(nh, na) > 0:
+            tope = max(abs(nh), abs(na))
+            wh, wa = 100 * abs(nh) / tope, 100 * abs(na) / tope
+        else:
+            wh = wa = 0
+        lider = "h" if (nh or 0) > (na or 0) else ("a" if (na or 0) > (nh or 0) else "")
+        filas.append(
+            '<div class="mc-st">'
+            f'<div class="mc-st-v"><b class="{"is-lead" if lider == "h" else ""}">{_esc(vh)}</b>'
+            f'<span>{_esc(lbl)}</span><b class="{"is-lead" if lider == "a" else ""}">{_esc(va)}</b></div>'
+            '<div class="mc-st-b">'
+            f'<div class="mc-st-l"><i class="{"is-lead" if lider == "h" else ""}" style="width:{wh:.0f}%"></i></div>'
+            f'<div class="mc-st-r"><i class="{"is-lead" if lider == "a" else ""}" style="width:{wa:.0f}%"></i></div>'
+            '</div></div>'
+        )
+    return f'<div class="mc-stats">{"".join(filas)}</div>'
+
+
 @st.dialog("Centro del partido", width="large")
 def _mostrar_detalle_partido(m, permitir_gratis: bool = False):
     """Modal interactivo con marcador, estadísticas en vivo, alineaciones, línea, forma y bajas."""
     h, a = m["home"], m["away"]
-    st.markdown(f"**{_esc(m['liga'])}** · {_esc(m['hora'])}")
-    c1, c2, c3 = st.columns([2, 1.1, 2], vertical_alignment="center")
-    with c1:
-        if h["logo"]:
-            st.image(h["logo"], width=50)
-        st.markdown(f"### {h['nombre']}")
-    with c2:
-        marc = f"{h['score']} - {a['score']}" if m["state"] in ("in", "post") else "vs"
-        badge = '<div style="display:inline-block;padding:2px 8px;border-radius:999px;background:#FFF1F2;color:#E11D48;border:1px solid #FECDD3;font-size:.7rem;font-weight:700;margin-bottom:4px;">EN VIVO</div>' if m["state"] == "in" else ""
-        st.markdown(
-            f"<div style='text-align:center;'>{badge}<div style='font-family:var(--pl-font-mono);font-size:1.65rem;font-weight:800;color:#0F172A;'>{_esc(marc)}</div></div>",
-            unsafe_allow_html=True,
-        )
-    with c3:
-        if a["logo"]:
-            st.image(a["logo"], width=50)
-        st.markdown(f"### {a['nombre']}")
+    st.markdown(_cabecera_partido_html(m), unsafe_allow_html=True)
 
     resumen_json = None
     if m.get("id"):
@@ -608,48 +712,15 @@ def _mostrar_detalle_partido(m, permitir_gratis: bool = False):
     # Parciales por cuarto/tiempo si existen
     ch, ca = parsed["cuartos"]["h"], parsed["cuartos"]["a"]
     if ch and ca and len(ch) == len(ca):
-        pref = "Q" if m["deporte"] == NBA else "T"
-        cols_th = "".join(f"<th>{pref}{i + 1}</th>" for i in range(len(ch)))
-        cols_h = "".join(f"<td>{_esc(v)}</td>" for v in ch)
-        cols_a = "".join(f"<td>{_esc(v)}</td>" for v in ca)
-        st.markdown(
-            f"<div style='overflow-x:auto;margin:6px 0 10px;'>"
-            f"<table style='width:100%;border-collapse:collapse;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:10px;font-size:.82rem;text-align:center;'>"
-            f"<thead><tr style='background:#F8FAFC;color:#64748B;border-bottom:1px solid #E2E8F0;'><th style='text-align:left;padding:6px 10px;'>Equipo</th>{cols_th}<th style='padding:6px 10px;'>Total</th></tr></thead>"
-            f"<tbody>"
-            f"<tr style='border-bottom:1px solid #F1F5F9;'><td style='text-align:left;padding:6px 10px;font-weight:700;color:#0F172A;'>{_esc(h['abrev'] or h['nombre'])}</td>{cols_h}<td style='font-weight:800;color:#4F46E5;'>{_esc(h['score'])}</td></tr>"
-            f"<tr><td style='text-align:left;padding:6px 10px;font-weight:700;color:#0F172A;'>{_esc(a['abrev'] or a['nombre'])}</td>{cols_a}<td style='font-weight:800;color:#0F172A;'>{_esc(a['score'])}</td></tr>"
-            f"</tbody></table></div>",
-            unsafe_allow_html=True,
-        )
+        st.markdown(_parciales_html(m, ch, ca), unsafe_allow_html=True)
 
-    tab_stats, tab_alin, tab_forma = st.tabs(["📊 Estadísticas en vivo", "👥 Alineación y jugadores", "📈 Forma, líneas y bajas"])
+    tab_stats, tab_alin, tab_forma = st.tabs(["Estadísticas", "Jugadores" if m["deporte"] == NBA else "Alineaciones", "Forma, líneas y bajas"])
 
     with tab_stats:
         if parsed["stats"]:
-            rows_html = []
-            for lbl, vh, va in parsed["stats"]:
-                nh, na = _num_val(vh), _num_val(va)
-                if nh is not None and na is not None and (nh + na) > 0:
-                    pw_h = round(100 * nh / (nh + na), 1)
-                else:
-                    pw_h = 50.0
-                rows_html.append(
-                    f"<div style='margin-bottom:10px;'>"
-                    f"<div style='display:flex;justify-content:space-between;font-size:.82rem;font-weight:700;color:#0F172A;margin-bottom:4px;'>"
-                    f"<span>{_esc(vh)}</span><span style='font-weight:600;color:#64748B;'>{_esc(lbl)}</span><span>{_esc(va)}</span>"
-                    f"</div>"
-                    f"<div style='display:flex;height:6px;border-radius:999px;overflow:hidden;background:#F1F5F9;'>"
-                    f"<div style='width:{pw_h}%;background:#4F46E5;'></div>"
-                    f"<div style='flex:1;background:#CBD5E1;'></div>"
-                    f"</div></div>"
-                )
-            st.markdown(
-                f"<div style='background:#FFFFFF;border:1px solid #E2E8F0;border-radius:14px;padding:14px 16px;'>{''.join(rows_html)}</div>",
-                unsafe_allow_html=True,
-            )
+            st.markdown(_estadisticas_html(parsed["stats"]), unsafe_allow_html=True)
         else:
-            st.info("Las estadísticas en vivo estarán disponibles en cuanto comience el partido.")
+            st.info("Las estadísticas aparecen cuando empieza el partido.")
 
     with tab_alin:
         import alineaciones

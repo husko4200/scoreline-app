@@ -33,6 +33,7 @@ import streamlit.components.v1 as _comp  # noqa: E402
 
 import alertas  # noqa: E402
 import auth  # noqa: E402
+import bienvenida  # noqa: E402
 import chatbot_ai  # noqa: E402
 import diagnostico  # noqa: E402
 import diseno  # noqa: E402
@@ -235,6 +236,20 @@ def _hoy_sidebar(partidos):
 # ---------------------------------------------------------------------------
 # MENÚ LATERAL Y NAVEGACIÓN
 # ---------------------------------------------------------------------------
+# Portada de bienvenida: al entrar sin sesión se presenta la app y se invita a crear cuenta (se puede saltar).
+if bienvenida.debe_mostrarse():
+    tema.aplicar()
+    try:
+        _, _partidos_bv = inicio._resumen_dia()
+    except Exception:  # noqa: BLE001
+        _partidos_bv = []
+    try:
+        _logo_bv = _logo_base64(os.path.getmtime(_LOGO_APP))
+    except OSError:
+        _logo_bv = ""
+    bienvenida.render(_partidos_bv, _logo_bv)
+    st.stop()
+
 _marca_sidebar()
 
 # Si quedó guardada una sección que ya no existe, se vuelve al inicio.
