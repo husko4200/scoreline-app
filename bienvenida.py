@@ -16,6 +16,10 @@ Uso en app.py (antes de construir el menú lateral):
         bienvenida.render(partidos_de_hoy)
         st.stop()
 """
+import base64
+import functools
+import os
+import urllib.parse
 from html import escape as _esc
 
 import streamlit as st
@@ -105,6 +109,13 @@ html body .stApp .bv-hero h1 span { background: linear-gradient(100deg, #A5B4FC 
   background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .09); backdrop-filter: blur(10px); }
 .bv-feat .bv-ico { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 1rem;
   background: linear-gradient(135deg, rgba(99, 102, 241, .55), rgba(139, 92, 246, .55)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2); }
+/* Icono con imagen (ScoreLine AI): ocupa exactamente la caja del icono (34 px; 28 px en el teléfono), sin recortarse ni
+   deformarse, y sin el degradado de fondo porque la imagen trae el suyo */
+.bv-feat .bv-ico.is-img { background: none; box-shadow: 0 6px 14px -6px rgba(94, 234, 212, .45); border-radius: 50%; overflow: hidden; }
+.bv-feat .bv-ico.is-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
+/* Iconos de línea (assets/icono_*.svg): blancos sobre el degradado de la caja */
+.bv-feat .bv-ico.is-svg { color: #FFFFFF; }
+.bv-feat .bv-ico.is-svg svg { width: 19px; height: 19px; display: block; }
 .bv-feat b { display: block; font-size: clamp(.84rem, 1.6vh, .95rem); font-weight: 700; color: #FFFFFF; margin-bottom: 2px; }
 .bv-feat p { margin: 0 !important; font-size: clamp(.74rem, 1.4vh, .82rem) !important; line-height: 1.4; color: #A9A4D3; }
 .bv-stats { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: clamp(.76rem, 1.45vh, .86rem); color: #A9A4D3; }
@@ -145,6 +156,7 @@ html body .stApp .st-key-bv_cuenta::before { content: ""; position: absolute; in
 .bv-c-t { font-size: clamp(1.2rem, 2.6vh, 1.55rem); font-weight: 800; letter-spacing: -.02em; color: #FFFFFF; animation: bv-entra .3s ease both; }
 .bv-c-d { margin-top: 4px; font-size: clamp(.8rem, 1.6vh, .9rem); line-height: 1.5; color: #BDB8E3; animation: bv-entra .3s ease both; }
 .bv-resumen { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.bv-resumen span svg { width: 13px; height: 13px; vertical-align: -2px; margin-right: 5px; }
 .bv-resumen span { font-size: .74rem; font-weight: 600; padding: 4px 10px; border-radius: 999px; color: #E0E7FF; background: rgba(99, 102, 241, .25);
   border: 1px solid rgba(165, 180, 252, .35); }
 
@@ -153,9 +165,23 @@ html body .stApp .st-key-bv_cuenta :is([class*="st-key-bv_dep_"], [class*="st-ke
   border-radius: 14px !important; border: 1.5px solid rgba(167, 139, 250, .25) !important; background: rgba(255, 255, 255, .05) !important;
   color: #EDEBFA !important; -webkit-text-fill-color: #EDEBFA !important; box-shadow: none !important; font-weight: 600 !important;
   transition: transform .15s ease, border-color .15s ease, background .15s ease, box-shadow .15s ease !important; }
-html body .stApp .st-key-bv_cuenta [class*="st-key-bv_dep_"] button { min-height: clamp(64px, 9vh, 92px) !important; font-size: 1rem !important; }
+html body .stApp .st-key-bv_cuenta [class*="st-key-bv_dep_"] button { min-height: clamp(64px, 9vh, 92px) !important; font-size: 1rem !important;
+  flex-direction: column !important; gap: 7px !important; }
+/* Icono de cada deporte sobre su nombre (máscara con el SVG de assets/, en el color del deporte; blanco si está elegido).
+   La URL de cada máscara (--bv-dep-ico) la agrega _css_deportes(). */
+html body .stApp .st-key-bv_cuenta [class*="st-key-bv_dep_"] button::before { content: ""; flex: none; width: 24px; height: 24px;
+  background: var(--bv-dep-c, #A5B4FC); -webkit-mask: var(--bv-dep-ico) center / contain no-repeat; mask: var(--bv-dep-ico) center / contain no-repeat;
+  transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
+html body .stApp .st-key-bv_cuenta [class*="st-key-bv_dep_"] button:hover::before { transform: rotate(-20deg) scale(1.06); }
+html body .stApp .st-key-bv_cuenta [class*="st-key-bv_dep_"] button[kind="primary"]::before { background: #FFFFFF; }
+html body .stApp .st-key-bv_dep_nba { --bv-dep-c: #FB923C; }
+html body .stApp .st-key-bv_dep_futbol { --bv-dep-c: #34D399; }
+html body .stApp .st-key-bv_dep_tenis { --bv-dep-c: #BEF264; }
 html body .stApp .st-key-bv_cuenta [class*="st-key-bv_obj_"] button { min-height: clamp(44px, 6vh, 54px) !important; justify-content: flex-start !important; padding: 0 16px !important; }
 html body .stApp .st-key-bv_cuenta [class*="st-key-bv_obj_"] button > div { justify-content: flex-start !important; }
+html body .stApp .st-key-bv_cuenta [class*="st-key-bv_obj_"] button::before { content: ""; flex: none; width: 20px; height: 20px; margin-right: 12px;
+  background: #A5B4FC; -webkit-mask: var(--bv-dep-ico) center / contain no-repeat; mask: var(--bv-dep-ico) center / contain no-repeat; }
+html body .stApp .st-key-bv_cuenta [class*="st-key-bv_obj_"] button[kind="primary"]::before { background: #FFFFFF; }
 html body .stApp .st-key-bv_cuenta :is([class*="st-key-bv_dep_"], [class*="st-key-bv_obj_"]) button:hover {
   border-color: #A5B4FC !important; background: rgba(255, 255, 255, .1) !important; transform: translateY(-2px); }
 html body .stApp .st-key-bv_cuenta :is([class*="st-key-bv_dep_"], [class*="st-key-bv_obj_"]) button[kind="primary"] {
@@ -239,7 +265,8 @@ html body .stApp .st-key-bv_cuenta [data-testid="stAlert"] :is(p, div) { color: 
   /* las tres opciones de deporte siguen en una fila */
   html body .stApp .st-key-bv_cuenta [class*="st-key-bv_deps_fila"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: 8px !important; }
   html body .stApp .st-key-bv_cuenta [class*="st-key-bv_deps_fila"] [data-testid="stColumn"] { flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; }
-  html body .stApp .st-key-bv_cuenta [class*="st-key-bv_dep_"] button { min-height: 62px !important; font-size: .9rem !important; padding: 0 4px !important; }
+  html body .stApp .st-key-bv_cuenta [class*="st-key-bv_dep_"] button { min-height: 66px !important; font-size: .86rem !important; padding: 0 4px !important; gap: 5px !important; }
+  html body .stApp .st-key-bv_cuenta [class*="st-key-bv_dep_"] button::before { width: 21px; height: 21px; }
   /* filas de dos campos del registro: también lado a lado */
   html body .stApp .st-key-bv_cuenta [data-testid="stForm"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: 8px !important; }
   html body .stApp .st-key-bv_cuenta [data-testid="stForm"] [data-testid="stColumn"] { flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; }
@@ -261,6 +288,7 @@ html body .stApp .st-key-bv_cuenta [data-testid="stAlert"] :is(p, div) { color: 
   .bv-hero .bv-feat { padding: 9px 10px; gap: 8px; align-items: center; border-radius: 12px; }
   .bv-hero .bv-feat p { display: none; }
   .bv-hero .bv-feat .bv-ico { width: 28px; height: 28px; font-size: .85rem; border-radius: 8px; }
+  .bv-hero .bv-feat .bv-ico.is-svg svg { width: 16px; height: 16px; }
   .bv-hero .bv-feat b { font-size: .78rem; margin: 0; }
 }
 /* teléfonos bajos: en el registro se omite la descripción (el título ya lo dice) para que todo quepa sin desplazar */
@@ -369,15 +397,93 @@ def _ceja_html(partidos) -> str:
 
 
 _FEATS = [
-    ("📡", "En vivo, al instante", "Marcadores y estadísticas de NBA, fútbol y tenis mientras se juegan."),
-    ("🔥", "Rachas que importan", "Quién llega encendido: 30+ puntos seguidos, invictos y victorias en fila."),
-    ("🎯", "Pronósticos con %", "Probabilidad de cada resultado, cuota justa y aciertos que puedes revisar."),
-    ("🤖", "ScoreLine AI", "Pregunta por un equipo o jugador y recibe un análisis en segundos."),
+    ("svg:icono_en_vivo.svg", "En vivo, al instante", "Marcadores y estadísticas de NBA, fútbol y tenis mientras se juegan."),
+    ("svg:icono_rachas.svg", "Rachas que importan", "Quién llega encendido: 30+ puntos seguidos, invictos y victorias en fila."),
+    ("svg:icono_pronosticos.svg", "Pronósticos con %", "Probabilidad de cada resultado, cuota justa y aciertos que puedes revisar."),
+    ("img:robot_ai_icono.png", "ScoreLine AI", "Pregunta por un equipo o jugador y recibe un análisis en segundos."),
 ]
+_ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
+
+
+def _version(nombre: str) -> float:
+    """Fecha de modificación del archivo de assets/: la caché se renueva sola si se reemplaza la imagen."""
+    try:
+        return os.path.getmtime(os.path.join(_ASSETS, nombre))
+    except OSError:
+        return 0.0
+
+
+@functools.lru_cache(maxsize=16)
+def _leer_img(nombre: str, _ver: float) -> str:
+    try:
+        with open(os.path.join(_ASSETS, nombre), "rb") as f:
+            return "data:image/png;base64," + base64.b64encode(f.read()).decode("ascii")
+    except OSError:
+        return ""
+
+
+def _img_data(nombre: str) -> str:
+    """data URI de una imagen de assets/ (en caché mientras el archivo no cambie); '' si no existe."""
+    return _leer_img(nombre, _version(nombre))
+
+
+# Respaldo si falta algún archivo de assets/ (así la portada nunca queda con una caja vacía)
+_EMOJI_RESPALDO = {"icono_en_vivo.svg": "📡", "icono_rachas.svg": "🔥", "icono_pronosticos.svg": "🎯",
+                   "icono_analizar.svg": "📊", "icono_nba.svg": "🏀", "icono_futbol.svg": "⚽", "icono_tenis.svg": "🎾", "robot_ai_icono.png": "🤖"}
+_ICONO_DEP = {"NBA": "icono_nba.svg", "Fútbol": "icono_futbol.svg", "Tenis": "icono_tenis.svg"}
+_ICONO_OBJ = {"vivo": "icono_en_vivo.svg", "analizar": "icono_analizar.svg", "pronosticos": "icono_pronosticos.svg"}
+
+
+@functools.lru_cache(maxsize=32)
+def _leer_svg(nombre: str, _ver: float) -> str:
+    try:
+        with open(os.path.join(_ASSETS, nombre), encoding="utf-8") as f:
+            txt = f.read()
+    except OSError:
+        return ""
+    return txt[txt.find("<svg"):].strip().replace("\n", "")
+
+
+def _svg(nombre: str) -> str:
+    """Marcado de un icono SVG de assets/ (trazo en currentColor: toma el color del texto); '' si no existe."""
+    return _leer_svg(nombre, _version(nombre))
+
+
+def _svg_mascara(nombre: str) -> str:
+    """El mismo SVG como url(data:…) para usarlo de máscara en CSS (la máscara solo usa la forma, no el color)."""
+    marcado = _svg(nombre).replace("currentColor", "#000")
+    return f'url("data:image/svg+xml,{urllib.parse.quote(marcado)}")' if marcado else "none"
+
+
+def _css_iconos() -> str:
+    """Máscara (icono) de cada botón de deporte (paso 1) y de objetivo (paso 2)."""
+    reglas = [f"html body .stApp .st-key-bv_dep_{_CLAVE_DEP[d]} {{ --bv-dep-ico: {_svg_mascara(f)}; }}" for d, f in _ICONO_DEP.items()]
+    reglas += [f"html body .stApp .st-key-bv_obj_{k} {{ --bv-dep-ico: {_svg_mascara(f)}; }}" for k, f in _ICONO_OBJ.items()]
+    return f"<style>{''.join(reglas)}</style>"
+
+
+def _icono_html(ico: str) -> str:
+    """Caja del icono de una tarjeta: SVG de línea («svg:archivo»), imagen («img:archivo») o emoji de respaldo."""
+    if ico.startswith("svg:"):
+        marcado = _svg(ico[4:])
+        if marcado:
+            return f'<span class="bv-ico is-svg">{marcado}</span>'
+        ico = _EMOJI_RESPALDO.get(ico[4:], "•")
+    elif ico.startswith("img:"):
+        src = _img_data(ico[4:])
+        if src:
+            return f'<span class="bv-ico is-img"><img src="{src}" alt=""></span>'
+        ico = _EMOJI_RESPALDO.get(ico[4:], "🤖")
+    return f'<span class="bv-ico">{ico}</span>'
+
+
+def _chip_deporte(d: str) -> str:
+    """«NBA», «Fútbol», «Tenis» con su icono de línea (para el resumen del paso 3)."""
+    return f"{_svg(_ICONO_DEP.get(d, '')) or _esc(pf.ICONOS.get(d, ''))}{_esc(d)}"
 
 
 def _hero(partidos) -> str:
-    feats = "".join(f'<div class="bv-feat"><span class="bv-ico">{ico}</span><div><b>{t}</b><p>{d}</p></div></div>'
+    feats = "".join(f'<div class="bv-feat">{_icono_html(ico)}<div><b>{t}</b><p>{d}</p></div></div>'
                     for ico, t, d in _FEATS)
     return (
         '<section class="bv-hero">'
@@ -418,10 +524,11 @@ def _paso_deportes() -> None:
                 '<div class="bv-c-t">¿Qué deportes sigues?</div>'
                 '<div class="bv-c-d">Elige uno o varios y armamos tu portada con sus partidos, rachas y pronósticos.</div>',
                 unsafe_allow_html=True)
+    st.markdown(_css_iconos(), unsafe_allow_html=True)   # la máscara (icono) de cada botón de deporte
     elegidos = st.session_state.get(_K_DEPS, [])
     with st.container(key="bv_deps_fila"):
         for col, dep in zip(st.columns(3), pf.DEPORTES):
-            col.button(f"{pf.ICONOS[dep]}  {dep}", key=f"bv_dep_{_CLAVE_DEP[dep]}", use_container_width=True,
+            col.button(dep, key=f"bv_dep_{_CLAVE_DEP[dep]}", use_container_width=True,
                        type="primary" if dep in elegidos else "secondary", on_click=_alternar_deporte, args=(dep,))
     st.button("Me gustan todos", key="bv_todos", on_click=_todos, use_container_width=True)
     st.button("Siguiente →", key="bv_siguiente", on_click=_ir, args=(2,), use_container_width=True)
@@ -432,9 +539,10 @@ def _paso_objetivo() -> None:
     st.markdown(_barra_pasos(2) + '<div class="bv-c-k">Casi listo</div><div class="bv-c-t">¿Qué buscas en ScoreLine?</div>'
                 '<div class="bv-c-d">Pondremos eso primero cuando entres. Puedes cambiarlo cuando quieras.</div>',
                 unsafe_allow_html=True)
+    st.markdown(_css_iconos(), unsafe_allow_html=True)   # icono de cada objetivo
     actual = st.session_state.get(_K_OBJ)
-    for clave, (ico, titulo, _desc) in pf.OBJETIVOS.items():
-        st.button(f"{ico}  {titulo}", key=f"bv_obj_{clave}", use_container_width=True,
+    for clave, (_ico, titulo, _desc) in pf.OBJETIVOS.items():   # el icono lo pone el CSS (assets/icono_*.svg)
+        st.button(titulo, key=f"bv_obj_{clave}", use_container_width=True,
                   type="primary" if actual == clave else "secondary", on_click=_elegir_objetivo, args=(clave,))
     st.button("Siguiente →", key="bv_siguiente", on_click=_ir, args=(3,), use_container_width=True)
     st.button("← Atrás", key="bv_atras", on_click=_ir, args=(1,), use_container_width=True)
@@ -443,9 +551,9 @@ def _paso_objetivo() -> None:
 def _paso_cuenta() -> None:
     prefs = _prefs_elegidas()
     if prefs:
-        chips = [f"{pf.ICONOS[d]} {d}" for d in prefs["deportes"]]
-        chips.append(" ".join(pf.OBJETIVOS[prefs["objetivo"]][:2]))
-        resumen = '<div class="bv-resumen">' + "".join(f"<span>{_esc(c)}</span>" for c in chips) + "</div>"
+        chips = [_chip_deporte(d) for d in prefs["deportes"]]   # ya escapados (llevan su icono SVG)
+        chips.append(_svg(_ICONO_OBJ.get(prefs["objetivo"], "")) + _esc(pf.OBJETIVOS[prefs["objetivo"]][1]))
+        resumen = '<div class="bv-resumen">' + "".join(f"<span>{c}</span>" for c in chips) + "</div>"
         titulo, desc = "¡Tu ScoreLine está listo!", "Crea tu cuenta gratis para guardar tus preferencias y tus favoritos."
     else:
         resumen = ""
