@@ -208,13 +208,16 @@
       background: rgba(94, 234, 212, .12);
     }
 
+    /* Streamlit Cloud rodea la app con 36 px propios: 2 px arriba y la barra «Built with Streamlit» (34 px) abajo.
+       El marco sube 2 px y mide 36 px más que la pantalla: la app calza justo con la ventana y la barra queda fuera.
+       (Antes eran +48 px: los últimos 12 px de la app quedaban escondidos bajo el borde.) */
     iframe#sl-app {
       position: fixed;
-      top: 0;
+      top: -2px;
       left: 0;
       width: 100%;
-      height: calc(100% + 48px);
-      height: calc(100dvh + 48px);
+      height: calc(100% + 36px);
+      height: calc(100dvh + 36px);
       border: 0;
       z-index: 2;
       background: #09061C;
