@@ -28,7 +28,7 @@ DIAS_HISTORIAL = 7
 _TZ = ZoneInfo("America/Santiago")
 _RUTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cache_box", "pronosticos.json")
 _LOCK = threading.Lock()
-_ESCRITOS: dict[str, str] = {}   # id -> estado ya guardado (evita reescribir en cada ejecución de Streamlit)
+_ESCRITOS: dict[str, tuple] = {}   # id -> (estado, ¿tiene líneas?) ya guardado (evita reescribir en cada ejecución)
 _MEMORIA_TESTS: dict | None = None   # los tests lo apuntan a un dict para no tocar disco ni Firestore
 
 
@@ -126,6 +126,48 @@ def registro_de(m: dict, pick: dict) -> dict:
             "pick": pick, "estado": "pendiente", "marcador": ""}
 
 
+def lineas_previas(m: dict) -> dict | None:
+    """Línea recomendada de goles y ganador 1X2 con la cuota REAL de la casa (fútbol).
+
+    Se calculan SOLO con datos previos al partido (cuotas de cierre/apertura de ESPN y la línea de total), nunca con el
+    marcador: así, aunque se registre con el partido en juego, la recomendación es la que había antes de empezar.
+    ESPN borra las cuotas cuando el partido termina, por eso hay que guardarlas antes. None si no hay datos."""
+    if "NBA" in str(m.get("deporte") or ""):
+        return None
+    import pronostico_partido as pp
+    cu = m.get("cuotas") or {}
+    pre = cu.get("pre") or {}
+    linea_t = pre.get("linea_ou") or pp._num(m.get("linea_total"))
+    if not pre and not linea_t:
+        return None
+    m0 = dict(m, state="pre", hora="", home=dict(m["home"], score="-"), away=dict(m["away"], score="-"),
+              cuotas={"casa": cu.get("casa"), "pre": pre or None, "vivo": None} if cu else None)
+    pron = pp.calcular(m0)
+    k = pron["fav"]
+    out = {"casa": cu.get("casa") or "", "ganador": {"lado": k, "prob": round(100 * pron["p"][k]), "cuota": pre.get(k)}}
+    if linea_t:
+        pm = pp.prob_mas_de(pron, float(linea_t))
+        mas = pm >= 0.5
+        out["total"] = {"linea": float(linea_t), "mas": mas, "prob": round(100 * max(pm, 1 - pm)),
+                        "cuota": pre.get("over" if mas else "under") if pre.get("linea_ou") == linea_t else None}
+    return out
+
+
+def califica_linea(clave: str, lin: dict, gh, ga) -> bool | None:
+    """¿Se cumplió la línea guardada? `clave` = "total" o "ganador". None si no hay marcador o terminó justo en la línea."""
+    try:
+        h, a = float(gh), float(ga)
+    except (TypeError, ValueError):
+        return None
+    if clave == "total":
+        tot = h + a
+        if tot == lin["linea"]:
+            return None   # push: se devuelve la apuesta
+        return tot > lin["linea"] if lin["mas"] else tot < lin["linea"]
+    res = "1" if h > a else ("2" if a > h else "X")
+    return res == lin["lado"]
+
+
 def actualizar(registros: dict[str, dict], partidos: list[dict]) -> list[dict]:
     """Registra picks nuevos y califica los terminados. Devuelve los registros que cambiaron (para guardar)."""
     cambios = []
@@ -141,6 +183,12 @@ def actualizar(registros: dict[str, dict], partidos: list[dict]) -> list[dict]:
             reg = registro_de(m, pick)
             registros[k] = reg
             cambios.append(reg)
+        if m.get("state") in ("pre", "in") and not reg.get("lineas"):
+            lin = lineas_previas(m)   # mientras ESPN todavía publica las cuotas previas
+            if lin:
+                reg["lineas"] = lin
+                if reg not in cambios:
+                    cambios.append(reg)
         if m.get("state") == "post" and reg.get("estado") == "pendiente":
             ok = cumple(reg["pick"], m["home"].get("score"), m["away"].get("score"))
             if ok is not None:
@@ -196,7 +244,8 @@ def _cargar_fuente(hoy: str) -> dict[str, dict]:
 
 
 def _guardar(cambios: list[dict], hoy: str) -> None:
-    cambios = [r for r in cambios if _ESCRITOS.get(r["id"]) != r["estado"]]
+    firma = lambda r: (r["estado"], bool(r.get("lineas")))   # noqa: E731
+    cambios = [r for r in cambios if _ESCRITOS.get(r["id"]) != firma(r)]
     if not cambios or _MEMORIA_TESTS is not None:
         return
     db = planes._obtener_firestore()
@@ -206,7 +255,7 @@ def _guardar(cambios: list[dict], hoy: str) -> None:
             for r in cambios:
                 lote.set(db.collection("pronosticos").document(r["id"]), r)
             lote.commit()
-            _ESCRITOS.update({r["id"]: r["estado"] for r in cambios})
+            _ESCRITOS.update({r["id"]: firma(r) for r in cambios})
             return
         except Exception:  # noqa: BLE001
             pass
@@ -219,7 +268,7 @@ def _guardar(cambios: list[dict], hoy: str) -> None:
             with open(_RUTA + ".tmp", "w", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False)
             os.replace(_RUTA + ".tmp", _RUTA)
-            _ESCRITOS.update({r["id"]: r["estado"] for r in cambios})
+            _ESCRITOS.update({r["id"]: firma(r) for r in cambios})
         except OSError:
             pass
 
