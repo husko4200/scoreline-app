@@ -32,6 +32,7 @@ st.set_page_config(
 import streamlit.components.v1 as _comp  # noqa: E402
 
 import alertas  # noqa: E402
+import analizador  # noqa: E402
 import auth  # noqa: E402
 import bienvenida  # noqa: E402
 import chatbot_ai  # noqa: E402
@@ -57,12 +58,20 @@ diseno.instalar_estilo_tablas()
 
 # Sección de Tenis y Top Expected: se agregan aquí sin tocar secciones.py.
 TENIS = "🎾 Tenis"
+ANALIZADOR = "📈 Analizador"
+FAVORITOS = "★ Favoritos"
+DEPORTES = ["NBA", "Fútbol", "Tenis"]          # selector global de la barra superior
+if st.session_state.get("sl_deporte") not in DEPORTES:   # valor inicial del selector (sin default= en el widget)
+    st.session_state["sl_deporte"] = "NBA"
+
 EXPECTED = expected.EXPECTED
 SECCIONES = {}
 for _nombre, _desc in DESCRIPCIONES.items():
     SECCIONES[_nombre] = _desc
     if _nombre == VIVO:
+        SECCIONES[ANALIZADOR] = "Elige equipo, mercado y línea y mira cuántas veces se cumplió."
         SECCIONES[EXPECTED] = "Mejores proyecciones, aciertos verificados y rachas activas."
+        SECCIONES[FAVORITOS] = "Tus equipos y jugadores guardados."
     if _nombre == FUTBOL:
         SECCIONES[TENIS] = "Líneas ATP/WTA: games, tie-breaks, superficie y desgaste físico."
 
@@ -174,9 +183,15 @@ def _auto_cerrar_sidebar_login():
 
 
 def pagina_inicio():
-    """Inicio: panel principal ScoreLine y debajo la portada personalizada."""
-    inicio.pagina_inicio()
-    portada.render()
+    """Inicio: franja de partidos (solo si hay en vivo o por jugar), y panel principal."""
+    try:
+        _, _hoy = inicio._resumen_dia()
+    except Exception:  # noqa: BLE001
+        _hoy = []
+    _activos = [m for m in _hoy if m.get("state") in ("in", "pre")]
+    if _activos:
+        pulido.ticker_superior(_activos)
+    inicio.pagina_inicio()   # la portada de favoritos ahora vive en su propia sección (pagina_favoritos)
 
 
 _VIVO_CADA_SEG = 30
@@ -191,46 +206,129 @@ def pagina_vivo():
         '</div>',
         unsafe_allow_html=True,
     )
-    deporte = st.radio("Deporte", [NBA, FUTBOL], horizontal=True, label_visibility="collapsed", key="vivo_deporte")
-
-    # Cada deporte tiene su propio panel en vivo, definido en su módulo.
-    paneles = {NBA: nba.live_panel, FUTBOL: football.live_panel}
+    deporte = st.session_state.get("sl_deporte", "NBA")
+    paneles = {"NBA": nba.live_panel, "Fútbol": football.live_panel}
+    if deporte not in paneles:
+        st.markdown('<div class="vc vc-vacio" style="background:#fff;border:1px solid var(--sl-border);border-radius:16px;'
+                    'padding:40px 24px;text-align:center"><b>Los marcadores de tenis en vivo llegarán pronto</b>'
+                    '<p style="margin:.4rem 0 0;color:var(--sl-muted)">Por ahora puedes revisar NBA y fútbol, '
+                    'o analizar líneas de tenis en el Analizador.</p></div>', unsafe_allow_html=True)
+        return
     # st.fragment vuelve a ejecutar solo el panel, sin recargar toda la página ni perder los controles.
     st.fragment(paneles[deporte], run_every=_VIVO_CADA_SEG)()
+
+
+def pagina_favoritos():
+    """Tus equipos y jugadores guardados (la misma portada que antes iba al final de Inicio)."""
+    st.markdown('<h1 style="margin:0 0 .2rem;font-size:1.75rem;font-weight:650;letter-spacing:-.02em">Favoritos</h1>'
+                '<p style="margin:0 0 1rem;color:var(--sl-muted);font-size:.9rem">Tus equipos y jugadores, '
+                'su forma reciente y su próximo partido.</p>', unsafe_allow_html=True)
+    portada.render()
 
 
 _ETIQUETAS_MENU = {
     INICIO: "Inicio",
     VIVO: "En vivo",
-    EXPECTED: "Top Expected",
+    ANALIZADOR: "Analizador",
+    EXPECTED: "Destacadas",
+    FAVORITOS: "Favoritos",
     NBA: "NBA",
     FUTBOL: "Fútbol",
     TENIS: "Tenis",
 }
-_SECCIONES_NAV = [s for s in SECCIONES if s != DIAGNOSTICO]
+# Cinco destinos. Las herramientas propias de cada deporte (próximos, planteles, calendario, combinadas…) siguen
+# disponibles en «Más herramientas», que abre la del deporte elegido en la barra superior.
+_SECCIONES_NAV = [INICIO, VIVO, ANALIZADOR, EXPECTED, FAVORITOS]
+_HERRAMIENTAS = {"NBA": NBA, "Fútbol": FUTBOL, "Tenis": TENIS}
 
 
-def _hoy_sidebar(partidos):
-    """Partidos de hoy en el menú: total, en juego y una franja con la proporción real de cada estado."""
-    total = len(partidos)
-    if not total:
-        st.sidebar.markdown('<div class="sl-today"><div class="sl-today-empty">Sin partidos publicados para hoy</div></div>',
-                            unsafe_allow_html=True)
+def _ir_a(seccion_destino):
+    st.session_state["seccion"] = seccion_destino
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def _indice_busqueda():
+    """[(texto normalizado, etiqueta, tipo, id)] con los equipos y jugadores NBA para la búsqueda global."""
+    import ficha_equipos as _fe
+    out = []
+    for e in _fe._equipos():
+        out.append((e["nombre"].lower(), e["nombre"], "equipo", e["id"]))
+        out.append((e["abbr"].lower(), e["nombre"], "equipo", e["id"]))
+    try:
+        for j in analizador._jugadores():
+            out.append((j["nombre"].lower(), j["nombre"], "jugador", j["id"]))
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def _buscar():
+    """Busca un equipo o jugador NBA y lo abre en el Analizador."""
+    q = str(st.session_state.get("sl_q", "") or "").strip().lower()
+    if not q:
         return
-    n = {k: sum(1 for m in partidos if m.get("state") == k) for k in ("in", "pre", "post")}
-    vivo = f'<span class="sl-today-live"><i></i>{n["in"]} en juego</span>' if n["in"] else ""
-    franja = "".join(f'<i class="is-{k}" style="width:{100 * n[k] / total:.1f}%"></i>' for k in ("in", "pre", "post") if n[k])
-    st.sidebar.markdown(
-        '<div class="sl-today">'
-        f'<div class="sl-today-head"><span class="sl-today-total">{total}<small>partidos hoy</small></span>{vivo}</div>'
-        f'<div class="sl-today-strip" role="img" aria-label="{n["in"]} en juego, {n["pre"]} por jugar, {n["post"]} finalizados">{franja}</div>'
-        '<div class="sl-today-legend">'
-        f'<span class="is-in"><b>{n["in"]}</b> en juego</span>'
-        f'<span class="is-pre"><b>{n["pre"]}</b> por jugar</span>'
-        f'<span class="is-post"><b>{n["post"]}</b> finalizados</span>'
-        '</div></div>',
-        unsafe_allow_html=True,
-    )
+    try:
+        indice = _indice_busqueda()
+    except Exception:  # noqa: BLE001
+        indice = []
+    hit = next((x for x in indice if x[0] == q), None) or next((x for x in indice if q in x[0]), None)
+    if not hit:
+        st.session_state["_sl_busqueda_sin"] = q
+        return
+    _, etiqueta, tipo, ident = hit
+    st.session_state["sl_deporte"] = "NBA"
+    st.session_state["az_nba_tipo"] = "Equipos" if tipo == "equipo" else "Jugadores"
+    st.session_state["az_a_eq" if tipo == "equipo" else "az_a_jug"] = ident
+    st.session_state["seccion"] = ANALIZADOR
+    st.session_state["sl_q"] = ""
+
+
+def _cambiar_deporte():
+    """Al cambiar de deporte: no permite quedar sin ninguno y, si se está en las herramientas de un deporte,
+    salta a las del nuevo."""
+    dep = st.session_state.get("sl_deporte")
+    if dep not in DEPORTES:   # se deseleccionó el botón activo
+        st.session_state["sl_deporte"] = dep = st.session_state.get("_sl_deporte_prev", "NBA")
+    st.session_state["_sl_deporte_prev"] = dep
+    if st.session_state.get("seccion") in _HERRAMIENTAS.values():
+        st.session_state["seccion"] = _HERRAMIENTAS[dep]
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def _sello_datos():
+    import time as _t
+    return _t.time()
+
+
+def _barra_superior(seccion_actual):
+    """Búsqueda global, selector de deporte, estado de los datos y cuenta. Una sola fuente de verdad para la sesión."""
+    import time as _t
+    with st.container(key="sl_topbar"):
+        c_q, c_dep, c_upd, c_cta = st.columns([3.2, 2.1, 1.5, 1.1], vertical_alignment="center")
+        c_q.text_input("Buscar", key="sl_q", placeholder="Buscar equipo o jugador", label_visibility="collapsed",
+                       on_change=_buscar)
+        c_dep.segmented_control("Deporte", DEPORTES, key="sl_deporte", label_visibility="collapsed",
+                                on_change=_cambiar_deporte)
+        mins = int((_t.time() - _sello_datos()) // 60)
+        hace = "hace menos de 1 min" if mins < 1 else f"hace {mins} min"
+        c_upd.markdown(f'<span class="sl-upd" title="Fuentes: ESPN, football-data.co.uk y tennis-data.co.uk">'
+                       f'<i></i>Actualizado {hace}</span>', unsafe_allow_html=True)
+        if auth.esta_autenticado():
+            usr = auth.usuario_actual() or {}
+            nombre = str(usr.get("nombre") or "Cuenta")
+            with c_cta.popover(nombre[:1].upper() or "Cuenta", use_container_width=True):
+                st.markdown(f"**{nombre}**  \n{'Plan Pro' if planes.es_pro() else 'Plan gratuito'}")
+                if not planes.es_pro() and st.button("Hazte Pro", key="sl_top_pro", type="primary", use_container_width=True):
+                    st.session_state["_abrir_modal_pro"] = "Analiza hasta 25 partidos y todos los mercados con ScoreLine Pro."
+                    st.rerun()
+                if st.button("Cerrar sesión", key="sl_top_logout", use_container_width=True):
+                    auth.cerrar_sesion()
+        elif c_cta.button("Entrar", key="sl_top_login", type="primary", use_container_width=True):
+            st.session_state[auth.MODAL_KEY] = True
+            st.rerun()
+    sin = st.session_state.pop("_sl_busqueda_sin", None)
+    if sin:
+        st.toast(f"No encontramos «{sin}». Prueba con el nombre de un equipo o jugador de la NBA.")
 
 
 # ---------------------------------------------------------------------------
@@ -253,7 +351,8 @@ if bienvenida.debe_mostrarse():
 _marca_sidebar()
 
 # Si quedó guardada una sección que ya no existe, se vuelve al inicio.
-_MAP_QUERY = {"inicio": INICIO, "vivo": VIVO, "expected": EXPECTED, "nba": NBA, "futbol": FUTBOL, "tenis": TENIS, "diag": DIAGNOSTICO}
+_MAP_QUERY = {"inicio": INICIO, "vivo": VIVO, "analizador": ANALIZADOR, "expected": EXPECTED, "destacadas": EXPECTED,
+              "favoritos": FAVORITOS, "nba": NBA, "futbol": FUTBOL, "tenis": TENIS, "diag": DIAGNOSTICO}
 _q_sec = str(st.query_params.get("sec", "") or "").lower()
 _q_partido = str(st.query_params.get("partido", "") or "").strip()
 if _q_sec in _MAP_QUERY:
@@ -271,17 +370,16 @@ if st.session_state.get("seccion") == DIAGNOSTICO and not auth.es_admin():
 _ICONS_NAV = {
     INICIO:   "inicio",
     VIVO:     "en-vivo",
+    ANALIZADOR: "analizador",
     EXPECTED: "top-expected",
+    FAVORITOS: "favoritos",
     NBA:      "nba",
     FUTBOL:   "futbol",
     TENIS:    "tenis",
 }
 seccion = st.session_state.get("seccion", INICIO)
 _nav_changed = False
-_GRUPO_NAV = {INICIO: "Análisis", NBA: "Deportes"}   # etiqueta que se pinta antes de esa sección
 for _sec in _SECCIONES_NAV:
-    if _sec in _GRUPO_NAV:
-        st.sidebar.markdown(f'<div class="sl-nav-label">{_GRUPO_NAV[_sec]}</div>', unsafe_allow_html=True)
     _label = _ETIQUETAS_MENU.get(_sec, _sec)
     _is_active = (seccion == _sec)
     _btn_key = f"_nav_btn_{_sec}"
@@ -295,6 +393,15 @@ for _sec in _SECCIONES_NAV:
         st.session_state["seccion"] = _sec
         _nav_changed = True
 
+_dep_actual = st.session_state.get("sl_deporte", "NBA")
+_herr = _HERRAMIENTAS.get(_dep_actual, NBA)
+st.sidebar.markdown('<div class="sl-nav-label">Más</div>', unsafe_allow_html=True)
+if st.sidebar.button(f"Más herramientas de {_dep_actual if _dep_actual != 'NBA' else 'la NBA'}", key="_nav_btn_herr",
+                     type="primary" if seccion == _herr else "secondary", use_container_width=True):
+    # Sin help=: el tooltip envuelve el botón y rompe los selectores del menú en tema.py.
+    st.session_state["seccion"] = _herr
+    _nav_changed = True
+
 if _nav_changed:
     st.rerun()
 seccion = st.session_state.get("seccion", INICIO)
@@ -303,11 +410,8 @@ try:
     _, _partidos_ticker = inicio._resumen_dia()
 except Exception:  # noqa: BLE001
     _partidos_ticker = []
-_hoy_sidebar(_partidos_ticker)
 alertas.panel()   # alertas de favoritos: se vigilan cada 60 s en todas las secciones
-planes.insignia_sidebar()   # invitación a Pro (gratis) o insignia del plan
-st.sidebar.markdown('<div class="sl-sb-sep"></div>', unsafe_allow_html=True)
-auth.perfil_sidebar()
+# La cuenta y el llamado a Pro viven en la barra superior: el menú solo navega.
 if auth.es_admin():
     if st.sidebar.button(
         "Estado de fuentes",
@@ -324,7 +428,7 @@ st.sidebar.markdown(
 )
 
 # Tenis usa los colores de Fútbol (verde), porque diseno.py y efectos.py solo conocen las secciones de secciones.py.
-estilo = FUTBOL if seccion == TENIS else (INICIO if seccion == EXPECTED else seccion)
+estilo = FUTBOL if seccion == TENIS else (INICIO if seccion in (EXPECTED, ANALIZADOR, FAVORITOS) else seccion)
 diseno.aplicar_estilos(list(DESCRIPCIONES).index(estilo))
 estilos.cargar("deporte")  # capa global «app deportiva» (css/deporte.css o la copia incluida en estilos.py)
 efectos.aplicar(estilo)  # colores por deporte + animaciones
@@ -344,6 +448,10 @@ _comp.html(
       "datos": '<path d="M12 3l7.5 2.8V12c0 4.2-3.1 7-7.5 9-4.4-2-7.5-4.8-7.5-9V5.8z"/><path d="M8.8 12.2l2.4 2.4 4.2-4.6"/>',
       "en-vivo": '<circle cx="12" cy="12" r="1.9" fill="currentColor"/><path d="M8 8a5.7 5.7 0 0 0 0 8M16 8a5.7 5.7 0 0 1 0 8M5 5a9.9 9.9 0 0 0 0 14M19 5a9.9 9.9 0 0 1 0 14"/>',
       "futbol": '<circle cx="12" cy="12" r="9"/><polygon points="12.00,8.70 15.14,10.98 13.94,14.67 10.06,14.67 8.86,10.98" fill="currentColor"/><path d="M12.00 8.70L12.00 3.00"/><path d="M15.14 10.98L20.56 9.22"/><path d="M13.94 14.67L17.29 19.28"/><path d="M10.06 14.67L6.71 19.28"/><path d="M8.86 10.98L3.44 9.22"/>',
+      "analizador": '<path d="M4 20V11M10 20V5M16 20v-6M2 20h20"/>',
+      "favoritos": '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+      "destacadas": '<path d="m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',
+      "herramientas": '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
       "inicio": '<path d="M3.5 11.2L12 4l8.5 7.2"/><path d="M5.8 9.8V19a1 1 0 0 0 1 1h3.4v-5.2h3.6V20h3.4a1 1 0 0 0 1-1V9.8"/>',
       "nba": '<circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/><path d="M5.4 5.4C8.6 8.6 8.6 15.4 5.4 18.6M18.6 5.4C15.4 8.6 15.4 15.4 18.6 18.6"/>',
       "pro": '<polygon points="12.00,3.20 14.35,9.36 20.94,9.70 15.80,13.84 17.53,20.20 12.00,16.60 6.47,20.20 8.20,13.84 3.06,9.70 9.65,9.36" fill="currentColor"/>',
@@ -369,6 +477,12 @@ _comp.html(
     var labelMap = {
       "Inicio": "inicio",
       "En vivo": "en-vivo",
+      "Analizador": "analizador",
+      "Destacadas": "destacadas",
+      "Favoritos": "favoritos",
+      "Más herramientas de la NBA": "herramientas",
+      "Más herramientas de Fútbol": "herramientas",
+      "Más herramientas de Tenis": "herramientas",
       "Top Expected": "top-expected",
       "NBA": "nba",
       "Fútbol": "futbol",
@@ -472,9 +586,7 @@ _comp.html(
     width=0,
 )
 
-# Franja superior estable con partidos y horarios reales (pedidos más arriba para el menú lateral)
-pulido.ticker_superior(_partidos_ticker)
-planes.banner_plan_header()
+_barra_superior(seccion)
 
 _abrir_pid = st.session_state.pop("_abrir_partido_id", None)
 if _abrir_pid:
@@ -486,7 +598,9 @@ if _abrir_pid:
 PAGINAS = {
     INICIO: pagina_inicio,
     VIVO: pagina_vivo,
+    ANALIZADOR: analizador.render,
     EXPECTED: expected.render,
+    FAVORITOS: pagina_favoritos,
     NBA: nba_panel.render,
     FUTBOL: football.render,
     TENIS: tennis_lineas.render,
@@ -526,9 +640,6 @@ if _modal_abierto:
     auth.dialogo_autenticacion()
     st.stop()
 
-if seccion != INICIO:
-    auth.barra_superior()
-
 # Si un diálogo solicitó abrir el modal Pro, se abre aquí fuera de cualquier otro diálogo.
 _motivo_pro = st.session_state.pop("_abrir_modal_pro", None)
 if _motivo_pro:
@@ -536,10 +647,11 @@ if _motivo_pro:
 
 # Barra inferior móvil nativa (idéntica en funcionamiento al menú lateral izquierdo)
 with st.container(key="sl_mob_bar"):
-    _mob_cols = st.columns(4)
+    _mob_cols = st.columns(5)
     for _col, (_m_clave, _m_sec, _m_lbl) in zip(
         _mob_cols,
-        (("inicio", INICIO, "Inicio"), ("vivo", VIVO, "En vivo"), ("nba", NBA, "NBA"), ("futbol", FUTBOL, "Fútbol")),
+        (("inicio", INICIO, "Inicio"), ("vivo", VIVO, "En vivo"), ("analizar", ANALIZADOR, "Analizar"),
+         ("destacadas", EXPECTED, "Destacadas"), ("favoritos", FAVORITOS, "Favoritos")),
     ):
         if _col.button(
             _m_lbl,
@@ -572,8 +684,5 @@ _pg_slug = _ETIQUETAS_MENU.get(seccion, "diag").lower().replace(" ", "_")
 with st.container(key=f"sl_pg_{_pg_slug}"):
     PAGINAS[seccion]()
 
-if not _modal_abierto and seccion != DIAGNOSTICO:
-    auth.mostrar_anuncio("banner")
-
-if not _modal_abierto and seccion == INICIO:
-    auth.barra_superior()
+st.markdown('<p class="sl-pie">+18 · Juega con responsabilidad · La frecuencia es histórica, no una predicción</p>',
+            unsafe_allow_html=True)

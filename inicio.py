@@ -544,7 +544,9 @@ def _parsear_estadisticas_y_alineacion(resumen_json, m):
                     partes.append(f"{vals[idx_ast]} ast")
                 if 0 <= idx_min < len(vals) and vals[idx_min] not in ("0", "00", ""):
                     partes.append(f"{vals[idx_min]} min")
+                import centro_partido
                 fila = {
+                    "nota": centro_partido.nota_nba(dict(zip(cols, vals))),
                     "id": pid,
                     "nom": nom,
                     "pos": pos,
@@ -666,37 +668,6 @@ def _parciales_html(m, ch, ca):
     )
 
 
-def _valor_comparable(v):
-    """'40-84' → 40 (anotados); '45.2%' → 45.2; '12' → 12."""
-    txt = str(v).strip()
-    if "-" in txt[1:]:
-        txt = txt.split("-", 1)[0] if not txt.startswith("-") else txt
-    return _num_val(txt)
-
-
-def _estadisticas_html(stats):
-    """Filas tipo comparador: valores a los lados y dos barras que crecen desde el centro; resalta al que lidera."""
-    filas = []
-    for lbl, vh, va in stats:
-        nh, na = _valor_comparable(vh), _valor_comparable(va)
-        if nh is not None and na is not None and max(nh, na) > 0:
-            tope = max(abs(nh), abs(na))
-            wh, wa = 100 * abs(nh) / tope, 100 * abs(na) / tope
-        else:
-            wh = wa = 0
-        lider = "h" if (nh or 0) > (na or 0) else ("a" if (na or 0) > (nh or 0) else "")
-        filas.append(
-            '<div class="mc-st">'
-            f'<div class="mc-st-v"><b class="{"is-lead" if lider == "h" else ""}">{_esc(vh)}</b>'
-            f'<span>{_esc(lbl)}</span><b class="{"is-lead" if lider == "a" else ""}">{_esc(va)}</b></div>'
-            '<div class="mc-st-b">'
-            f'<div class="mc-st-l"><i class="{"is-lead" if lider == "h" else ""}" style="width:{wh:.0f}%"></i></div>'
-            f'<div class="mc-st-r"><i class="{"is-lead" if lider == "a" else ""}" style="width:{wa:.0f}%"></i></div>'
-            '</div></div>'
-        )
-    return f'<div class="mc-stats">{"".join(filas)}</div>'
-
-
 @st.dialog("Centro del partido", width="large")
 def _mostrar_detalle_partido(m, permitir_gratis: bool = False):
     """Modal interactivo con marcador, estadísticas en vivo, alineaciones, línea, forma y bajas."""
@@ -714,17 +685,27 @@ def _mostrar_detalle_partido(m, permitir_gratis: bool = False):
     if ch and ca and len(ch) == len(ca):
         st.markdown(_parciales_html(m, ch, ca), unsafe_allow_html=True)
 
-    tab_stats, tab_alin, tab_forma = st.tabs(["Estadísticas", "Jugadores" if m["deporte"] == NBA else "Alineaciones", "Forma, líneas y bajas"])
+    import centro_partido
+    if m["deporte"] == NBA:
+        tab_stats, tab_jug, tab_alin, tab_h2h, tab_cla, tab_forma = st.tabs(
+            ["Estadísticas", "Jugadores", "Alineaciones", "H2H", "Clasificación", "Forma y líneas"])
+    else:
+        tab_stats, tab_alin, tab_h2h, tab_cla, tab_forma = st.tabs(
+            ["Estadísticas", "Alineaciones", "H2H", "Clasificación", "Forma y líneas"])
+        tab_jug = None
 
     with tab_stats:
-        if parsed["stats"]:
-            st.markdown(_estadisticas_html(parsed["stats"]), unsafe_allow_html=True)
-        else:
-            st.info("Las estadísticas aparecen cuando empieza el partido.")
-
+        centro_partido.estadisticas(resumen_json, m)
+    if tab_jug is not None:
+        with tab_jug:
+            centro_partido.jugadores(resumen_json, m)
     with tab_alin:
         import alineaciones
         alineaciones.render(parsed, resumen_json, m, es_nba=(m["deporte"] == NBA))
+    with tab_h2h:
+        centro_partido.h2h(resumen_json, m)
+    with tab_cla:
+        centro_partido.clasificacion(m)
 
     with tab_forma:
         # Barra de probabilidad (solo Pro o partido gratuito de muestra)

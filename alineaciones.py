@@ -21,9 +21,13 @@ _CSS = """
     aspect-ratio: 3 / 4.25;
     border-radius: 18px;
     overflow: hidden;
-    background: linear-gradient(180deg, #F8FAFC 0%, #F1F5F9 50%, #F8FAFC 100%);
-    border: 1px solid #CBD5E1;
-    box-shadow: 0 12px 30px -12px rgba(15, 23, 42, 0.16);
+    /* parqué de arce: tablas finas con vetas suaves y un leve brillo de barniz */
+    background:
+        radial-gradient(120% 70% at 50% 50%, rgba(255, 255, 255, 0.16), transparent 70%),
+        repeating-linear-gradient(90deg, rgba(120, 72, 30, 0.10) 0 1px, transparent 1px 15px),
+        repeating-linear-gradient(90deg, #D9A066 0 15px, #D29758 15px 30px, #DCA56C 30px 45px, #CF9354 45px 60px);
+    border: 6px solid #3B2A1A;
+    box-shadow: 0 16px 36px -16px rgba(15, 23, 42, 0.45);
 }
 .sl-al-court-box.is-futbol {
     background: repeating-linear-gradient(
@@ -60,7 +64,7 @@ _CSS = """
     font-size: 0.62rem;
     font-weight: 800;
     letter-spacing: 0.14em;
-    color: rgba(79, 70, 229, 0.35);
+    color: rgba(59, 42, 26, 0.35);
     text-transform: uppercase;
     pointer-events: none;
     z-index: 2;
@@ -367,27 +371,65 @@ def _ubicar_once_futbol(titulares: list[dict], mitad: str) -> list[tuple[dict, f
     return out
 
 
-def _svg_cancha_nba() -> str:
+@st.cache_data(show_spinner=False)
+def _icono_b64() -> str:
+    import base64
+    import os
+    ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "scoreline_icon.png")
+    try:
+        with open(ruta, "rb") as f:
+            return base64.b64encode(f.read()).decode("ascii")
+    except OSError:
+        return ""
+
+
+def _svg_cancha_nba(color_top: str = "#1E1B4B", color_bot: str = "#DC2626") -> str:
+    """Cancha NBA vertical con proporciones reales (94 x 50 pies), estilo transmisión:
+    la pintura se tiñe sobre la madera (multiply), líneas blancas finas, aros y logo central discreto."""
+    ico = _icono_b64()
+    logo = (f'<image href="data:image/png;base64,{ico}" x="131" y="193.5" width="38" height="38" opacity=".55" '
+            'style="mix-blend-mode:multiply"/>') if ico else ""
     return (
         '<svg class="sl-al-svg" viewBox="0 0 300 425" preserveAspectRatio="none" aria-hidden="true">'
-        '<g fill="none" stroke="#CBD5E1" stroke-width="1.6">'
-        # Borde y mitad de cancha
-        '<rect x="10" y="10" width="280" height="405" rx="6" />'
-        '<line x1="10" y1="212.5" x2="290" y2="212.5" />'
-        '<circle cx="150" cy="212.5" r="34" />'
-        # Mitad superior (llave, tiro libre, triple, aro)
-        '<rect x="108" y="10" width="84" height="96" fill="rgba(79,70,229,0.035)" />'
-        '<circle cx="150" cy="106" r="30" />'
-        '<path d="M 32 10 L 32 58 A 122 122 0 0 0 268 58 L 268 10" />'
-        '<line x1="130" y1="22" x2="170" y2="22" stroke="#94A3B8" stroke-width="2.5" />'
-        '<circle cx="150" cy="30" r="6.5" stroke="#94A3B8" />'
-        # Mitad inferior
-        '<rect x="108" y="319" width="84" height="96" fill="rgba(15,23,42,0.035)" />'
-        '<circle cx="150" cy="319" r="30" />'
-        '<path d="M 32 415 L 32 367 A 122 122 0 0 1 268 367 L 268 415" />'
-        '<line x1="130" y1="403" x2="170" y2="403" stroke="#94A3B8" stroke-width="2.5" />'
-        '<circle cx="150" cy="395" r="6.5" stroke="#94A3B8" />'
-        '</g></svg>'
+        '<defs>'
+        '<radialGradient id="slBrillo" cx="50%" cy="45%" r="70%">'
+        '<stop offset="0" stop-color="#FFFFFF" stop-opacity=".18"/><stop offset=".6" stop-color="#FFFFFF" stop-opacity="0"/>'
+        '<stop offset="1" stop-color="#3B2412" stop-opacity=".22"/></radialGradient>'
+        '</defs>'
+        # pintura teñida (deja ver la veta) y arco del tiro libre
+        f'<g style="mix-blend-mode:multiply">'
+        f'<rect x="102" y="10" width="96" height="86" fill="{color_top}" fill-opacity=".72"/>'
+        f'<rect x="102" y="329" width="96" height="86" fill="{color_bot}" fill-opacity=".72"/>'
+        f'<circle cx="150" cy="212.5" r="30" fill="none" stroke="{color_top}" stroke-opacity=".0"/>'
+        '</g>'
+        f'{logo}'
+        '<g fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-opacity=".92" stroke-linecap="round">'
+        '<rect x="10" y="10" width="280" height="405"/>'
+        '<line x1="10" y1="212.5" x2="290" y2="212.5"/>'
+        '<circle cx="150" cy="212.5" r="30"/>'
+        '<circle cx="150" cy="212.5" r="9"/>'
+        # mitad superior
+        '<rect x="102" y="10" width="96" height="86"/>'
+        '<rect x="114" y="10" width="72" height="86" stroke-opacity=".55"/>'
+        '<path d="M 120 96 A 30 30 0 0 0 180 96"/>'
+        '<path d="M 120 96 A 30 30 0 0 1 180 96" stroke-dasharray="4 5" stroke-opacity=".7"/>'
+        '<path d="M 28 10 L 28 62 A 128 128 0 0 0 272 62 L 272 10"/>'
+        '<path d="M 140 29 A 10 10 0 0 0 160 29"/>'
+        '<line x1="134" y1="21" x2="166" y2="21" stroke-width="2.2"/>'
+        # mitad inferior
+        '<rect x="102" y="329" width="96" height="86"/>'
+        '<rect x="114" y="329" width="72" height="86" stroke-opacity=".55"/>'
+        '<path d="M 120 329 A 30 30 0 0 1 180 329"/>'
+        '<path d="M 120 329 A 30 30 0 0 0 180 329" stroke-dasharray="4 5" stroke-opacity=".7"/>'
+        '<path d="M 28 415 L 28 363 A 128 128 0 0 1 272 363 L 272 415"/>'
+        '<path d="M 140 396 A 10 10 0 0 1 160 396"/>'
+        '<line x1="134" y1="404" x2="166" y2="404" stroke-width="2.2"/>'
+        '</g>'
+        # aros
+        '<circle cx="150" cy="27.5" r="4.6" fill="none" stroke="#E4572E" stroke-width="1.6"/>'
+        '<circle cx="150" cy="397.5" r="4.6" fill="none" stroke="#E4572E" stroke-width="1.6"/>'
+        '<rect x="0" y="0" width="300" height="425" fill="url(#slBrillo)"/>'
+        '</svg>'
     )
 
 
@@ -446,7 +488,12 @@ def _extraer_lesiones_y_dts(resumen_json: dict | None, hid: str, aid: str) -> tu
     return ausentes, dts
 
 
-def _html_jugador_en_cancha(j: dict, x: float, y: float, es_bot: bool, es_nba: bool) -> str:
+def _nota(j: dict, cls: str = "") -> str:
+    import centro_partido
+    return centro_partido.nota_html(j.get("nota"), cls)
+
+
+def _html_jugador_en_cancha(j: dict, x: float, y: float, es_bot: bool, es_nba: bool, color: str = "") -> str:
     nom = str(j.get("nom") or "?")
     ap = _esc(_apellido(nom))
     dorsal = _esc(str(j.get("dorsal") or "•"))
@@ -463,9 +510,9 @@ def _html_jugador_en_cancha(j: dict, x: float, y: float, es_bot: bool, es_nba: b
         avatar_inner = f'<span class="sl-al-init">{ini}</span>'
 
     return (
-        f'<div class="sl-al-player{cls_bot}" style="left:{x:.1f}%;top:{y:.1f}%;" title="{_esc(nom)}">'
-        f'  <div class="sl-al-avatar">{avatar_inner}</div>'
-        f'  <div class="sl-al-pill"><span class="sl-al-num">{dorsal}</span><span class="sl-al-name">{ap}</span></div>'
+        f'<div class="sl-al-player{cls_bot}" style="left:{x:.1f}%;top:{y:.1f}%;--eq:{_esc(color or "#1E1B4B")};" title="{_esc(nom)}">'
+        f'  <div class="sl-al-avatar-wrap"><div class="sl-al-avatar">{avatar_inner}</div>{_nota(j, "en-cancha")}'
+        f'  <div class="sl-al-pill"><span class="sl-al-num">{dorsal}</span><span class="sl-al-name">{ap}</span></div></div>'
         f'</div>'
     )
 
@@ -483,7 +530,7 @@ def _filas_lista(lista: list[dict], derecha: bool = False) -> str:
             f'<div class="sl-al-row">'
             f'<span class="sl-al-rnum">{dorsal}</span>'
             f'<span class="sl-al-rnom">{nom}</span>'
-            f'{pos}{stat}'
+            f'{pos}{stat}{_nota(f, "en-lista")}'
             f'</div>'
         )
     return "".join(items)
@@ -512,17 +559,26 @@ def render(parsed: dict, resumen_json: dict | None, m: dict, es_nba: bool = True
     # 1. Cancha visual con titulares (arriba = visitante, abajo = local)
     if hay_titulares:
         ubicador = _ubicar_quinteto_nba if es_nba else _ubicar_once_futbol
-        nodos_top = [_html_jugador_en_cancha(j, x, y, False, es_nba) for j, x, y in ubicador(tit_a, "top")]
-        nodos_bot = [_html_jugador_en_cancha(j, x, y, True, es_nba) for j, x, y in ubicador(tit_h, "bot")]
-        logo_top = f'<img class="sl-al-team-logo top" src="{_esc(a["logo"])}" alt="">' if a.get("logo") else ""
-        logo_bot = f'<img class="sl-al-team-logo bot" src="{_esc(h["logo"])}" alt="">' if h.get("logo") else ""
-        svg = _svg_cancha_nba() if es_nba else _svg_cancha_futbol()
+        import centro_partido
+        col_h, col_a = centro_partido.colores(resumen_json, m)
+        nodos_top = [_html_jugador_en_cancha(j, x, y, False, es_nba, col_a) for j, x, y in ubicador(tit_a, "top")]
+        nodos_bot = [_html_jugador_en_cancha(j, x, y, True, es_nba, col_h) for j, x, y in ubicador(tit_h, "bot")]
+        def _equipo(t, lado):
+            nota = centro_partido.nota_equipo(resumen_json, t.get("id")) if es_nba else None
+            logo = f'<img src="{_esc(t["logo"])}" alt="">' if t.get("logo") else f'<b>{_esc((t.get("abrev") or "")[:3])}</b>'
+            badge = centro_partido.nota_html(nota, "en-equipo") if nota is not None else ""
+            return (f'<div class="sl-al-team {lado}" title="{_esc(t["nombre"])}'
+                    f'{" · nota del equipo " + format(nota, ".1f") if nota is not None else ""}">{logo}{badge}</div>')
+        logo_top, logo_bot = _equipo(a, "top"), _equipo(h, "bot")
+        if es_nba:
+            svg = _svg_cancha_nba(col_a, col_h)   # arriba la visita, abajo el local
+        else:
+            svg = _svg_cancha_futbol()
         cls_f = "" if es_nba else " is-futbol"
 
         st.markdown(
             f'<div class="sl-al-wrap"><div class="sl-al-court-box{cls_f}">'
             f'{svg}{logo_top}{logo_bot}'
-            f'<div class="sl-al-wm">SCORELINE</div>'
             f'{"".join(nodos_top)}{"".join(nodos_bot)}'
             f'</div></div>',
             unsafe_allow_html=True,

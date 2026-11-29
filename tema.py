@@ -304,24 +304,29 @@ html body [data-testid="stSidebar"], html body [data-testid="stSidebar"] > div:f
 }
 html body [data-testid="stSidebarContent"] { scrollbar-color: rgba(255, 255, 255, .14) transparent !important; }
 html body [data-testid="stSidebar"] [data-testid="stSidebarUserContent"] { padding: 18px 14px 20px !important; }
-html body [data-testid="stSidebar"] [data-testid="stVerticalBlock"] { gap: 2px !important; }
+html body [data-testid="stSidebar"] [data-testid="stVerticalBlock"] { gap: 4px !important; }
+html body [data-testid="stSidebar"] [data-testid="stElementContainer"]:has(> div > div > .sl-nav-label),
+html body [data-testid="stSidebar"] [data-testid="stElementContainer"]:has(.sl-nav-label) { margin: 0 !important; }
 html body [data-testid="stSidebar"] :is(p, span, label, div, small, strong, b) { color: var(--sb-text); }
 html body [data-testid="stSidebar"] [data-testid="stSidebarHeader"] button,
 html body [data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] button,
 html body [data-testid="stSidebar"] [data-testid="stSidebarHeader"] [data-testid="stIconMaterial"] { color: var(--sb-muted) !important; -webkit-text-fill-color: var(--sb-muted) !important; }
 
 /* Marca: el logo original, sin brillo animado */
-html body .sl-brand-wrap { padding: 2px 8px 18px !important; margin: 0 0 6px !important; border: 0 !important; border-bottom: 1px solid var(--sb-line) !important; background: none !important; }
+html body .sl-brand-wrap { padding: 4px 12px 22px !important; margin: 0 0 4px !important; border: 0 !important; border-bottom: 1px solid var(--sb-line) !important; background: none !important; }
 html body .sl-brand-card { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
 html body .sl-brand-logo-wrap { position: relative; display: block; }
 html body .sl-brand-img { display: block; width: 100%; max-width: 172px; height: auto; filter: none !important; }
-html body .sl-brand-sub { margin: 8px 0 0 !important; padding: 0 !important; font-size: .74rem !important; font-weight: 400 !important;
+html body .sl-brand-sub { margin: 10px 0 0 !important; padding: 0 !important; font-size: .74rem !important; font-weight: 400 !important;
   letter-spacing: 0 !important; text-transform: none !important; color: var(--sb-muted) !important; }
 html body .sl-brand-sub span { color: var(--sb-muted) !important; }
 
 /* Grupos de navegación */
-html body .sl-nav-label { font-size: .72rem !important; font-weight: 500 !important; letter-spacing: 0 !important; text-transform: none !important;
-  color: var(--sb-faint) !important; margin: 14px 10px 4px !important; padding: 0 !important; }
+/* Streamlit pone margin-bottom negativo a los bloques de texto: en el menú eso pegaba las etiquetas a los botones */
+html body [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
+html body [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] > div:first-child { margin-bottom: 0 !important; }
+html body .sl-nav-label { display: block; font-size: .75rem !important; font-weight: 500 !important; letter-spacing: 0 !important; text-transform: none !important;
+  color: var(--sb-faint) !important; margin: 22px 12px 8px !important; padding: 0 !important; line-height: 1 !important; }
 
 /* Botones del menú */
 html body [data-testid="stSidebar"] .stButton > button,
@@ -329,7 +334,7 @@ html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] .stButton > butt
   position: relative; background: transparent !important; background-image: none !important;
   color: var(--sb-muted) !important; -webkit-text-fill-color: var(--sb-muted) !important;
   border: 0 !important; border-left: 0 !important; border-radius: 8px !important; box-shadow: none !important;
-  font-weight: 500 !important; font-size: .875rem !important; min-height: 36px !important; padding: .4rem .7rem !important;
+  font-weight: 500 !important; font-size: .9rem !important; min-height: 40px !important; padding: .5rem .8rem !important; gap: 12px !important;
   justify-content: flex-start !important; transition: background-color .15s ease, color .15s ease !important;
 }
 html body [data-testid="stSidebar"] .stButton > button :is(p, span, div) { color: inherit !important; -webkit-text-fill-color: inherit !important; }
@@ -350,32 +355,11 @@ html body [data-testid="stSidebar"] .stButton > button::before, html body [data-
 html body [data-testid="stSidebar"] .stButton > button:focus:not(:focus-visible) { outline: none !important; box-shadow: none !important; }
 html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] button[kind="primary"]:focus:not(:focus-visible) { box-shadow: inset 2px 0 0 var(--sb-accent) !important; }
 
-/* Hoy: mini marcador con la proporción real de partidos */
-html body .sl-today { margin: 16px 0 8px; padding: 14px 10px 12px; border-top: 1px solid var(--sb-line); }
-html body .sl-today-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-html body .sl-today-total { font-size: 1.5rem; font-weight: 600; line-height: 1; letter-spacing: -.02em; color: var(--sb-text) !important; font-variant-numeric: tabular-nums; }
-html body .sl-today-total small { margin-left: 6px; font-size: .78rem; font-weight: 400; letter-spacing: 0; color: var(--sb-muted) !important; }
-html body .sl-today-live { display: inline-flex; align-items: center; gap: 6px; font-size: .75rem; font-weight: 600; color: var(--sb-live) !important; }
-html body .sl-today-live i { width: 6px; height: 6px; border-radius: 50%; background: var(--sb-live); box-shadow: 0 0 0 3px rgba(255, 107, 107, .18); }
-html body .sl-today-strip { display: flex; gap: 2px; height: 4px; margin: 12px 0 10px; border-radius: 999px; overflow: hidden; background: rgba(255, 255, 255, .06); }
-html body .sl-today-strip i { display: block; height: 100%; }
-html body .sl-today-strip .is-in { background: var(--sb-live); }
-html body .sl-today-strip .is-pre { background: var(--sb-accent); }
-html body .sl-today-strip .is-post { background: #4A4675; }
-html body .sl-today-legend { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-html body .sl-today-legend span { display: flex; flex-direction: column; gap: 2px; font-size: .7rem; color: var(--sb-muted) !important; white-space: nowrap; }
-html body .sl-today-legend span b { display: inline-flex; align-items: center; gap: 6px; font-size: .95rem; font-weight: 600; color: var(--sb-text) !important; font-variant-numeric: tabular-nums; }
-html body .sl-today-legend span b::before { content: ""; width: 6px; height: 6px; border-radius: 2px; flex: none; }
-html body .sl-today-legend .is-in b::before { background: var(--sb-live); }
-html body .sl-today-legend .is-pre b::before { background: var(--sb-accent); }
-html body .sl-today-legend .is-post b::before { background: #6B6699; }
-html body .sl-today-strip .is-post { background: #6B6699 !important; }
-html body .sl-today-empty { font-size: .8rem; color: var(--sb-muted) !important; }
-
 /* Notificaciones (expander) */
 html body [data-testid="stSidebar"] [data-testid="stExpander"] { background: transparent !important; border: 0 !important; border-radius: 8px !important; box-shadow: none !important; }
 html body [data-testid="stSidebar"] [data-testid="stExpander"] details, html body [data-testid="stSidebar"] [data-testid="stExpander"] summary { background: transparent !important; border: 0 !important; }
-html body [data-testid="stSidebar"] [data-testid="stExpander"] summary { padding: .45rem .7rem !important; border-radius: 8px !important; }
+html body [data-testid="stSidebar"] [data-testid="stExpander"] { margin-top: 18px !important; padding-top: 14px !important; border-top: 1px solid var(--sb-line) !important; border-radius: 0 !important; }
+html body [data-testid="stSidebar"] [data-testid="stExpander"] summary { padding: .5rem .8rem !important; border-radius: 8px !important; min-height: 40px; }
 html body [data-testid="stSidebar"] [data-testid="stExpander"] summary:hover { background: var(--sb-hover) !important; }
 html body [data-testid="stSidebar"] [data-testid="stExpander"] summary :is(p, span) { color: var(--sb-muted) !important; -webkit-text-fill-color: var(--sb-muted) !important; font-size: .875rem !important; font-weight: 500 !important; }
 html body [data-testid="stSidebar"] [data-testid="stExpander"] summary :is(svg.sl-icon, [data-testid="stIconMaterial"]) { color: var(--sb-faint) !important; -webkit-text-fill-color: var(--sb-faint) !important; }
@@ -383,13 +367,13 @@ html body [data-testid="stSidebar"] [data-testid="stExpander"] [data-testid="stE
 html body [data-testid="stSidebar"] [data-testid="stExpander"] .stButton > button { justify-content: center !important; background: var(--sb-surface) !important; color: var(--sb-text) !important; -webkit-text-fill-color: var(--sb-text) !important; }
 
 /* Pro: una fila sobria, sin dorados */
-html body .sl-sb-pro { margin: 10px 0 0; padding: 14px 10px 2px; border-top: 1px solid var(--sb-line); }
+html body .sl-sb-pro { margin: 20px 0 0; padding: 20px 12px 4px; border-top: 1px solid var(--sb-line); }
 html body .sl-sb-pro-t { display: flex; align-items: center; gap: 8px; font-size: .875rem; font-weight: 600; color: var(--sb-text) !important; }
 html body .sl-sb-pro-t svg { color: var(--sb-accent); flex: none; }
-html body .sl-sb-pro-d { margin-top: 4px; font-size: .76rem; line-height: 1.45; color: var(--sb-muted) !important; }
+html body .sl-sb-pro-d { margin-top: 6px; font-size: .78rem; line-height: 1.55; color: var(--sb-muted) !important; }
 html body [data-testid="stSidebar"] .st-key-sb_btn_mejorar_pro .stButton > button,
 html body [data-testid="stSidebar"] .st-key-sb_btn_mejorar_pro button[kind] {
-  margin-top: 8px !important; justify-content: center !important; background: var(--sb-accent) !important; background-image: none !important;
+  margin-top: 12px !important; min-height: 40px !important; justify-content: center !important; background: var(--sb-accent) !important; background-image: none !important;
   color: #141033 !important; -webkit-text-fill-color: #141033 !important; border: 0 !important; box-shadow: none !important; font-weight: 600 !important;
 }
 html body [data-testid="stSidebar"] .st-key-sb_btn_mejorar_pro .stButton > button :is(p, span, div) { color: #141033 !important; -webkit-text-fill-color: #141033 !important; justify-content: center !important; }
@@ -405,8 +389,8 @@ html body .sl-profile-card { background: var(--sb-surface) !important; border: 1
 html body .sl-profile-name { color: var(--sb-text) !important; }
 html body .sl-profile-role { color: var(--sb-muted) !important; }
 html body .sl-profile-avatar { background: rgba(169, 155, 255, .18) !important; color: var(--sb-accent) !important; box-shadow: none !important; border: 0 !important; }
-html body .sl-sb-sep { height: 1px !important; background: var(--sb-line) !important; margin: 10px 0 !important; border: 0 !important; }
-html body .sl-sb-foot { margin-top: 14px !important; padding: 0 10px !important; background: none !important; border: 0 !important; }
+html body .sl-sb-sep { height: 1px !important; background: var(--sb-line) !important; margin: 18px 0 14px !important; border: 0 !important; }
+html body .sl-sb-foot { margin-top: 20px !important; padding: 0 12px !important; background: none !important; border: 0 !important; }
 html body .sl-sb-foot, html body .sl-sb-foot * { color: var(--sb-faint) !important; font-size: .7rem !important; line-height: 1.5 !important; }
 
 /* ═════════ Inicio ═════════ */
@@ -611,6 +595,215 @@ html body .mc-st-b i.is-lead { background: var(--sl-accent); }
   html body .mc-marc { font-size: 2.2rem; }
   html body .mc-nom { font-size: .9rem; }
   html body .mc-st-v { grid-template-columns: 56px 1fr 56px; }
+}
+
+/* ═════════ Centro del partido: pestañas (centro_partido.py) ═════════ */
+html body .cp-grupo { margin: 6px 0 18px; }
+html body .cp-grupo h4 { margin: 0 0 12px !important; padding: 0 !important; font-size: 1rem !important; font-weight: 650 !important; color: var(--sl-text) !important; }
+html body .cp-leyenda { display: flex; justify-content: space-between; gap: 12px; margin: 2px 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--sl-border); }
+html body .cp-leyenda span { display: inline-flex; align-items: center; gap: 8px; font-size: .82rem; font-weight: 600; color: var(--sl-text); }
+html body .cp-leyenda i { width: 12px; height: 12px; border-radius: 3px; }
+
+html body .cp-st { padding: 8px 0; border-bottom: 1px solid #F1F1F4; }
+html body .cp-st-v { display: grid; grid-template-columns: 76px 1fr 76px; align-items: baseline; margin-bottom: 7px; }
+html body .cp-st-v b { font-size: .95rem; font-weight: 500; color: var(--sl-text-2); font-variant-numeric: tabular-nums; }
+html body .cp-st-v b:last-child { text-align: right; }
+html body .cp-st-v b.is-lead { font-weight: 700; color: var(--sl-text); }
+html body .cp-st-v span { text-align: center; font-size: .9rem; font-weight: 600; color: var(--sl-text); }
+html body .cp-st-b { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+html body .cp-st-l, html body .cp-st-r { height: 8px; background: #EEEEF1; overflow: hidden; display: flex; }
+html body .cp-st-l { justify-content: flex-end; border-radius: 999px 0 0 999px; }
+html body .cp-st-r { border-radius: 0 999px 999px 0; }
+html body .cp-st-b i { display: block; height: 100%; }
+
+/* Tablas: jugadores y clasificación */
+html body .cp-tabla { overflow-x: auto; }
+html body .cp-tabla table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+html body .cp-tabla thead th { padding: 9px 10px; font-size: .74rem; font-weight: 600; letter-spacing: .02em; color: var(--sl-muted);
+  background: var(--sl-hover); text-align: right; border: 0 !important; }
+html body .cp-tabla thead th:first-child, html body .cp-tabla thead th:nth-child(2) { text-align: left; }
+html body .cp-tabla tbody th, html body .cp-tabla tbody td { padding: 10px; border: 0 !important; border-bottom: 1px solid #F1F1F4 !important; }
+html body .cp-tabla tbody td { text-align: right; color: var(--sl-text-2); font-size: .92rem; }
+html body .cp-tabla tbody th { text-align: left; font-weight: 500; }
+html body .cp-tabla td.cp-pts { font-weight: 700; color: var(--sl-text); }
+html body .cp-jug thead th:first-child { text-align: left; }
+html body .cp-j { display: flex; align-items: center; gap: 10px; min-width: 0; }
+html body .cp-j img, html body .cp-j-sin { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; object-position: 50% 12%; background: var(--sl-hover); flex: none; }
+html body .cp-j b { display: block; font-size: .92rem; font-weight: 600; color: var(--sl-text); }
+html body .cp-j span { display: block; font-size: .74rem; color: var(--sl-muted); white-space: nowrap; }
+html body .cp-t-eq { display: flex; align-items: center; gap: 10px; }
+html body .cp-t-eq img { width: 24px; height: 24px; object-fit: contain; }
+html body .cp-t-eq span { font-size: .92rem; color: var(--sl-text); white-space: nowrap; }
+html body .cp-pos { display: inline-grid; place-items: center; min-width: 26px; height: 26px; border-radius: 7px; background: #1E1B4B; color: #FFFFFF;
+  font-size: .78rem; font-weight: 700; }
+html body .cp-cla tbody td:first-child { text-align: left; width: 40px; }
+html body .cp-cla tr.is-foco th, html body .cp-cla tr.is-foco td { background: var(--sl-accent-soft); }
+html body .cp-cla tr.is-foco .cp-t-eq span { font-weight: 700; }
+
+/* H2H: últimos partidos */
+html body .cp-ps { border: 1px solid var(--sl-border); border-radius: 12px; overflow: hidden; }
+html body .cp-p { display: grid; grid-template-columns: 58px 1fr 34px; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #F1F1F4; }
+html body .cp-p:last-child { border-bottom: 0; }
+html body .cp-p.is-actual { background: var(--sl-accent-soft); }
+html body .cp-p-f { font-size: .82rem; color: var(--sl-muted); font-variant-numeric: tabular-nums; }
+html body .cp-p-eqs { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+html body .cp-p-eq { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 10px; }
+html body .cp-p-eq img, html body .cp-p-sin { width: 22px; height: 22px; object-fit: contain; }
+html body .cp-p-eq span { font-size: .9rem; color: var(--sl-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body .cp-p-eq b { font-size: .92rem; font-weight: 500; color: var(--sl-text-2); font-variant-numeric: tabular-nums; }
+html body .cp-p-eq.is-win span, html body .cp-p-eq.is-win b { font-weight: 700; color: var(--sl-text); }
+html body .cp-res { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; font-size: .78rem; font-weight: 700; color: #FFFFFF; justify-self: end; }
+html body .cp-res.is-g { background: #16A34A; }
+html body .cp-res.is-p { background: #DC2626; }
+html body .cp-res.is-e { background: #A1A1AA; }
+html body .cp-vacio, html body .cp-nota { font-size: .85rem; color: var(--sl-muted); }
+html body .cp-nota { margin-top: -6px; }
+
+@media (max-width: 640px) {
+  html body .cp-st-v { grid-template-columns: 58px 1fr 58px; }
+  html body .cp-st-v span { font-size: .82rem; }
+  html body .cp-p { grid-template-columns: 46px 1fr 30px; padding: 10px; }
+}
+
+/* Filtros del Centro del partido: píldoras (Total / equipo, General / local / visitante…) */
+html body [role="dialog"] [data-testid="stRadioGroup"][aria-orientation="horizontal"] {
+  display: flex !important; flex-wrap: wrap; gap: 8px !important; background: none !important; border: 0 !important; padding: 0 !important; box-shadow: none !important;
+  margin-bottom: 6px;
+}
+html body [role="dialog"] [data-testid="stRadioGroup"][aria-orientation="horizontal"] > div { margin: 0 !important; padding: 0 !important; background: none !important; }
+html body [role="dialog"] [data-testid="stRadioGroup"][aria-orientation="horizontal"] [data-testid="stRadioOption"] {
+  background: var(--sl-hover) !important; background-image: none !important; border: 1px solid transparent !important; border-radius: 8px !important;
+  box-shadow: none !important; padding: .42rem .9rem !important; margin: 0 !important; min-height: 0 !important; animation: none !important; transform: none !important;
+}
+html body [role="dialog"] [data-testid="stRadioGroup"][aria-orientation="horizontal"] [data-testid="stRadioOption"] > div > div:first-child:not([data-testid]) { display: none !important; }
+html body [role="dialog"] [data-testid="stRadioGroup"][aria-orientation="horizontal"] [data-testid="stRadioOption"] :is(p, span, div) {
+  color: var(--sl-text-2) !important; -webkit-text-fill-color: var(--sl-text-2) !important; font-weight: 600 !important; font-size: .82rem !important;
+}
+html body [role="dialog"] [data-testid="stRadioGroup"][aria-orientation="horizontal"] [data-testid="stRadioOption"]:hover { border-color: var(--sl-border-strong) !important; }
+html body [role="dialog"] [data-testid="stRadioGroup"][aria-orientation="horizontal"] [data-testid="stRadioOption"][data-selected="true"] { background: #1E1B4B !important; }
+html body [role="dialog"] [data-testid="stRadioGroup"][aria-orientation="horizontal"] [data-testid="stRadioOption"][data-selected="true"] :is(p, span, div) {
+  color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important;
+}
+/* Pestañas dentro del diálogo, con subrayado como en la página */
+html body [role="dialog"] [data-baseweb="tab-list"] { gap: 4px !important; border-bottom: 1px solid var(--sl-border) !important; background: none !important; overflow-x: auto; }
+html body [role="dialog"] button[data-baseweb="tab"] { background: none !important; border: 0 !important; border-bottom: 2px solid transparent !important; border-radius: 0 !important;
+  margin-bottom: -1px !important; padding: .6rem .85rem !important; box-shadow: none !important; }
+html body [role="dialog"] button[data-baseweb="tab"] :is(p, span) { color: var(--sl-muted) !important; -webkit-text-fill-color: var(--sl-muted) !important; font-weight: 600 !important; font-size: .86rem !important; }
+html body [role="dialog"] button[data-baseweb="tab"][aria-selected="true"] { border-bottom-color: var(--sl-accent) !important; }
+html body [role="dialog"] button[data-baseweb="tab"][aria-selected="true"] :is(p, span) { color: var(--sl-accent) !important; -webkit-text-fill-color: var(--sl-accent) !important; }
+html body [role="dialog"] [data-baseweb="tab-highlight"], html body [role="dialog"] [data-baseweb="tab-border"] { display: none !important; }
+
+/* ═════════ Nota del jugador (Game Score → 3 a 10) ═════════ */
+html body .sl-nota { display: inline-grid; place-items: center; min-width: 38px; height: 24px; padding: 0 7px; border-radius: 7px;
+  font-size: .8rem; font-weight: 700; line-height: 1; color: #FFFFFF; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+html body .sl-nota.n-top { background: #2563EB; }
+html body .sl-nota.n-alta { background: #16A34A; }
+html body .sl-nota.n-media { background: #65A30D; }
+html body .sl-nota.n-baja { background: #D97706; }
+html body .sl-nota.n-floja { background: #DC2626; }
+html body .sl-nota.en-lista { margin-left: auto; min-width: 34px; height: 22px; font-size: .74rem; }
+html body .cp-tabla td.cp-nota-c { width: 62px; }
+
+/* ═════════ Cancha: jugadores grandes con aro del color del equipo ═════════ */
+html body .sl-al-court-box { max-width: 560px !important; }
+html body .sl-al-player { width: 124px !important; gap: 5px !important; }
+html body .sl-al-avatar-wrap { position: relative; }
+/* Sin círculo: el jugador recortado (PNG transparente de ESPN) parado sobre la cancha */
+html body .sl-al-avatar {
+  width: 104px !important; height: 76px !important; border: 0 !important; border-radius: 0 !important;
+  background: none !important; box-shadow: none !important; overflow: visible !important;
+}
+html body .sl-al-avatar img {
+  width: 100% !important; height: 100% !important; object-fit: contain !important; object-position: 50% 100% !important;
+  filter: drop-shadow(0 6px 6px rgba(40, 22, 6, .45)) drop-shadow(0 1px 1px rgba(40, 22, 6, .3));
+}
+/* Si no hay foto: iniciales en un disco del color del equipo */
+html body .sl-al-avatar:not(:has(img)) { width: 52px !important; height: 52px !important; border-radius: 50% !important;
+  background: var(--eq, #1E1B4B) !important; box-shadow: 0 6px 14px -6px rgba(15, 23, 42, .6) !important; }
+html body .sl-al-avatar:not(:has(img)) .sl-al-init { color: #FFFFFF !important; }
+html body .sl-al-player.is-bot .sl-al-avatar { border: 0 !important; }
+html body .sl-al-init { font-size: .9rem !important; }
+html body .sl-nota.en-cancha { position: absolute; top: 4px; right: 6px; min-width: 34px; height: 22px; font-size: .76rem;
+  box-shadow: 0 0 0 2px #FFFFFF, 0 4px 10px -2px rgba(15, 23, 42, .45); }
+html body .sl-al-player .sl-al-pill { margin-top: -4px; position: relative; z-index: 1; }
+html body .sl-al-pill {
+  padding: 3px 10px !important; gap: 6px !important; background: #FFFFFF !important; border: 0 !important;
+  box-shadow: 0 4px 12px -4px rgba(15, 23, 42, .5) !important; font-size: .8rem !important;
+}
+html body .sl-al-num { font-family: var(--sl-font) !important; font-size: .76rem !important; font-weight: 700 !important; color: var(--eq, #1E1B4B) !important; }
+html body .sl-al-player.is-bot .sl-al-num { color: var(--eq, #DC2626) !important; }
+html body .sl-al-name { font-weight: 700 !important; color: #18181B !important; }
+html body .sl-al-team-logo { width: 40px !important; height: 40px !important; }
+html body .sl-al-row { align-items: center; }
+@media (max-width: 640px) {
+  html body .sl-al-player { width: 92px !important; }
+  html body .sl-al-avatar { width: 66px !important; height: 48px !important; }
+  html body .sl-nota.en-cancha { right: 2px; top: 2px; min-width: 30px; height: 20px; font-size: .7rem; }
+  html body .sl-al-pill { font-size: .7rem !important; padding: 2px 7px !important; }
+}
+
+/* ═════════ Cancha NBA estilo transmisión (alineaciones.py) ═════════ */
+html body .sl-al-court-box:not(.is-futbol) {
+  max-width: 580px !important; border-radius: 12px !important; border: 0 !important;
+  /* banda exterior oscura (fuera de cancha) + parqué de arce con tablas finas de tono irregular */
+  padding: 0 !important; outline: 14px solid #1F1A17; outline-offset: -14px;
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, .05), rgba(0, 0, 0, .04) 50%, rgba(255, 255, 255, .05)),
+    repeating-linear-gradient(90deg, rgba(92, 52, 20, .16) 0 1px, transparent 1px 9px),
+    repeating-linear-gradient(90deg, transparent 0 27px, rgba(120, 70, 28, .07) 27px 36px, transparent 36px 63px, rgba(255, 236, 200, .08) 63px 72px),
+    repeating-linear-gradient(0deg, transparent 0 140px, rgba(92, 52, 20, .10) 140px 141px, transparent 141px 230px),
+    #D9AE7E !important;
+  box-shadow: 0 24px 48px -24px rgba(15, 23, 42, .6) !important;
+}
+html body .sl-al-court-box:not(.is-futbol) .sl-al-svg { inset: 14px !important; width: calc(100% - 28px) !important; height: calc(100% - 28px) !important; }
+html body .sl-al-wm { display: none !important; }
+
+/* Escudo + nota de cada equipo en su esquina (visita arriba a la izquierda, local abajo a la derecha).
+   Tarjeta blanca sólida para que todo escudo se lea bien; se apoya sobre la banda oscura de fuera de cancha. */
+html body .sl-al-team {
+  position: absolute; z-index: 5; display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 4px; border-radius: 10px;
+  background: #FFFFFF; border: 1px solid rgba(15, 23, 42, .08);
+  box-shadow: 0 6px 14px -6px rgba(0, 0, 0, .55), 0 1px 2px rgba(0, 0, 0, .12);
+}
+html body .sl-al-team.top { top: 6px; left: 6px; }
+html body .sl-al-team.bot { bottom: 6px; right: 6px; flex-direction: row-reverse; padding: 4px 4px 4px 6px; }
+html body .sl-al-team img { width: 30px; height: 30px; object-fit: contain; display: block; }
+html body .sl-al-team b { min-width: 30px; text-align: center; font-size: .74rem; color: var(--sl-text); }
+html body .sl-nota.en-equipo { min-width: 32px; height: 22px; font-size: .74rem; border-radius: 6px; box-shadow: none; }
+html body .sl-al-team-logo { display: none !important; }
+
+/* Jugadores: más grandes, apoyados en una sombra de piso, nombre sobre los hombros */
+html body .sl-al-player { width: 120px !important; gap: 0 !important; }
+html body .sl-al-avatar-wrap { position: relative; width: 116px; display: flex; flex-direction: column; align-items: center; }
+html body .sl-al-avatar-wrap::after { content: ""; position: absolute; left: 14%; right: 14%; bottom: -6px; height: 12px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(40, 22, 6, .45), transparent); z-index: 0; }
+html body .sl-al-avatar { width: 116px !important; height: 85px !important; position: relative; z-index: 1; }
+html body .sl-al-avatar img { filter: drop-shadow(0 3px 4px rgba(40, 22, 6, .35)) !important; }
+html body .sl-nota.en-cancha { top: 2px !important; right: 8px !important; z-index: 3; }
+/* La pastilla mide lo mismo que los hombros de la foto (~74% del ancho) y se apoya en el pecho */
+html body .sl-al-player .sl-al-pill {
+  position: absolute !important; left: 50%; bottom: -8px; transform: translateX(-50%); z-index: 2; margin: 0 !important;
+  width: 74% !important; max-width: 74% !important; box-sizing: border-box; justify-content: center !important;
+  padding: 3px 6px !important; gap: 4px !important; border-radius: 6px !important;
+  background: rgba(255, 255, 255, .97) !important; box-shadow: 0 3px 8px -2px rgba(15, 23, 42, .45) !important;
+  font-size: .72rem !important; line-height: 1.2 !important;
+}
+html body .sl-al-player .sl-al-pill .sl-al-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html body .sl-al-player .sl-al-pill .sl-al-num { flex: none; }
+html body .sl-al-player.is-bot .sl-al-avatar { border: 0 !important; }
+
+@media (max-width: 640px) {
+  html body .sl-al-court-box:not(.is-futbol) { outline-width: 8px; outline-offset: -8px; }
+  html body .sl-al-court-box:not(.is-futbol) .sl-al-svg { inset: 8px !important; width: calc(100% - 16px) !important; height: calc(100% - 16px) !important; }
+  html body .sl-al-player { width: 84px !important; }
+  html body .sl-al-avatar-wrap { width: 80px; }
+  html body .sl-al-avatar { width: 80px !important; height: 59px !important; }
+  html body .sl-al-player .sl-al-pill { font-size: .62rem !important; padding: 2px 4px !important; bottom: -6px; }
+  html body .sl-al-team { padding: 2px 3px 2px 2px; gap: 3px; border-radius: 7px; }
+  html body .sl-al-team.top { top: 3px; left: 3px; }
+  html body .sl-al-team.bot { bottom: 3px; right: 3px; padding: 2px 2px 2px 3px; }
+  html body .sl-al-team img { width: 18px; height: 18px; }
+  html body .sl-nota.en-equipo { min-width: 24px; height: 16px; font-size: .6rem; border-radius: 4px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
