@@ -59,6 +59,11 @@ import pulido  # noqa: E402
 import tema  # noqa: E402
 import tennis_lineas  # noqa: E402
 from secciones import DESCRIPCIONES, DIAGNOSTICO, FUTBOL, INICIO, NBA, VIVO  # noqa: E402
+import recarga  # noqa: E402
+
+# Tras un push, Streamlit Cloud relee app.py pero puede dejar en memoria la versión vieja de los módulos
+# (p. ej. «rachas» sin pagina() → AttributeError). Se recargan aquí los que cambiaron en disco, antes de usarlos.
+recarga.modulos_cambiados()
 
 diseno.instalar_estilo_tablas()
 
