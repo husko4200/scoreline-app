@@ -20,7 +20,6 @@ ESPN_SCORE = "https://site.api.espn.com/apis/site/v2/sports/soccer/{slug}/scoreb
 ESPN_RESUMEN = "https://site.api.espn.com/apis/site/v2/sports/soccer/{slug}/summary"
 
 DIAS_ATRAS = 150      # ventana de búsqueda (alcanza de sobra para 25 partidos)
-TROZO_DIAS = 50       # el scoreboard se pide en trozos para que ESPN no recorte la lista
 EUROPA = ["uefa.champions", "uefa.europa", "uefa.europa.conf", "uefa.super_cup"]
 COPAS = {
     "eng.1": ["eng.fa", "eng.league_cup"], "esp.1": ["esp.copa_del_rey", "esp.super_cup"], "ger.1": ["ger.dfb_pokal"],
@@ -73,11 +72,22 @@ def _num(v):
 
 
 # ---------------------------------------------------------------- marcadores
-def _eventos(slug, d1, d2):
-    """Partidos terminados de una competición entre dos fechas (YYYYMMDD). Si falla devuelve [] sin romper nada."""
+def meses(desde, hasta):
+    """Meses (YYYYMM) que cubren el período [desde, hasta], del más antiguo al más reciente."""
+    out, a = [], pd.Timestamp(desde).replace(day=1)
+    while a <= pd.Timestamp(hasta):
+        out.append(a.strftime("%Y%m"))
+        a = (a + pd.offsets.MonthBegin(1)).normalize()
+    return out
+
+
+def _eventos(slug, d1, d2=None):
+    """Partidos terminados de una competición. `d1` = mes «YYYYMM» (con d2=None) o fecha inicial «YYYYMMDD» de un rango.
+    ESPN dejó de aceptar rangos de fechas (responde 400), así que la app pide por mes. Si falla devuelve [] sin romper nada."""
     def pedir():
         try:
-            js = get_json(ESPN_SCORE.format(slug=slug), params={"dates": f"{d1}-{d2}", "limit": 400}, retries=1)
+            js = get_json(ESPN_SCORE.format(slug=slug), params={"dates": d1 if d2 is None else f"{d1}-{d2}", "limit": 400},
+                          retries=1)
         except Exception:  # noqa: BLE001
             return None
         out = []
@@ -106,12 +116,7 @@ def _eventos(slug, d1, d2):
 def _partidos_equipo(espn_id, liga_espn):
     hoy = pd.Timestamp.today().normalize()
     ini = hoy - pd.Timedelta(days=DIAS_ATRAS)
-    trozos, a = [], ini
-    while a <= hoy:
-        b = min(a + pd.Timedelta(days=TROZO_DIAS - 1), hoy)
-        trozos.append((a.strftime("%Y%m%d"), b.strftime("%Y%m%d")))
-        a = b + pd.Timedelta(days=1)
-    tareas = [(s, d1, d2) for s in competiciones(liga_espn) for d1, d2 in trozos]
+    tareas = [(s, mes) for s in competiciones(liga_espn) for mes in meses(ini, hoy)]
     with ThreadPoolExecutor(8) as ex:
         resultados = list(ex.map(lambda x: _eventos(*x), tareas))
     vistos, mios = set(), []
@@ -119,7 +124,7 @@ def _partidos_equipo(espn_id, liga_espn):
         for e in lista:
             if e["id"] in vistos:
                 continue
-            if str(espn_id) in (e["local"]["id"], e["visita"]["id"]):
+            if str(espn_id) in (e["local"]["id"], e["visita"]["id"]) and str(e["fecha"] or "")[:10] >= f"{ini:%Y-%m-%d}":
                 vistos.add(e["id"])
                 mios.append(e)
     mios.sort(key=lambda e: e["fecha"] or "")
