@@ -458,7 +458,35 @@ def pagina() -> None:
         if busqueda:
             af.resultados(busqueda)
         st.markdown('<div class="af-sub">Rachas activas · ligas principales y sus copas</div>', unsafe_allow_html=True)
+    elif dep == "NBA":
+        if st.session_state.get("rch_nba_analizar"):
+            _analizador_nba()
+            return
+        st.markdown('<div class="af-hero"><div class="af-hero-ico">🏀</div><div><b>Analizador NBA</b><span>Los partidos de '
+                    'hoy y mañana con su pronóstico, las líneas recomendadas (hándicap, total y jugadores), las casas de '
+                    'apuestas frente al modelo, ritmo, fatiga, cara a cara y el historial de cuánto acierta.</span></div></div>',
+                    unsafe_allow_html=True)
+        if st.button("🔍 Analizar", type="primary", use_container_width=True, key="rch_nba_abrir"):
+            st.session_state["rch_nba_analizar"] = True
+            st.rerun()
+        st.markdown('<div class="af-sub">Rachas activas · líderes de la NBA</div>', unsafe_allow_html=True)
     panel(dep, "rpag")
+
+
+def _cerrar_analizador_nba() -> None:
+    st.session_state["rch_nba_analizar"] = False
+
+
+def _analizador_nba() -> None:
+    """Rachas › NBA › Analizar: la pantalla de análisis de próximos partidos (nba_analisis.py) a todo el ancho."""
+    import nba_analisis
+    st.button("← Volver a las rachas", key="rch_nba_volver", on_click=_cerrar_analizador_nba)
+    try:
+        nba_analisis.proximos()
+    except Exception:  # noqa: BLE001
+        import logging
+        logging.getLogger(__name__).exception("analizador NBA")
+        st.warning("El analizador NBA no pudo cargar los datos ahora mismo. Intenta de nuevo en un momento.")
 
 
 def _fotos_tenis(nombres: list[str]) -> list[str]:

@@ -453,8 +453,11 @@ html:root body .sl-fj-pts { color: #A5B4FC !important; }
 html:root body :is(.sl-fj-team, .sl-fj-tr-row) { border-color: var(--sl-border) !important; }
 
 /* ═════════ 14. Generado: hojas claras de «Próximos» (NBA y fútbol), simulación y superficies del panel NBA ═════════ */
-html:root body :is([class*="st-key-nba_prox_fila_"], [class*="st-key-fut_prox_fila_"]) { background-color: #1C1848 !important; border-color: var(--sl-border) !important; }
+html:root body :is([class*="st-key-nba_prox_fila_"], [class*="st-key-ana_prox_fila_"], [class*="st-key-fut_prox_fila_"]) { background-color: #1C1848 !important; border-color: var(--sl-border) !important; }
 html:root body .px-at { background: rgba(255, 255, 255, .1) !important; color: var(--sl-muted) !important; }
+/* Analizador NBA (Rachas › NBA › Analizar): encabezados de las tablas de cuartos con algo más de contraste */
+html:root body .cq-t .h { color: var(--sl-muted) !important; }
+html:root body .cq-t .h.t, html:root body .cq-pill { color: #E0E7FF !important; }
 /*__GENERADO__*/
 
 }
@@ -558,6 +561,7 @@ def _generado() -> str:
     """Hojas claras de otros módulos que se traducen automáticamente (si un módulo falla, se omite)."""
     fuentes = []
     for modulo, nombres in (("nba_hoy", ("_CSS_PROX", "_CSS_VIVO")), ("nba_sim_jugadores", ("CSS",)),
+                            ("nba_analisis", ("_CSS_PROX", "_CSS_VIVO")), ("nba_analisis_sim", ("CSS",)),   # Rachas › NBA › Analizar
                             ("football_proximos", ("_CSS",)), ("nba_panel", ("_CSS_SUPERFICIES",))):
         try:
             mod = importlib.import_module(modulo)
