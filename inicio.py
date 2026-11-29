@@ -26,6 +26,7 @@ import nba
 import nba_panel
 import planes
 import preferencias
+import pronosticos
 from common import _session
 from secciones import DIAGNOSTICO, FUTBOL, NBA, VIVO
 
@@ -1248,47 +1249,8 @@ def _paneles_destacados(partidos):
             st.session_state["_abrir_modal_pro"] = "El análisis de partidos con IA es parte de ScoreLine Pro."
             st.rerun()
 
-        if len(partidos) > 1:
-            foco2 = partidos[1]
-            h2_nom = foco2["home"]["nombre"]
-            a2_nom = foco2["away"]["nombre"]
-            h2_ab = (foco2["home"].get("abrev") or h2_nom[:3]).upper()
-            a2_ab = (foco2["away"].get("abrev") or a2_nom[:3]).upper()
-            h2_badge = (f'<img src="{_esc(foco2["home"]["logo"])}" style="width:32px;height:32px;object-fit:contain;">'
-                        if foco2["home"]["logo"] else f'<div class="potd-badge potd-badge--mc" style="width:32px;height:32px;font-size:.7rem;">{_esc(h2_ab)}</div>')
-            a2_badge = (f'<img src="{_esc(foco2["away"]["logo"])}" style="width:32px;height:32px;object-fit:contain;">'
-                        if foco2["away"]["logo"] else f'<div class="potd-badge potd-badge--nap" style="width:32px;height:32px;font-size:.7rem;">{_esc(a2_ab)}</div>')
-
-            es_pro_usr = planes.es_pro()
-            if es_pro_usr:
-                ph, pa = int(foco2.get("prob_h", 50)), int(foco2.get("prob_a", 50))
-                fav_nom = h2_nom if ph >= pa else a2_nom
-                fav_pct = max(ph, pa)
-                bloque2_res = (
-                    f'<div class="potd2-res"><span>Favorito: <b>{_esc(fav_nom)}</b></span>'
-                    f'<span class="potd2-pct">{fav_pct}% prob.</span></div>'
-                )
-            else:
-                bloque2_res = '<div class="potd2-res is-locked">Pronóstico disponible con ScoreLine Pro</div>'
-
-            html_col2_b = textwrap.dedent(f"""
-            <div class="potd2">
-              <div class="potd2-head">
-                <span class="dp-kicker">TAMBIÉN HOY</span>
-                <span class="dp-time-tag">{_esc(foco2["liga"])} · {_esc(foco2["hora"])}</span>
-              </div>
-              <div class="potd2-match">
-                <div class="potd2-side">{h2_badge}<span>{_esc(h2_nom)}</span></div>
-                <span class="potd2-vs">vs</span>
-                <div class="potd2-side is-away"><span>{_esc(a2_nom)}</span>{a2_badge}</div>
-              </div>
-              {bloque2_res}
-            </div>
-            """).strip()
-            st.markdown(html_col2_b, unsafe_allow_html=True)
-            if not es_pro_usr:
-                if st.button("Ver pronóstico con Pro", key="btn_potd2_pro", use_container_width=True):
-                    planes.modal_pro("Desbloquea el pronóstico de todos los partidos del día con ScoreLine Pro.")
+        # Pronósticos ScoreLine: picks registrados antes del partido y calificados al final (3 gratis, el resto Pro)
+        pronosticos.render(partidos)
 
     with col3:
         try:
