@@ -4,9 +4,17 @@ Fútbol — modelo de Poisson calibrado con el mercado:
   · goles esperados totales = línea de total (p. ej. 2,5) + 0,15;
   · el reparto entre local y visita se ajusta hasta que la probabilidad de victoria del equipo nombrado en la cuota
     («ARS +105») coincida con la implícita en esa cuota (sin el margen de la casa);
-  · en vivo: marcador actual + goles que faltan, con los goles esperados escalados al tiempo que queda.
+  · si ESPN trae las cuotas 1X2 de la casa (DraftKings), los goles esperados de cada equipo se ajustan para reproducir
+    exactamente sus probabilidades sin margen (victoria local, empate y visita);
+  · en vivo: marcador actual + goles que faltan. Los goles no caen parejos: el ritmo sube a lo largo del partido
+    (≈45 % en el 1T y 55 % en el 2T, más el descuento), y el que va perdiendo ataca más (×1,15) mientras el que gana
+    se cuida (×0,95). Calibrado con cuotas en vivo reales (Arsenal 1-2 Man City al 59': mercado 13/26/61 %).
 NBA — margen final ~ Normal(−hándicap, 12 pts); en vivo se suma la ventaja actual y se escala por el tiempo que queda.
 Partido terminado: el resultado real (100 %).
+
+Cuotas que se muestran: las REALES de la casa cuando ESPN las publica (en vivo, las «current»; antes del partido, las
+actuales o las de cierre). Si no hay, una cuota ESTIMADA = 1 ÷ (probabilidad × (1 + margen de la casa)), rotulada como
+estimada: la «cuota justa» (1 ÷ probabilidad) no existe en ninguna casa, porque todas cobran margen.
 """
 from __future__ import annotations
 
@@ -17,6 +25,79 @@ from html import escape as _esc
 import streamlit as st
 
 SIGMA_NBA = 12.0
+K_ATRAS, K_DELANTE = 1.15, 0.95        # ritmo de goles en vivo del que va perdiendo / ganando
+RITMO_FINAL = 0.45                     # el ritmo de goles del minuto 90 es 45 % mayor que el del minuto 0
+MIN_TOTAL = 96                         # 90 + descuento típico
+MARGEN = {3: 0.06, 2: 0.045}           # margen típico de una casa (1X2 / ganador) si no hay cuotas reales
+MARGEN_VIVO_EXTRA = 0.02               # en vivo las casas cobran algo más
+
+
+# ================================================================ cuotas de la casa (ESPN → DraftKings)
+def _decimal(v) -> float | None:
+    """Cuota americana («+105», «-112», «EVEN») → decimal (2,05 / 1,89 / 2,00)."""
+    t = str(v if v is not None else "").strip().upper()
+    if t in ("EVEN", "EV"):
+        return 2.0
+    try:
+        a = float(t.replace("+", ""))
+    except ValueError:
+        return None
+    if a >= 100:
+        return round(1 + a / 100, 3)
+    if a <= -100:
+        return round(1 + 100 / -a, 3)
+    return None
+
+
+def cuotas_de_espn(odds) -> dict | None:
+    """Cuotas decimales del bloque `odds` de un partido del marcador de ESPN.
+
+    {"casa": "DraftKings", "pre": {"1", "X", "2", "over", "under", "linea_ou"} | None, "vivo": {...} | None}
+    «pre» = cierre antes del partido (o apertura); «vivo» = las actuales («current»), que ESPN publica en juego."""
+    if not isinstance(odds, dict):
+        return None
+    ml, tot = odds.get("moneyline") or {}, odds.get("total") or {}
+
+    def fase(clave: str) -> dict | None:
+        out = {}
+        for k, lado in (("1", "home"), ("X", "draw"), ("2", "away")):
+            d = _decimal(((ml.get(lado) or {}).get(clave) or {}).get("odds"))
+            if d:
+                out[k] = d
+        for k in ("over", "under"):
+            nodo = (tot.get(k) or {}).get(clave) or {}
+            d = _decimal(nodo.get("odds"))
+            linea = _num(re.sub(r"[^\d.]", "", str(nodo.get("line") or "")))
+            if d and linea:
+                out[k], out["linea_ou"] = d, linea
+        return out if "1" in out and "2" in out else None
+
+    pre = fase("close") or fase("open")
+    if not pre:   # formato del resumen del partido: homeTeamOdds.moneyLine
+        h = _decimal((odds.get("homeTeamOdds") or {}).get("moneyLine"))
+        a = _decimal((odds.get("awayTeamOdds") or {}).get("moneyLine"))
+        x = _decimal((odds.get("drawOdds") or {}).get("moneyLine"))
+        if h and a:
+            pre = {"1": h, "2": a, **({"X": x} if x else {})}
+    vivo = fase("current")
+    if not pre and not vivo:
+        return None
+    return {"casa": str((odds.get("provider") or {}).get("name") or "la casa"), "pre": pre, "vivo": vivo}
+
+
+def sin_margen(cuotas: dict | None, claves: str) -> dict | None:
+    """Probabilidades implícitas sin el margen de la casa (normalización proporcional)."""
+    if not cuotas or any(not cuotas.get(k) for k in claves):
+        return None
+    q = {k: 1 / cuotas[k] for k in claves}
+    s = sum(q.values())
+    return {k: v / s for k, v in q.items()}
+
+
+def margen_de(cuotas: dict | None, claves: str) -> float | None:
+    if not cuotas or any(not cuotas.get(k) for k in claves):
+        return None
+    return sum(1 / cuotas[k] for k in claves) - 1
 
 
 # ================================================================ modelo
@@ -65,6 +146,33 @@ def repartir_goles(total: float, p_gana: float) -> tuple[float, float]:
             hi = s
     s = (lo + hi) / 2
     return s * total, (1 - s) * total
+
+
+def ajustar_goles(p1: float, p2: float) -> tuple[float, float]:
+    """(λ local, λ visita) cuya Poisson da P(gana local) = p1 y P(gana visita) = p2 (Newton en 2 variables)."""
+    lh, la = 1.4, 1.1
+    for _ in range(60):
+        r = futbol_1x2(lh, la)
+        e1, e2 = r["1"] - p1, r["2"] - p2
+        if abs(e1) + abs(e2) < 1e-7:
+            break
+        h = 1e-4
+        rh, ra = futbol_1x2(lh + h, la), futbol_1x2(lh, la + h)
+        a, b = (rh["1"] - r["1"]) / h, (ra["1"] - r["1"]) / h
+        c, d = (rh["2"] - r["2"]) / h, (ra["2"] - r["2"]) / h
+        det = a * d - b * c
+        if abs(det) < 1e-12:
+            break
+        lh = min(6.0, max(0.05, lh - (d * e1 - b * e2) / det))
+        la = min(6.0, max(0.05, la - (-c * e1 + a * e2) / det))
+    return lh, la
+
+
+def fraccion_restante(minuto: float) -> float:
+    """Parte de los goles del partido que aún falta, con un ritmo que crece linealmente hasta el final."""
+    w = lambda t: t + RITMO_FINAL * t * t / 180   # noqa: E731  (integral de 1 + RITMO_FINAL·t/90)
+    t = min(max(float(minuto), 0.0), MIN_TOTAL - 0.5)
+    return max(0.01, (w(MIN_TOTAL) - w(t)) / w(MIN_TOTAL))
 
 
 def minuto_futbol(hora: str) -> int | None:
@@ -126,28 +234,38 @@ def calcular(m: dict) -> dict:
                 "proy": (gh, ga)}
 
     if futbol:
-        tot = (total if total and 0.5 <= total <= 6 else 2.5) + 0.15
-        p_nombrado, lado = None, None
-        r = re.match(r"^\s*(.+?)\s*([+-]\d{3,4})\s*$", linea)
-        if r:
-            lado = pr._equipo_de_linea(r.group(1), m)
-            if lado:
-                p_nombrado = pr._prob_moneyline(float(r.group(2)))
-        if lado and p_nombrado:
-            yo, rival = repartir_goles(tot, p_nombrado)
-            lh, la = (yo, rival) if lado == "home" else (rival, yo)
-            fuente.append(f"cuota {linea}")
+        cu = m.get("cuotas") or {}
+        q_pre = sin_margen(cu.get("pre"), "1X2")
+        if q_pre:
+            lh, la = ajustar_goles(q_pre["1"], q_pre["2"])
+            fuente.append(f"cuotas 1X2 de {cu.get('casa', 'la casa')} antes del partido")
         else:
-            lh, la = tot * 0.55, tot * 0.45   # sin cuota: ventaja de localía típica
-            fuente.append("ventaja de localía")
-        fuente.append(f"total {str(total or 2.5).replace('.', ',')} goles")
+            tot = (total if total and 0.5 <= total <= 6 else 2.5) + 0.15
+            p_nombrado, lado = None, None
+            r = re.match(r"^\s*(.+?)\s*([+-]\d{3,4})\s*$", linea)
+            if r:
+                lado = pr._equipo_de_linea(r.group(1), m)
+                if lado:
+                    p_nombrado = pr._prob_moneyline(float(r.group(2)))
+            if lado and p_nombrado:
+                yo, rival = repartir_goles(tot, p_nombrado)
+                lh, la = (yo, rival) if lado == "home" else (rival, yo)
+                fuente.append(f"cuota {linea}")
+            else:
+                lh, la = tot * 0.55, tot * 0.45   # sin cuota: ventaja de localía típica
+                fuente.append("ventaja de localía")
+            fuente.append(f"total {str(total or 2.5).replace('.', ',')} goles")
         base_h = base_a = 0
         minuto = None
         if estado == "in" and gh is not None and ga is not None:
             minuto = minuto_futbol(m.get("hora")) or 45
-            resta = max(0.02, (95 - minuto) / 95)
+            resta = fraccion_restante(minuto)
             lh, la = lh * resta, la * resta
             base_h, base_a = int(gh), int(ga)
+            if base_h < base_a:     # el que pierde ataca más; el que gana se cuida
+                lh, la = lh * K_ATRAS, la * K_DELANTE
+            elif base_h > base_a:
+                lh, la = lh * K_DELANTE, la * K_ATRAS
             fuente.append(f"marcador {base_h}-{base_a} al minuto {minuto}")
         res = futbol_1x2(lh, la, base_h, base_a)
         p = {"1": res["1"], "X": res["X"], "2": res["2"]}
@@ -180,6 +298,34 @@ def calcular(m: dict) -> dict:
 
 def cuota_justa(p: float) -> str:
     return "—" if p <= 0.005 else f"{1 / p:.2f}".replace(".", ",")
+
+
+def _fmt_cuota(c: float | None) -> str:
+    return "—" if not c or c < 1.005 else f"{c:.2f}".replace(".", ",")
+
+
+def cuotas_panel(m: dict, pron: dict) -> dict:
+    """Cuota que se muestra en cada opción y de dónde sale.
+
+    {"real": bool, "casa": str, "c": {"1": 7.2, ...}, "mercado": {"1": 0.13, ...} | None, "margen": float}
+    Reales: en vivo las actuales de la casa; antes del partido las actuales o las de cierre. Sin cuotas reales: estimadas
+    con la probabilidad del modelo y el margen de la casa (el de sus cuotas previas si se conocen)."""
+    claves = "1X2" if pron["futbol"] else "12"
+    cu = m.get("cuotas") or {}
+    casa = cu.get("casa") or "la casa"
+    estado = pron["estado"]
+    fase = cu.get("vivo") if estado == "in" else (cu.get("vivo") or cu.get("pre")) if estado == "pre" else None
+    if fase and all(fase.get(k) for k in claves):
+        return {"real": True, "casa": casa, "c": {k: fase[k] for k in claves}, "mercado": sin_margen(fase, claves),
+                "margen": margen_de(fase, claves)}
+    margen = margen_de(cu.get("pre"), claves)
+    if margen is None or not 0 < margen < 0.2:
+        margen = MARGEN[len(claves)]
+    if estado == "in":
+        margen += MARGEN_VIVO_EXTRA
+    p = pron["p"]
+    return {"real": False, "casa": casa, "mercado": None, "margen": margen,
+            "c": {k: (1 / (p[k] * (1 + margen)) if p[k] > 0.005 else None) for k in claves}}
 
 
 def pct(p: float) -> str:
@@ -230,6 +376,20 @@ def _veredicto(voto: str, pron: dict, nombres: dict) -> str:
             .replace("a la empate", "al empate").replace("es la empate", "es el empate"))
 
 
+def _texto_cuotas(cuotas: dict, cortos: dict, pron: dict) -> str:
+    if pron["estado"] == "post":
+        return ""
+    casa = _esc(cuotas["casa"])
+    if cuotas["real"]:
+        cuando = "en vivo" if pron["estado"] == "in" else "antes del partido"
+        merc = " · ".join(f"{_esc(cortos[k])} {pct(v)}" for k, v in (cuotas["mercado"] or {}).items())
+        return (f'<b>Cuotas:</b> las de {casa} {cuando}, vía ESPN (se actualizan cada minuto; tu casa puede diferir un '
+                f'poco). Sin su margen ({round(100 * (cuotas["margen"] or 0))} %), el mercado da {merc}.')
+    return (f'<b>Cuotas estimadas:</b> ESPN no publica cuotas de {casa} para este momento del partido, así que se '
+            f'calculan con la probabilidad del modelo y un margen de casa de {round(100 * cuotas["margen"])} %. '
+            f'Compáralas con las de tu casa: si la tuya paga más, el modelo ve valor.')
+
+
 def panel_html(m: dict, pron: dict, voto: str, es_pro: bool) -> str:
     h, a = m["home"], m["away"]
     nombres = {"1": h["nombre"], "X": "Empate", "2": a["nombre"]}
@@ -242,6 +402,10 @@ def panel_html(m: dict, pron: dict, voto: str, es_pro: bool) -> str:
            f'<div class="pp-eq">{_escudo(a)}<span>{_esc(a["nombre"])}</span></div></div>')
     p = pron["p"]
     opciones = ["1", "X", "2"] if pron["futbol"] else ["1", "2"]
+    cuotas = cuotas_panel(m, pron)
+    etiqueta_cuota = _esc(cuotas["casa"]) if cuotas["real"] else "Cuota est."
+    if pron["estado"] == "post":
+        etiqueta_cuota, cuotas["c"] = "Cuota", {}
     tarjetas = []
     for k in opciones:
         etiquetas = ""
@@ -253,7 +417,7 @@ def panel_html(m: dict, pron: dict, voto: str, es_pro: bool) -> str:
             f'<div class="pp-op{" is-voto" if k == voto else ""}{" is-fav" if k == pron["fav"] else ""}">'
             f'<div class="pp-op-top"><span>{_esc(cortos[k])}</span><div>{etiquetas}</div></div>'
             f'<strong>{pct(p[k])}</strong><div class="pp-op-bar"><i style="width:{100 * p[k]:.1f}%"></i></div>'
-            f'<small>Cuota justa <b>{cuota_justa(p[k])}</b></small></div>')
+            f'<small>{etiqueta_cuota} <b>{_fmt_cuota(cuotas["c"].get(k))}</b></small></div>')
     bloque = f'<div class="pp-ops n{len(opciones)}">{"".join(tarjetas)}</div>'
 
     if pron["futbol"]:
@@ -273,8 +437,7 @@ def panel_html(m: dict, pron: dict, voto: str, es_pro: bool) -> str:
                  f'<div><span>Margen esperado</span><b>{_esc(cortos["1"] if ph_ >= pa_ else cortos["2"])} por '
                  f'{max(1, abs(round(ph_ - pa_)))}</b></div></div>')
     return (f'<div class="pp">{cab}{_veredicto(voto, pron, nombres)}{bloque}{extra}'
-            f'<div class="pp-fuente"><b>Cómo lo calculamos:</b> {_esc(pron["fuente"])} La cuota justa es 1 ÷ probabilidad: '
-            f'si una casa paga más que eso, la apuesta tiene valor según el modelo.</div>'
+            f'<div class="pp-fuente"><b>Cómo lo calculamos:</b> {_esc(pron["fuente"])} {_texto_cuotas(cuotas, cortos, pron)}</div>'
             f'<div class="pp-pie">Probabilidades estimadas, no garantías · +18</div></div>')
 
 

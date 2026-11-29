@@ -65,3 +65,62 @@ def test_panel_gratis_no_filtra_marcadores_y_marca_voto():
     pro = pp.panel_html(m, r, "1", es_pro=True)
     assert "Más de 2,5 goles" in pro and "Coincides con ScoreLine" in pro and "pp-blur" not in pro
     assert pp.cuota_justa(0.5) == "2,00"
+
+
+# ---------------------------------------------------------------- cuotas reales de la casa
+def _odds_espn(vivo=True):
+    fase = lambda pre, cur: {"close": {"odds": pre}, **({"current": {"odds": cur}} if vivo else {})}  # noqa: E731
+    return {"provider": {"name": "DraftKings"},
+            "moneyline": {"home": fase("+105", "+620"), "draw": fase("+270", "+265"), "away": fase("+240", "-192")},
+            "total": {"over": {"close": {"line": "o2.5", "odds": "-160"}}, "under": {"close": {"line": "u2.5", "odds": "+130"}}}}
+
+
+def test_americana_a_decimal():
+    assert pp._decimal("+105") == 2.05 and pp._decimal("-112") == round(1 + 100 / 112, 3)
+    assert pp._decimal("EVEN") == 2.0 and pp._decimal("OFF") is None and pp._decimal(None) is None
+
+
+def test_lee_cuotas_previas_y_en_vivo_de_espn():
+    c = pp.cuotas_de_espn(_odds_espn())
+    assert c["casa"] == "DraftKings"
+    assert c["pre"]["1"] == 2.05 and c["pre"]["X"] == 3.7 and c["pre"]["2"] == 3.4
+    assert c["pre"]["under"] == 2.3 and c["pre"]["linea_ou"] == 2.5
+    assert c["vivo"]["1"] == 7.2 and c["vivo"]["X"] == 3.65 and abs(c["vivo"]["2"] - 1.521) < 1e-3
+    assert pp.cuotas_de_espn({}) is None and pp.cuotas_de_espn(None) is None
+    viejo = {"homeTeamOdds": {"moneyLine": 105}, "awayTeamOdds": {"moneyLine": 240}, "drawOdds": {"moneyLine": 270.0}}
+    assert pp.cuotas_de_espn(viejo)["pre"] == {"1": 2.05, "2": 3.4, "X": 3.7}
+
+
+def test_modelo_en_vivo_calibrado_con_mercado_real():
+    """Arsenal 1-2 Man City al 59' (cuotas en vivo reales 7,20 / 3,65 / 1,52 → 13 / 26 / 61 % sin margen)."""
+    m = _m("in", "1", "2", "59'")
+    m["cuotas"] = pp.cuotas_de_espn(_odds_espn(vivo=False))
+    r = pp.calcular(m)
+    assert abs(r["p"]["1"] - 0.13) < 0.025 and abs(r["p"]["X"] - 0.256) < 0.025 and abs(r["p"]["2"] - 0.614) < 0.025
+    assert "cuotas 1X2 de DraftKings" in r["fuente"]
+
+
+def test_prepartido_reproduce_las_cuotas_1x2():
+    m = _m()
+    m["cuotas"] = pp.cuotas_de_espn(_odds_espn(vivo=False))
+    r = pp.calcular(m)
+    q = pp.sin_margen(m["cuotas"]["pre"], "1X2")
+    assert all(abs(r["p"][k] - q[k]) < 1e-4 for k in "1X2")
+
+
+def test_panel_muestra_cuotas_reales_en_vivo():
+    m = _m("in", "1", "2", "59'")
+    m["cuotas"] = {"casa": "DraftKings", "pre": None, "vivo": {"1": 7.2, "X": 3.65, "2": 1.52}}
+    html = pp.panel_html(m, pp.calcular(m), "1", es_pro=True)
+    assert "DraftKings <b>7,20</b>" in html and "<b>3,65</b>" in html and "<b>1,52</b>" in html
+    assert "Cuota justa" not in html and "en vivo" in html
+
+
+def test_panel_sin_cuotas_reales_las_rotula_estimadas_con_margen():
+    m = _m("in", "1", "2", "59'")
+    r = pp.calcular(m)
+    c = pp.cuotas_panel(m, r)
+    assert not c["real"] and abs(c["margen"] - 0.08) < 1e-9       # 6 % típico + 2 % en vivo
+    assert all(abs(c["c"][k] - 1 / (r["p"][k] * 1.08)) < 1e-9 for k in "1X2")
+    html = pp.panel_html(m, r, "1", es_pro=True)
+    assert "Cuota est." in html and "Cuotas estimadas" in html

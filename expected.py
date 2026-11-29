@@ -180,7 +180,6 @@ def _extraer_picks_partido_nba(m, solo_verificados: bool):
                 prob = max(55, min(88, round(100 * hits / len(serie))))
             else:
                 prob = max(56, min(80, round(58 + (val_partido - linea_ref) * 2.2)))
-            cuota = round(max(1.08, min(3.40, 95.0 / prob)), 2)
             picks.append({
                 "pid": pid,
                 "nombre": nom,
@@ -190,7 +189,6 @@ def _extraer_picks_partido_nba(m, solo_verificados: bool):
                 "linea": f"Más de {linea_ref:.1f}".replace(".", ","),
                 "real": f"{val_partido:g}",
                 "prob": prob,
-                "cuota": cuota,
             })
         else:
             if stat_key == "pts" and serie:
@@ -198,7 +196,6 @@ def _extraer_picks_partido_nba(m, solo_verificados: bool):
                 prob = max(52, min(86, round(100 * hits / len(serie))))
             else:
                 prob = 62
-            cuota = round(max(1.10, min(3.20, 95.0 / prob)), 2)
             picks.append({
                 "pid": pid,
                 "nombre": nom,
@@ -208,7 +205,6 @@ def _extraer_picks_partido_nba(m, solo_verificados: bool):
                 "linea": f"Más de {linea_ref:.1f}".replace(".", ","),
                 "real": "",
                 "prob": prob,
-                "cuota": cuota,
             })
     return picks[:3]
 
@@ -280,7 +276,6 @@ def _render_aciertos_nba(partidos):
                 <div class="sl-exp-bar"><span style="width:{p['prob']}%;"></span></div>
                 <span>{p['prob']}%</span>
               </div>
-              <div class="sl-exp-odds">Cuota {p['cuota']:.2f}</div>
             </div>
             """).strip())
 
@@ -303,8 +298,10 @@ def _render_aciertos_nba(partidos):
         """).strip(), unsafe_allow_html=True)
 
 
-def _cuota_futbol_goles(total_g: int, m: dict) -> tuple[str, int, float]:
-    """Calcula mercado de goles, probabilidad Poisson realista y cuota decimal exacta."""
+def _cuota_futbol_goles(total_g: int, m: dict) -> tuple[str, int, str]:
+    """Mercado de goles, probabilidad Poisson y la cuota REAL de la casa antes del partido («» si ESPN no la publicó).
+
+    Solo «Menos de 2,5» tiene cuota publicada (la línea de total de DraftKings); «Más de 1,5» no, y no se inventa."""
     dif = abs(m.get("prob_h", 50) - m.get("prob_a", 50))
     lam = float(m.get("linea_total") or (2.65 + (dif / 100.0) * 1.45))
     lam = max(2.1, min(3.8, lam))
@@ -313,10 +310,13 @@ def _cuota_futbol_goles(total_g: int, m: dict) -> tuple[str, int, float]:
     p2 = (lam * lam / 2.0) * p0
     if total_g >= 2:
         prob_real = max(0.74, min(0.92, 1.0 - (p0 + p1)))
-        cuota = round(max(1.06, min(1.32, 0.95 / prob_real)), 2)
-        return "Más de 1,5 goles", round(prob_real * 100), cuota
+        return "Más de 1,5 goles", round(prob_real * 100), ""
     prob_real = max(0.44, min(0.62, p0 + p1 + p2))
-    cuota = round(max(1.55, min(2.25, 0.95 / prob_real)), 2)
+    cu = m.get("cuotas") or {}
+    pre = cu.get("pre") or {}
+    cuota = ""
+    if pre.get("under") and pre.get("linea_ou") == 2.5:
+        cuota = f'{_esc(cu.get("casa") or "Cuota")} {pre["under"]:.2f}'.replace(".", ",")
     return "Menos de 2,5 goles", round(prob_real * 100), cuota
 
 
@@ -360,7 +360,7 @@ def _render_aciertos_futbol():
                 <div class="sl-exp-bar"><span style="width:{prob}%;"></span></div>
                 <span>{prob}%</span>
               </div>
-              <div class="sl-exp-odds">Cuota {cuota:.2f}</div>
+              {f'<div class="sl-exp-odds">{cuota}</div>' if cuota else ""}
             </div>
           </div>
         </div>

@@ -184,6 +184,7 @@ def _extraer_partidos(datos, deporte, liga_nombre, liga_slug=""):
                 "prob_a": p_a,
                 "linea_txt": linea_txt,
                 "linea_total": linea_total,
+                "cuotas": pronostico_partido.cuotas_de_espn(odds),   # reales de la casa (previas y en vivo)
             })
     return salida
 
