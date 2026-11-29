@@ -1060,6 +1060,35 @@ html body .sl-upd.is-error i { background: var(--sl-live); box-shadow: 0 0 0 3px
     order: 4; flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; text-align: right; }
 }
 
+/* ═════════ Selector de deporte (barra superior): cápsula oscura con íconos y color propio por deporte ═════════ */
+@keyframes sl-dep-brillo { 0% { transform: translateX(-120%); } 60%, 100% { transform: translateX(220%); } }
+html body .stApp [class*="st-key-sl_deporte"] label[data-testid="stWidgetLabel"] { display: none !important; }
+html body .stApp [class*="st-key-sl_deporte"] [role="radiogroup"] { display: inline-flex !important; gap: 4px !important; padding: 4px !important; border-radius: 999px !important; flex-wrap: nowrap !important;
+  background: linear-gradient(135deg, #17132E, #0B0A1A) !important; border: 1px solid rgba(169, 155, 255, .18) !important;
+  box-shadow: 0 8px 22px -12px rgba(23, 19, 46, .75), inset 0 1px 0 rgba(255, 255, 255, .06) !important; }
+html body .stApp [class*="st-key-sl_deporte"] [role="radiogroup"] > button { position: relative; overflow: hidden; display: inline-flex !important; align-items: center !important; gap: 6px !important;
+  height: 32px !important; min-height: 32px !important; padding: 0 14px 0 11px !important; margin: 0 !important; border-radius: 999px !important;
+  background: transparent !important; border: 0 !important; box-shadow: none !important; color: #A8A3C7 !important;
+  transition: color .18s ease, background .25s ease, box-shadow .25s ease, transform .15s ease !important; }
+html body .stApp [class*="st-key-sl_deporte"] [role="radiogroup"] > button :is(p, span, div) { color: inherit !important; -webkit-text-fill-color: inherit !important; font-size: .8rem !important;
+  font-weight: 650 !important; letter-spacing: .01em; margin: 0 !important; line-height: 1 !important; white-space: nowrap; }
+html body .stApp [class*="st-key-sl_deporte"] [role="radiogroup"] > button::before { content: ""; flex: 0 0 15px; width: 15px; height: 15px; background: currentColor;
+  -webkit-mask: var(--sl-dep-ico) center / contain no-repeat; mask: var(--sl-dep-ico) center / contain no-repeat;
+  transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
+html body .stApp [class*="st-key-sl_deporte"] [role="radiogroup"] > button:nth-child(1) { --sl-dep-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M3 12h18M12 3v18M5.7 5.7c3.4 3.4 3.4 9.2 0 12.6M18.3 5.7c-3.4 3.4-3.4 9.2 0 12.6'/%3E%3C/svg%3E"); --sl-dep-c: #FB923C; --sl-dep-g: linear-gradient(135deg, #FDBA74, #F97316 45%, #C2410C); --sl-dep-glow: rgba(249, 115, 22, .55); --sl-dep-t: #fff; }
+html body .stApp [class*="st-key-sl_deporte"] [role="radiogroup"] > button:nth-child(2) { --sl-dep-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5l3.8 2.8-1.4 4.4H9.6l-1.4-4.4z'/%3E%3Cpath d='M12 3v4.5M15.8 10.3l4.4-1.6M14.4 14.7l2.7 3.9M9.6 14.7l-2.7 3.9M8.2 10.3L3.8 8.7'/%3E%3C/svg%3E"); --sl-dep-c: #34D399; --sl-dep-g: linear-gradient(135deg, #6EE7B7, #10B981 45%, #047857); --sl-dep-glow: rgba(16, 185, 129, .55); --sl-dep-t: #fff; }
+html body .stApp [class*="st-key-sl_deporte"] [role="radiogroup"] > button:nth-child(3) { --sl-dep-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M5.6 5.6a9 9 0 0 1 0 12.8M18.4 5.6a9 9 0 0 0 0 12.8'/%3E%3C/svg%3E"); --sl-dep-c: #D9F99D; --sl-dep-g: linear-gradient(135deg, #F7FEE7, #D9F99D 40%, #84CC16); --sl-dep-glow: rgba(163, 230, 53, .5); --sl-dep-t: #1A2E05; }
+html body .stApp [class*="st-key-sl_deporte"] [role="radiogroup"] > button:hover { color: #fff !important; background: rgba(255, 255, 255, .06) !important; }
+html body .stApp [class*="st-key-sl_deporte"] [role="radiogroup"] > button:hover::before { color: var(--sl-dep-c); transform: rotate(-25deg) scale(1.08); }
+html body .stApp [class*="st-key-sl_deporte"] [role="radiogroup"] > button:active { transform: scale(.96); }
+html body .stApp [class*="st-key-sl_deporte"] [role="radiogroup"] > button:focus-visible { outline: 2px solid var(--sl-dep-c) !important; outline-offset: 2px; }
+html body .stApp [class*="st-key-sl_deporte"] [role="radiogroup"] > button:is([aria-checked="true"], [data-selected="true"]) { background: var(--sl-dep-g) !important; color: var(--sl-dep-t) !important;
+  box-shadow: 0 6px 16px -6px var(--sl-dep-glow), inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 -1px 0 rgba(0, 0, 0, .12) !important; }
+html body .stApp [class*="st-key-sl_deporte"] [role="radiogroup"] > button:is([aria-checked="true"], [data-selected="true"])::before { color: var(--sl-dep-t); transform: rotate(-20deg); }
+html body .stApp [class*="st-key-sl_deporte"] [role="radiogroup"] > button:is([aria-checked="true"], [data-selected="true"])::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .45) 50%, transparent 65%);
+  animation: sl-dep-brillo 4.5s ease-in-out infinite; }
+
 @media (prefers-reduced-motion: reduce) {
   html body *, html body *::before, html body *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
 }
