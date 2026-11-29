@@ -13,3 +13,7 @@ usuarios_planes.json
 *firebase-adminsdk*.json
 firebase-key*.json
 serviceAccountKey*.json
+
+# Estado de ejecución y caché de despliegue (no versionar)
+ai_uso.json
+.firebase/
