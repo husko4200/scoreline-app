@@ -459,31 +459,74 @@ def _render_proximos_bloqueados(partidos_pre):
             )
 
 
-def _render_proximos_pro_nba(partidos_pre):
-    """Solo se ejecuta cuando planes.es_pro() es True."""
+def _fila_proxima(categoria: str, pick: str, prob, cuota, casa: str, detalle: str) -> str:
+    """Línea recomendada de un partido que aún no empieza (sin ✓/✕). HTML en una sola tira (sin líneas en blanco)."""
+    barra = (f'<div class="sl-exp-pprob"><div class="sl-exp-bar"><span style="width:{prob}%;"></span></div>'
+             f'<span>{prob}%</span></div>') if prob is not None else ""
+    if isinstance(cuota, (int, float)):
+        odds = f'<div class="sl-exp-odds"><small>{_esc(casa or "Casa")}</small>{_cuota_txt(cuota)}</div>'
+    elif cuota:   # texto ya armado por pronostico_partido.lineas («DraftKings 1,95» / «cuota est. 2,10»)
+        etiqueta, _, valor = str(cuota).rpartition(" ")
+        odds = f'<div class="sl-exp-odds"><small>{_esc(etiqueta or "Cuota")}</small>{_esc(valor)}</div>'
+    else:
+        odds = '<div class="sl-exp-odds sin"><small>Cuota</small>sin publicar</div>'
+    return (f'<div class="sl-exp-prow"><div class="sl-exp-pinfo"><div class="sl-exp-pcat">{_esc(categoria)}</div>'
+            f'<div class="sl-exp-pline">{_esc(pick)} <span class="sl-exp-preal">{_esc(detalle)}</span></div></div>'
+            f'{barra}{odds}</div>')
+
+
+def _filas_proximo(m: dict) -> list[str]:
+    """Líneas recomendadas de un partido por jugar.
+
+    Fútbol: exactamente las que pronosticos.py guarda y luego califica en «Aciertos» (cuotas previas de la casa).
+    NBA: las del bloque «Línea recomendada» del centro del partido (hándicap y total de puntos)."""
+    import pronostico_partido as pp
+    if m.get("deporte") == FUTBOL:
+        import pronosticos as pr
+        lin = pr.lineas_previas(m) or {}
+        casa, filas = lin.get("casa") or "", []
+        if lin.get("total"):
+            t = lin["total"]
+            lt = f'{t["linea"]:g}'.replace(".", ",")
+            filas.append(_fila_proxima(f"Total de goles · línea {lt}", f'{"Más" if t["mas"] else "Menos"} de {lt} goles',
+                                       t.get("prob"), t.get("cuota"), casa, ""))
+        if lin.get("ganador"):
+            g = lin["ganador"]
+            nombres = {"1": m["home"]["nombre"], "X": "Empate", "2": m["away"]["nombre"]}
+            filas.append(_fila_proxima("Ganador · 1X2", "Empate" if g["lado"] == "X" else f"Gana {nombres[g['lado']]}",
+                                       g.get("prob"), g.get("cuota"), casa, ""))
+        return filas
+    try:
+        pron = pp.calcular(m)
+        return [_fila_proxima(f["titulo"], f["pick"], round(100 * f["prob"]) if f.get("prob") is not None else None,
+                              f.get("cuota"), "", f.get("detalle") or "") for f in pp.lineas(m, pron)]
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def _render_proximos_pro(partidos_pre):
+    """Solo se ejecuta cuando planes.es_pro() es True. Cada partido con su línea recomendada explícita
+    («Más de 2,5 goles» / «Menos de 2,5 goles»), su probabilidad y la cuota de la casa."""
     if not partidos_pre:
-        st.info("No hay próximos partidos NBA programados en este momento.")
+        st.info("No hay próximos partidos programados en este momento.")
         return
-    for idx, m in enumerate(partidos_pre[:5], start=1):
+    st.markdown(_CSS_ACIERTOS, unsafe_allow_html=True)
+    st.markdown(
+        '<div class="sl-exp-intro"><b>Líneas recomendadas para los próximos partidos.</b> Es la opción más probable '
+        'según el modelo ScoreLine con las cuotas de la casa. La línea de cada partido queda guardada y, al terminar, '
+        'se califica con ✓ o ✕ en <b>Aciertos</b>.</div>', unsafe_allow_html=True)
+    for idx, m in enumerate(partidos_pre[:8], start=1):
         h, a = m["home"], m["away"]
-        total = m.get("linea_total")
-        linea_txt = f"Total mercado {total}" if total else (m.get("linea_txt") or "Línea por confirmar")
-        st.markdown(textwrap.dedent(f"""
-        <div class="sl-exp-card">
-          <div class="sl-exp-rank">{idx}</div>
-          <div class="sl-exp-body">
-            <div class="sl-exp-match">
-              <img class="sl-mlogo" src="{_esc(h['logo'])}" alt=""> <b>{_esc(h['nombre'])}</b>
-              <span class="sl-exp-vs">vs</span>
-              <img class="sl-mlogo" src="{_esc(a['logo'])}" alt=""> <b>{_esc(a['nombre'])}</b>
-            </div>
-            <div class="sl-exp-meta">
-              <span>{_esc(_fmt_fecha_chile(m['fecha']))}</span>
-              <span class="sl-gold-tag">★ Pro · {_esc(linea_txt)}</span>
-            </div>
-          </div>
-        </div>
-        """).strip(), unsafe_allow_html=True)
+        filas = _filas_proximo(m)
+        cuerpo = (f'<div class="sl-exp-plist">{"".join(filas)}</div>' if filas
+                  else '<div class="sl-exp-preal">La casa todavía no publica líneas para este partido.</div>')
+        st.markdown(
+            f'<div class="sl-exp-card"><div class="sl-exp-rank">{idx}</div><div class="sl-exp-body">'
+            f'<div class="sl-exp-match"><img class="sl-mlogo" src="{_esc(h["logo"])}" alt=""> <b>{_esc(h["nombre"])}</b>'
+            f'<span class="sl-exp-vs">vs</span><img class="sl-mlogo" src="{_esc(a["logo"])}" alt=""> <b>{_esc(a["nombre"])}</b></div>'
+            f'<div class="sl-exp-meta"><span>{_esc(m.get("liga") or "")} · {_esc(_fmt_fecha_chile(m["fecha"]))}</span>'
+            f'<span class="sl-gold-tag">★ Pro</span></div>{cuerpo}</div></div>',
+            unsafe_allow_html=True)
 
 
 def _render_rachas(deporte):
@@ -664,7 +707,7 @@ def render():
             if not es_pro:
                 _render_proximos_bloqueados(proximos)
             else:
-                _render_proximos_pro_nba(proximos)
+                _render_proximos_pro(proximos)
 
     elif vista == "🔥 Rachas":
         _render_rachas(deporte)
