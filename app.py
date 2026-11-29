@@ -51,6 +51,7 @@ import inicio  # noqa: E402
 import movimiento  # noqa: E402
 import nba  # noqa: E402
 import nba_panel  # noqa: E402
+import oscuro  # noqa: E402
 import planes  # noqa: E402
 import preferencias  # noqa: E402
 import portada  # noqa: E402
@@ -466,6 +467,7 @@ efectos.aplicar(estilo)  # colores por deporte + animaciones
 pulido.aplicar(estilo)   # identidad visual ScoreLine unificada (no toca las tablas)
 tema.aplicar()           # tema claro y sobrio: la capa de estilo final
 movimiento.aplicar(estilo, list(SECCIONES).index(seccion))  # animaciones, interacciones y sonido (va al último)
+oscuro.aplicar()         # modo oscuro con el degradado de la portada (solo si el dispositivo está en oscuro)
 _auto_abrir_sidebar_escritorio()
 _auto_cerrar_sidebar_login()
 _comp.html(

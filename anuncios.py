@@ -36,7 +36,7 @@ html body .stApp [class*="st-key-sl_ad_top"] > [data-testid="stElementContainer"
   padding: 0 12px 0 0; }
 html body .sl-ad { display: flex; align-items: center; gap: 14px; min-width: 0; padding: 8px 12px; }
 html body .sl-ad-tag { flex: none; align-self: flex-start; font-size: .58rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
-  color: var(--sl-faint, #A1A1AA); border: 1px solid var(--sl-border, #E4E4E7); border-radius: 4px; padding: 1px 5px; margin-top: 2px; }
+  color: var(--sl-muted, #71717A); border: 1px solid var(--sl-border, #E4E4E7); border-radius: 4px; padding: 1px 5px; margin-top: 2px; }
 html body .sl-ad-creativo { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; height: 46px; padding: 0 14px 0 0;
   border-radius: 8px; text-decoration: none !important; color: inherit !important; overflow: hidden; }
 html body .sl-ad-logo { flex: none; width: 46px; height: 46px; border-radius: 8px; display: grid; place-items: center; overflow: hidden;
