@@ -855,26 +855,70 @@ html body .potd-hero .sl-prob-labels small { font-size: .68rem; font-weight: 600
 html body .potd-hero .sl-prob-bar { height: 10px; margin-top: 8px; }
 html body .potd-hero .sl-prob-home { background: linear-gradient(90deg, #4F46E5, #7C3AED) !important; }
 
+/* ═════════ Pronósticos ScoreLine (Inicio) ═════════ */
+html body .spr-card { margin-top: 12px; padding: 16px !important; }
+html body .spr-card .dp-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+html body .spr-kicker { color: var(--sl-accent) !important; display: inline-flex; align-items: center; gap: 6px; }
+html body .spr-kicker svg { color: var(--sl-accent) !important; }
+html body .spr-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: .72rem; font-weight: 700;
+  background: var(--sl-win-soft); color: var(--sl-win); }
+html body .spr-stat { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--sl-r-sm); margin-bottom: 12px;
+  background: linear-gradient(135deg, var(--sl-accent-soft), #F5F3FF); border: 1px solid var(--sl-accent-line); }
+html body .spr-stat b { display: block; color: var(--sl-text); font-size: .9rem; font-weight: 700; }
+html body .spr-stat small { display: block; color: var(--sl-muted); font-size: .74rem; margin-top: 2px; line-height: 1.35; }
+html body .spr-stat.is-new { padding: 10px 12px; }
+html body .spr-stat.is-new b { font-size: .82rem; }
+html body .spr-ring { --p: 0; flex: 0 0 auto; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
+  background: conic-gradient(var(--sl-accent) calc(var(--p) * 1%), var(--sl-accent-line) 0); }
+html body .spr-ring span { width: 40px; height: 40px; border-radius: 50%; background: var(--sl-surface); display: grid; place-items: center;
+  font-size: .8rem; font-weight: 800; color: var(--sl-accent); font-variant-numeric: tabular-nums; }
+html body .spr-list { display: flex; flex-direction: column; gap: 6px; max-height: 430px; overflow-y: auto; }
+html body .spr-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 10px; border-radius: var(--sl-r-sm);
+  background: var(--sl-surface-2); border: 1px solid var(--sl-border); border-left: 3px solid var(--sl-accent-line); }
+html body .spr-row.is-cumplido { border-left-color: var(--sl-win); }
+html body .spr-row.is-fallado { border-left-color: var(--sl-loss); opacity: .82; }
+html body .spr-row.is-locked { border-left-color: #E7BE62; }
+html body .spr-teams { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+html body .spr-t { display: flex; align-items: center; gap: 6px; font-size: .8rem; font-weight: 600; color: var(--sl-text); min-width: 0; }
+html body .spr-t > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body .spr-t img, html body .spr-t i { width: 18px; height: 18px; object-fit: contain; flex: 0 0 18px; }
+html body .spr-t i { font-style: normal; font-size: .5rem; font-weight: 800; display: grid; place-items: center; border-radius: 50%; background: var(--sl-hover); color: var(--sl-muted); }
+html body .spr-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: 0 0 auto; text-align: right; }
+html body .spr-pickline { display: flex; align-items: center; gap: 6px; }
+html body .spr-pick { font-size: .78rem; font-weight: 700; color: var(--sl-text); max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body .spr-prob { font-size: .7rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: var(--sl-accent-soft); color: var(--sl-accent); font-variant-numeric: tabular-nums; }
+html body .spr-pick.is-lock { display: inline-flex; align-items: center; gap: 4px; color: #8A6514; filter: none; }
+html body .spr-prob.is-lock { background: #FBF3DC; color: #B98A32; filter: blur(2.5px); }
+html body .spr-st { display: inline-flex; align-items: center; gap: 4px; font-size: .7rem; font-weight: 600; color: var(--sl-muted); }
+html body .spr-st.is-ok { color: var(--sl-win); }
+html body .spr-st.is-no { color: var(--sl-loss); }
+html body .spr-st.is-live, html body .spr-st.is-live-ok { color: var(--sl-live); }
+html body .spr-st.is-live-ok { color: var(--sl-win); }
+html body .spr-st b { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: spr-pulso 1.4s ease-in-out infinite; }
+@keyframes spr-pulso { 50% { opacity: .3; } }
+html body .spr-empty { padding: 14px; text-align: center; font-size: .8rem; color: var(--sl-muted); }
+html body .stApp [data-testid="stMain"] [class*="st-key-btn_prono_pro"] { margin-top: -2px; }
+
 /* Botón «Analizar partido con IA»: oscuro y dorado (estilo Pro); en el plan gratis lleva la etiqueta PRO */
 @keyframes potd-brillo { 0% { background-position: -160% 0; } 55%, 100% { background-position: 260% 0; } }
-html body .stApp [data-testid="stMain"] [class*="st-key-btn_potd_ia"] .stButton button,
-html body .stApp [data-testid="stMain"] [class*="st-key-btn_potd_ia"] .stButton button:hover {
+html body .stApp [data-testid="stMain"] :is([class*="st-key-btn_potd_ia"], [class*="st-key-btn_prono_pro"]) .stButton button,
+html body .stApp [data-testid="stMain"] :is([class*="st-key-btn_potd_ia"], [class*="st-key-btn_prono_pro"]) .stButton button:hover {
   min-height: 48px !important; border-radius: 12px !important; position: relative; overflow: hidden;
   border: 1px solid rgba(231, 190, 98, .6) !important;
   background: radial-gradient(120% 160% at 0% 0%, rgba(231, 190, 98, .28), transparent 55%), linear-gradient(135deg, #1D1912, #0B0A08) !important;
   color: #F3DC97 !important; -webkit-text-fill-color: #F3DC97 !important; font-weight: 700 !important; font-size: .95rem !important;
   box-shadow: 0 12px 26px -14px rgba(185, 138, 50, .9), inset 0 1px 0 rgba(255, 236, 179, .16) !important;
   transition: transform .15s ease, border-color .15s ease !important; }
-html body .stApp [data-testid="stMain"] [class*="st-key-btn_potd_ia"] .stButton button:hover { transform: translateY(-1px); border-color: #E7BE62 !important; }
-html body .stApp [data-testid="stMain"] [class*="st-key-btn_potd_ia"] .stButton button :is(p, span, div),
-html body .stApp [data-testid="stMain"] [class*="st-key-btn_potd_ia"] .stButton button:hover :is(p, span, div) {
+html body .stApp [data-testid="stMain"] :is([class*="st-key-btn_potd_ia"], [class*="st-key-btn_prono_pro"]) .stButton button:hover { transform: translateY(-1px); border-color: #E7BE62 !important; }
+html body .stApp [data-testid="stMain"] :is([class*="st-key-btn_potd_ia"], [class*="st-key-btn_prono_pro"]) .stButton button :is(p, span, div),
+html body .stApp [data-testid="stMain"] :is([class*="st-key-btn_potd_ia"], [class*="st-key-btn_prono_pro"]) .stButton button:hover :is(p, span, div) {
   color: inherit !important; -webkit-text-fill-color: inherit !important; }
-html body .stApp [data-testid="stMain"] [class*="st-key-btn_potd_ia"] .stButton button::after {
+html body .stApp [data-testid="stMain"] :is([class*="st-key-btn_potd_ia"], [class*="st-key-btn_prono_pro"]) .stButton button::after {
   content: "" !important; display: block !important; position: absolute; inset: 0; width: auto !important; transform: none !important; pointer-events: none;
   background: linear-gradient(110deg, transparent 30%, rgba(255, 236, 179, .28) 50%, transparent 70%) no-repeat !important;
   background-size: 60% 100% !important; animation: potd-brillo 3.8s ease-in-out infinite !important; }
-html body .stApp [data-testid="stMain"] [class*="st-key-btn_potd_ia_free"] .stButton button { padding-right: 58px !important; }
-html body .stApp [data-testid="stMain"] [class*="st-key-btn_potd_ia_free"] .stButton button::before {
+html body .stApp [data-testid="stMain"] :is([class*="st-key-btn_potd_ia_free"], [class*="st-key-btn_prono_pro"]) .stButton button { padding-right: 58px !important; }
+html body .stApp [data-testid="stMain"] :is([class*="st-key-btn_potd_ia_free"], [class*="st-key-btn_prono_pro"]) .stButton button::before {
   content: "PRO" !important; display: block !important; position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
   padding: 2px 7px; border-radius: 999px; font-size: .62rem; font-weight: 800; letter-spacing: .08em; line-height: 1.4;
   background: linear-gradient(135deg, #F8E7AE, #E7BE62 45%, #B98A32) !important; color: #241A06; -webkit-text-fill-color: #241A06;
