@@ -26,6 +26,7 @@ import nba
 import nba_panel
 import planes
 import preferencias
+import pronostico_partido
 import pronosticos
 from common import _session
 from secciones import DIAGNOSTICO, FUTBOL, NBA, VIVO
@@ -1181,15 +1182,14 @@ def _paneles_destacados(partidos):
     a_badge = (f'<img src="{_esc(foco["away"]["logo"])}" style="width:42px;height:42px;object-fit:contain;">'
                if foco["away"]["logo"] else f'<div class="potd-badge potd-badge--nap">{_esc(a_ab)}</div>')
 
-    ph, pa = int(foco.get("prob_h", 50)), int(foco.get("prob_a", 50))
-    potd_prob_html = (
-        f'<div class="sl-prob-wrap potd-prob">'
-        f'<div class="sl-prob-labels"><span><small>{_esc(h_ab)}</small> {ph}%</span><span class="sl-prob-title">Prob. de victoria</span>'
-        f'<span>{pa}% <small>{_esc(a_ab)}</small></span></div>'
-        f'<div class="sl-prob-bar"><div class="sl-prob-home" style="width:{ph}%;"></div>'
-        f'<div class="sl-prob-away" style="width:{pa}%;"></div></div>'
-        f'</div>'
-    )
+    # Probabilidades del modelo ScoreLine (1X2 en fútbol, con el marcador en vivo): las mismas del panel que se abre al votar
+    try:
+        pron = pronostico_partido.calcular(foco)
+        potd_prob_html = pronostico_partido.barra_html(foco, pron)
+        ph, pa = round(100 * pron["p"]["1"]), round(100 * pron["p"]["2"])
+    except Exception:  # noqa: BLE001
+        ph, pa = int(foco.get("prob_h", 50)), int(foco.get("prob_a", 50))
+        potd_prob_html = ""
 
     with col2:
         html_col2 = textwrap.dedent(f"""
@@ -1202,7 +1202,6 @@ def _paneles_destacados(partidos):
               </span>
               <span class="dp-time-tag">{_esc(foco["liga"])} · {_esc(foco["hora"])}</span>
             </div>
-            <div class="dp-title">¿Quién gana hoy?</div>
           </div>
           <div class="potd-matchup" style="margin-bottom:0;">
             <div class="potd-side{' is-fav' if ph > pa else ''}">
@@ -1220,26 +1219,16 @@ def _paneles_destacados(partidos):
         """).strip()
         st.markdown(html_col2, unsafe_allow_html=True)
 
+        # Al votar se abre el panel «Pronóstico ScoreLine». Está dentro de un fragmento: se pide una recarga completa y
+        # app.py abre el panel fuera de él (igual que el modal Pro).
         voto = st.session_state.get("potd_voto")
         es_futbol = foco.get("deporte") == FUTBOL
-        if es_futbol:
-            b1, b2, b3 = st.columns(3)
-            if b1.button(h_ab, key="btn_potd_1", type="primary" if voto == "1" else "secondary", use_container_width=True):
-                st.session_state["potd_voto"] = "1"
-                st.rerun()
-            if b2.button("Empate", key="btn_potd_x", type="primary" if voto == "X" else "secondary", use_container_width=True):
-                st.session_state["potd_voto"] = "X"
-                st.rerun()
-            if b3.button(a_ab, key="btn_potd_2", type="primary" if voto == "2" else "secondary", use_container_width=True):
-                st.session_state["potd_voto"] = "2"
-                st.rerun()
-        else:
-            b1, b2 = st.columns(2)
-            if b1.button(f"Votar {h_ab}", key="btn_potd_1", type="primary" if voto == "1" else "secondary", use_container_width=True):
-                st.session_state["potd_voto"] = "1"
-                st.rerun()
-            if b2.button(f"Votar {a_ab}", key="btn_potd_2", type="primary" if voto == "2" else "secondary", use_container_width=True):
-                st.session_state["potd_voto"] = "2"
+        opciones = [("1", h_ab), ("X", "Empate"), ("2", a_ab)] if es_futbol else [("1", f"Votar {h_ab}"), ("2", f"Votar {a_ab}")]
+        for col, (clave, etiqueta) in zip(st.columns(len(opciones)), opciones):
+            if col.button(etiqueta, key=f"btn_potd_{clave.lower()}", type="primary" if voto == clave else "secondary",
+                          use_container_width=True):
+                st.session_state["potd_voto"] = st.session_state["pp_voto"] = clave
+                st.session_state["_abrir_pronostico"] = foco
                 st.rerun()
         if voto:
             etiquetas = {"1": h_nom, "X": "Empate", "2": a_nom}
