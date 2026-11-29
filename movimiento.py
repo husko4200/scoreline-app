@@ -192,11 +192,13 @@ html:has([role="dialog"]) .pl-dock { opacity: 0; pointer-events: none; transitio
 </style>
 """
 
-_PL_VERSION = 12
+_PL_VERSION = 13
 
 _JS = r"""
 (function () {
-  const P = window.parent, D = P && P.document, V = 12;
+  // Se ejecuta dentro de la ventana de la app (inyectado). No usar window.parent: en Streamlit Cloud
+  // la app vive en un iframe y window.parent sería la ventana contenedora, no la app.
+  const P = window.__slApp || window, D = P && P.document, V = 13;
   if (!P || !D) return;
   if (P.__pl && P.__pl.v === V) return;                         // ya instalado: no se duplica en cada ejecución de Streamlit
   if (P.__pl && P.__pl.destroy) { try { P.__pl.destroy(); } catch (e) {} }
@@ -512,7 +514,7 @@ def aplicar(seccion=None, indice: int = 0):
     core_code = _JS.replace("__ROBOT_AVATAR_URI__", _robot_avatar_uri())
     core_json = json.dumps(core_code, ensure_ascii=True).replace("</", "<\\/")
     boot_js = (
-        "<script>(function(){var P=window.parent,D=P&&P.document;if(!P||!D)return;"
+        "<script>(function(){var P=window.parent,D=P&&P.document;if(!P||!D)return;P.__slApp=P;"
         f"if(P.__pl&&P.__pl.v==={_PL_VERSION})return;"
         f"var code={core_json};"
         "try{var s=D.createElement('script');s.textContent=code;"
