@@ -767,8 +767,8 @@ html body .sl-al-team {
 }
 html body .sl-al-team.top { top: 6px; left: 6px; }
 html body .sl-al-team.bot { bottom: 6px; right: 6px; flex-direction: row-reverse; padding: 4px 4px 4px 6px; }
-html body .sl-al-team img { width: 30px; height: 30px; object-fit: contain; display: block; }
-html body .sl-al-team b { min-width: 30px; text-align: center; font-size: .74rem; color: var(--sl-text); }
+html body .sl-al-team img { width: 46px; height: 46px; object-fit: contain; display: block; }
+html body .sl-al-team b { min-width: 46px; text-align: center; font-size: .74rem; color: var(--sl-text); }
 html body .sl-nota.en-equipo { min-width: 32px; height: 22px; font-size: .74rem; border-radius: 6px; box-shadow: none; }
 html body .sl-al-team-logo { display: none !important; }
 
@@ -802,7 +802,7 @@ html body .sl-al-player.is-bot .sl-al-avatar { border: 0 !important; }
   html body .sl-al-team { padding: 2px 3px 2px 2px; gap: 3px; border-radius: 7px; }
   html body .sl-al-team.top { top: 3px; left: 3px; }
   html body .sl-al-team.bot { bottom: 3px; right: 3px; padding: 2px 2px 2px 3px; }
-  html body .sl-al-team img { width: 18px; height: 18px; }
+  html body .sl-al-team img { width: 30px; height: 30px; }
   html body .sl-nota.en-equipo { min-width: 24px; height: 16px; font-size: .6rem; border-radius: 4px; }
 }
 

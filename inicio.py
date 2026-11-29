@@ -648,9 +648,15 @@ def _parsear_estadisticas_y_alineacion(resumen_json, m):
                     continue
                 pos = (pl.get("position") or info_a.get("position") or {}).get("abbreviation") or ""
                 dorsal = pl.get("jersey") or info_a.get("jersey") or ""
+                est = {x.get("name"): x.get("value") for x in (pl.get("stats") or []) if x.get("name")}
+                import centro_partido
                 fila = {"id": str(info_a.get("id") or ""), "nom": nom, "pos": pos, "dorsal": str(dorsal), "stats": "",
-                        "nom_largo": info_a.get("displayName") or nom,
-                        "foto": (info_a.get("headshot") or {}).get("href") or ""}
+                        "nom_largo": info_a.get("displayName") or nom, "fp": str(pl.get("formationPlace") or ""),
+                        "foto": (info_a.get("headshot") or {}).get("href") or "",
+                        # lo que se ve sobre la cancha: tarjetas, goles, cambio y la nota (solo con el partido en juego o terminado)
+                        "amarillas": int(est.get("yellowCards") or 0), "rojas": int(est.get("redCards") or 0),
+                        "goles": int(est.get("totalGoals") or 0), "sale": bool(pl.get("subbedOut")),
+                        "nota": centro_partido.nota_futbol(est, pos) if m.get("state") in ("in", "post") else None}
                 if pl.get("starter"):
                     titulares.append(fila)
                 else:
