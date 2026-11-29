@@ -1,4 +1,4 @@
-"""Color por deporte y animaciones de balones, encima de diseno.py y estilos.py.
+"""Utilidades visuales mínimas por sección (antes: color por deporte y balones animados).
 
 Se usa desde app.py (después de diseno.aplicar_estilos y estilos.cargar):
     efectos.aplicar(seccion)   # recolorea la app según el deporte y añade fondos, cargas y destellos
@@ -52,121 +52,24 @@ _LINEAS = (
 )
 
 # ---------------------------------------------------------------------------
-# CSS común a todas las secciones (franja de balones, cargas, destellos)
+# Diseño sobrio: un solo color de acento para toda la app. El deporte solo se
+# insinúa en detalles pequeños (var(--pl-sport) en insignias), nunca en el fondo,
+# los botones o las pestañas. Sin balones que botan ni reflejos animados.
 # ---------------------------------------------------------------------------
 _CSS_BASE = """
 <style>
-@keyframes ef-bote { 0%, 100% { transform: translateY(0) scale(1.12, .86); } 8% { transform: translateY(0) scale(1, 1); }
-                     50% { transform: translateY(-30px) scale(1, 1); } 92% { transform: translateY(0) scale(1, 1); } }
-@keyframes ef-sombra { 0%, 100% { transform: scaleX(1.1); opacity: .45; } 50% { transform: scaleX(.55); opacity: .15; } }
-@keyframes ef-rodar { from { transform: translateX(0); } to { transform: translateX(min(50vw, 520px)); } }
-@keyframes ef-gira { from { transform: rotate(0); } to { transform: rotate(900deg); } }
-@keyframes ef-reflejo { 0%, 55% { transform: translateX(-130%) skewX(-18deg); } 100% { transform: translateX(330%) skewX(-18deg); } }
-@keyframes ef-destello { 0% { background: rgba(242, 180, 33, .55); transform: scale(1.05); } 100% { background: transparent; transform: none; } }
-@keyframes ef-latido { 0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, .45); } 50% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); } }
-@keyframes ef-bote-carga { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
-
-/* ---------- Franja con balones ---------- */
-.ef-pista { position: relative; height: 78px; margin: 0 0 1.1rem; border-radius: 18px; overflow: hidden; isolation: isolate;
-  background: linear-gradient(105deg, var(--pa), var(--pb));
-  box-shadow: 0 12px 30px -14px rgba(var(--pr), .7), inset 0 0 0 1px rgba(255, 255, 255, .14); }
-.ef-pista .ef-lineas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .16; }
-.ef-pista::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 30%; pointer-events: none;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .22), transparent);
-  animation: ef-reflejo 7s ease-in-out 1.2s infinite; }
-.ef-balon { position: absolute; width: 42px; height: 42px; bottom: 11px; z-index: 1; }
-.ef-balon svg { width: 100%; height: 100%; display: block; }
-.ef-balon.bota { right: 12%; transform-origin: 50% 100%; animation: ef-bote 1.05s cubic-bezier(.3, 0, .6, 1) infinite; }
-.ef-balon .sombra { position: absolute; left: 10%; right: 10%; bottom: -6px; height: 7px; border-radius: 50%;
-  background: rgba(0, 0, 0, .35); filter: blur(2px); animation: ef-sombra 1.05s cubic-bezier(.3, 0, .6, 1) infinite; }
-.ef-balon.rueda { left: 6%; animation: ef-rodar 7s ease-in-out infinite alternate; }
-.ef-balon.rueda svg { animation: ef-gira 7s ease-in-out infinite alternate; }
-@media (max-width: 640px) { .ef-pista { height: 62px; } .ef-balon { width: 34px; height: 34px; bottom: 9px; } }
-
-/* ---------- Carga: el indicador de Streamlit se vuelve un balón que bota ---------- */
-[data-testid="stSpinnerIcon"] { display: none !important; }
-[data-testid="stSpinner"]::before, [data-testid="stStatusWidget"]::before {
-  content: var(--ef-emoji, "⚽"); display: inline-block; margin-right: .5rem; animation: ef-bote-carga .7s ease-in-out infinite; }
-
-/* ---------- Utilidades para los paneles ---------- */
-.ef-flash { animation: ef-destello 1.1s ease-out 1; }
-.ef-latido { animation: ef-latido 1.8s ease-in-out infinite; }
-</style>
-"""
-
-# ---------------------------------------------------------------------------
-# CSS por deporte: redefine la paleta y los tonos fijos de diseno.py / estilos.py
-# ---------------------------------------------------------------------------
-_CSS_TEMA = """
-<style>
-:root { --indigo: __AC__; --violeta: __AC2__; --ef-emoji: "__EMOJI__";
-  --sombra-alta: 0 2px 4px rgba(15, 23, 42, .08), 0 18px 40px rgba(__RGB__, .24); }
-
-/* Fondo: luces de estadio + el «suelo» del deporte (tablones o césped segado) */
-.stApp { background-image:
-  radial-gradient(1100px 520px at 4% -8%, rgba(__RGB__, .16), transparent 60%),
-  radial-gradient(900px 420px at 100% -6%, rgba(__RGB2__, .12), transparent 60%),
-  __SUELO__; }
-::selection { background: rgba(__RGB__, .28); }
-:focus-visible { outline: 2px solid rgba(__RGB__, .7) !important; }
-
-/* Menú lateral */
-[data-testid="stSidebar"] { background: linear-gradient(180deg, rgba(__RGB__, .11), rgba(__RGB2__, .06)); }
-.marca-logo { box-shadow: 0 8px 20px rgba(__RGB__, .45); }
-div[role="radiogroup"] label:hover { background: rgba(__RGB__, .13); }
-div[role="radiogroup"] label:has(input:checked) { box-shadow: 0 6px 18px rgba(__RGB__, .38); }
-
-/* Botones, pestañas, entradas */
-.stButton > button:hover, .stDownloadButton > button:hover { box-shadow: 0 8px 20px rgba(__RGB__, .25); }
-.stButton > button:hover { background-color: rgba(__RGB__, .10); }
-[data-testid="stBaseButton-primary"], button[kind="primary"] { box-shadow: 0 6px 16px rgba(__RGB__, .35); }
-[data-testid="stBaseButton-primary"]:hover, button[kind="primary"]:hover { box-shadow: 0 10px 26px rgba(__RGB__, .5) !important; }
-button[data-baseweb="tab"][aria-selected="true"] { box-shadow: 0 6px 16px rgba(__RGB__, .35); }
-[data-baseweb="select"] > div:focus-within, [data-baseweb="input"]:focus-within, [data-baseweb="base-input"]:focus-within {
-  box-shadow: 0 0 0 3px rgba(__RGB__, .22); }
-[data-testid="stNumberInput"] button:hover, [data-testid="stNumberInput"] button:focus { background: __AC__ !important; }
-/* Sliders, interruptores y casillas: el rojo de Streamlit se gira al color del deporte */
-[data-baseweb="slider"], [data-baseweb="checkbox"] { filter: __FILTRO__; }
-
-/* Tablas con el color del deporte */
-.tabla th { background-image: linear-gradient(180deg, rgba(__RGB__, .20), rgba(__RGB__, .08)); border-bottom-color: rgba(__RGB__, .55); }
-.tabla tbody tr:hover td { background: rgba(__RGB__, .09); }
-.tabla-wrap:hover, [data-testid="stDataFrame"]:hover { border-color: rgba(__RGB__, .4); }
-.tabla a { color: __AC__; border-bottom-color: rgba(__RGB__, .5); }
-[data-testid="stTable"] th { background: rgba(__RGB__, .12); }
-::-webkit-scrollbar-thumb { background: linear-gradient(__AC__, __AC2__); }
+@keyframes ef-destello { 0% { background: rgba(250, 204, 21, .28); } 100% { background: transparent; } }
+.ef-flash { animation: ef-destello 1.2s ease-out 1; }
+.ef-latido { animation: none; }
 </style>
 """
 
 
-def aplicar(seccion):
-    """Inyecta los efectos comunes y, si la sección es de un deporte, recolorea toda la app."""
-    html = _CSS_BASE
-    t = TEMAS.get(seccion)
-    if t:
-        giro = (t["hue"] - _BASE_HUE) % 360
-        filtro = "none" if giro == 0 else f"hue-rotate({giro}deg) saturate(.95)"
-        css = (_CSS_TEMA.replace("__AC2__", t["ac2"]).replace("__AC__", t["ac"])
-               .replace("__RGB2__", t["rgb2"]).replace("__RGB__", t["rgb"])
-               .replace("__EMOJI__", t["emoji"]).replace("__SUELO__", t["suelo"]).replace("__FILTRO__", filtro))
-        html += css
-    st.markdown(html, unsafe_allow_html=True)
+def aplicar(seccion):  # noqa: ARG001 - se mantiene la firma por compatibilidad
+    """Inyecta las utilidades mínimas (.ef-flash). Ya no recolorea la app por deporte."""
+    st.markdown(_CSS_BASE, unsafe_allow_html=True)
 
 
-def pista(seccion):
-    """Franja decorativa con balones animados; cambia según la sección."""
-    if seccion == DIAGNOSTICO:
-        return  # página técnica: sin decoración
-    basquet = f'<div class="ef-balon bota">{_BASQUET}<span class="sombra"></span></div>'
-    futbol = f'<div class="ef-balon rueda">{_FUTBOL}</div>'
-    if seccion == NBA:
-        balones, colores = basquet, ("#F26B21", "#1D428A", "242,107,33")
-    elif seccion == FUTBOL:
-        balones, colores = futbol, ("#16A34A", "#0B5D36", "22,163,74")
-    elif seccion == VIVO:
-        balones, colores = basquet + futbol, ("#E5334B", "#F26B21", "229,51,75")
-    else:  # Inicio: los dos deportes
-        balones, colores = basquet + futbol, ("#F26B21", "#16A34A", "242,107,33")
-    estilo = f"--pa:{colores[0]};--pb:{colores[1]};--pr:{colores[2]}"
-    st.markdown(f'<div class="ef-pista" style="{estilo}" aria-hidden="true">{_LINEAS}{balones}</div>',
-                unsafe_allow_html=True)
+def pista(seccion):  # noqa: ARG001
+    """Antes dibujaba una franja con balones animados. Retirada en el diseño sobrio."""
+    return

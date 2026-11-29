@@ -1,9 +1,13 @@
 """ScoreLine AI: asistente de análisis deportivo basado exclusivamente en datos de la app.
 
 - Lee el system prompt desde `scoreline-ai-system-prompt.md`.
-- Aplica límite diario en servidor (1 consulta/día para plan gratuito, ilimitado para Pro)
-  usando Firestore (`ai_uso/{clave_dia}`) con respaldo atómico en `ai_uso.json`.
+- Plan gratuito: LIMITE_GRATIS preguntas por CICLO_CUPO; Pro: ilimitado. El conteo vive en el servidor
+  (Firestore `ai_uso/{clave}`, con respaldo atómico en `ai_uso.json`).
+- Si la pregunta nombra un equipo o jugador NBA, se adjuntan sus últimos partidos y la frecuencia de la línea
+  preguntada (chatbot_datos.py), con los mismos datos del Analizador.
+- Pro: más memoria de conversación, respuestas más completas y 10 partidos de contexto (gratis: 5).
 - Usa claves de API desde `st.secrets` o variables de entorno (nunca en el navegador).
+- Estilos en chatbot_estilo.py: el mismo cristal oscuro y dorado para todos; el plan se nota en los detalles.
 """
 from __future__ import annotations
 
@@ -11,26 +15,9 @@ import base64
 from datetime import date, datetime
 import hashlib
 from html import escape as _esc
-import re as _re
-
-
-def _md_simple(txt: str) -> str:
-    """Convierte Markdown básico (negrita, listas) a HTML inline seguro en una sola línea."""
-    txt = _esc(txt)
-    txt = _re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", txt)
-    out = []
-    for ln in txt.split("\n"):
-        s = ln.strip()
-        if not s:
-            continue
-        m = _re.match(r"^[-•]\s+(.+)$", s)
-        if m:
-            out.append(f'<div class="sl-ai-li"><span class="sl-ai-dot">•</span><span>{m.group(1)}</span></div>')
-        else:
-            out.append(f'<div class="sl-ai-p">{s}</div>')
-    return "".join(out)
 import json
 import os
+import re as _re
 import threading
 from typing import Any
 
@@ -38,21 +25,40 @@ import requests
 import streamlit as st
 import streamlit.components.v1 as _comp
 
+import chatbot_datos as cd
+import chatbot_estilo
 import planes
 
-LIMITE_GRATIS_DIA = 1
+LIMITE_GRATIS = 10
+CICLO_CUPO = "total"      # "total": 10 preguntas en total · "mes": 10 cada mes · "dia": 10 cada día
+_SEC_ANALIZADOR = "📈 Analizador"   # misma clave que app.ANALIZADOR
 
-
-def consultas_restantes_hoy() -> int | None:
-    """Devuelve cuántas consultas gratis quedan hoy, o None si el usuario es Pro."""
-    if planes.es_pro():
-        return None
-    return max(0, LIMITE_GRATIS_DIA - consultas_usadas_hoy())
+# Lo que cambia entre planes
+_MEMORIA = {"gratis": 4, "pro": 12}          # mensajes previos que recibe la IA
+_MAX_TOKENS = {"gratis": 450, "pro": 900}
+_PARTIDOS = {"gratis": 5, "pro": 10}          # partidos de contexto por equipo o jugador
 
 _CARPETA = os.path.dirname(os.path.abspath(__file__))
 _PROMPT_PATH = os.path.join(_CARPETA, "scoreline-ai-system-prompt.md")
 _USO_LOCAL_PATH = os.path.join(_CARPETA, "ai_uso.json")
 _LOCK = threading.Lock()
+
+_ICONO_CORONA = ('<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 7l4.5 4L12 4l4.5 7L21 7l-1.8 '
+                 '11.2a1 1 0 0 1-1 .8H5.8a1 1 0 0 1-1-.8z"/></svg>')
+
+
+def _md_simple(txt: str) -> str:
+    """Convierte Markdown básico (negrita, listas) a HTML seguro."""
+    txt = _esc(txt)
+    txt = _re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", txt)
+    out = []
+    for ln in txt.split("\n"):
+        s = ln.strip()
+        if not s:
+            continue
+        m = _re.match(r"^(?:[-•*]|\d+[.)])\s+(.+)$", s)
+        out.append(f'<div class="slc-li"><span>{m.group(1)}</span></div>' if m else f'<div class="slc-p">{s}</div>')
+    return "".join(out)
 
 
 @st.cache_data(show_spinner=False)
@@ -90,13 +96,23 @@ def _robot_por_seccion(seccion: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Cuota diaria en servidor (Firestore + respaldo local atómico)
+# Cupo gratuito en servidor (Firestore + respaldo local atómico)
 # ---------------------------------------------------------------------------
-def _clave_uso_hoy() -> str:
-    hoy = date.today().isoformat()
+def _periodo() -> str:
+    hoy = date.today()
+    return {"dia": hoy.isoformat(), "mes": hoy.strftime("%Y-%m")}.get(CICLO_CUPO, "total")
+
+
+def _texto_periodo() -> str:
+    """Complemento para los textos del cupo: «de hoy», «de este mes» o nada."""
+    return {"dia": " de hoy", "mes": " de este mes"}.get(CICLO_CUPO, "")
+
+
+def _clave_uso() -> str:
+    periodo = _periodo()
     uid = planes.uid_actual()
     if uid:
-        raw = f"u:{uid}:{hoy}"
+        raw = f"u:{uid}:{periodo}"
     else:
         ua, ip = "", ""
         try:
@@ -108,9 +124,9 @@ def _clave_uso_hoy() -> str:
         if not (ua or ip):
             if "_ai_anon_id" not in st.session_state:
                 st.session_state["_ai_anon_id"] = os.urandom(8).hex()
-            raw = f"s:{st.session_state['_ai_anon_id']}:{hoy}"
+            raw = f"s:{st.session_state['_ai_anon_id']}:{periodo}"
         else:
-            raw = f"g:{ip}|{ua}:{hoy}"
+            raw = f"g:{ip}|{ua}:{periodo}"
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
 
 
@@ -132,31 +148,28 @@ def _escribir_uso_local(data: dict[str, int]) -> None:
     os.replace(tmp, _USO_LOCAL_PATH)
 
 
-def consultas_usadas_hoy() -> int:
-    clave = _clave_uso_hoy()
+def consultas_usadas() -> int:
+    clave = _clave_uso()
     db = planes._obtener_firestore()
     if db is not None:
         try:
             snap = db.collection("ai_uso").document(clave).get()
-            if snap.exists:
-                return int((snap.to_dict() or {}).get("count", 0))
-            return 0
+            return int((snap.to_dict() or {}).get("count", 0)) if snap.exists else 0
         except Exception:  # noqa: BLE001
             pass
     with _LOCK:
         return int(_leer_uso_local().get(clave, 0))
 
 
-def _incrementar_uso_hoy() -> int:
-    clave = _clave_uso_hoy()
-    hoy = date.today().isoformat()
+def _incrementar_uso() -> int:
+    clave = _clave_uso()
     db = planes._obtener_firestore()
     if db is not None:
         try:
             ref = db.collection("ai_uso").document(clave)
             snap = ref.get()
             nuevo = (int((snap.to_dict() or {}).get("count", 0)) if snap.exists else 0) + 1
-            ref.set({"count": nuevo, "fecha": hoy}, merge=True)
+            ref.set({"count": nuevo, "periodo": _periodo(), "fecha": date.today().isoformat()}, merge=True)
             return nuevo
         except Exception:  # noqa: BLE001
             pass
@@ -168,6 +181,16 @@ def _incrementar_uso_hoy() -> int:
         return nuevo
 
 
+def consultas_restantes() -> int | None:
+    """Preguntas gratis que quedan, o None si el usuario es Pro."""
+    if planes.es_pro():
+        return None
+    return max(0, LIMITE_GRATIS - consultas_usadas())
+
+
+consultas_restantes_hoy = consultas_restantes   # nombre antiguo (movimiento.py lo usa para el globo del dock)
+
+
 # ---------------------------------------------------------------------------
 # Contexto real <datos_app>
 # ---------------------------------------------------------------------------
@@ -176,7 +199,7 @@ def _limpiar_seccion(seccion: str) -> str:
     return txt or "Inicio"
 
 
-def _construir_datos_app(seccion: str) -> str:
+def _construir_datos_app(seccion: str, extra: str = "") -> str:
     lineas = [f"Sección activa: {_limpiar_seccion(seccion)}", f"Fecha actual: {date.today().isoformat()}"]
     try:
         import inicio
@@ -215,7 +238,125 @@ def _construir_datos_app(seccion: str) -> str:
             lineas.append("No hay partidos cargados en el resumen del día.")
     except Exception:  # noqa: BLE001
         lineas.append("Resumen de partidos no disponible en este momento.")
+    if extra:
+        lineas.append(extra)
     return "<datos_app>\n" + "\n".join(lineas) + "\n</datos_app>"
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def _indices():
+    """Equipos NBA y los índices de alias para detectar equipos y jugadores en las preguntas."""
+    import ficha_equipos as fe
+    equipos = fe._equipos()
+    try:
+        import analizador
+        jugadores = analizador._jugadores()
+    except Exception:  # noqa: BLE001
+        jugadores = []
+    return equipos, cd.indice_equipos(equipos), cd.indice_jugadores(jugadores)
+
+
+def _apodo(nombre: str) -> str:
+    partes = str(nombre).split()
+    return " ".join(partes[-2:]) if partes[-1:] == ["Blazers"] else (partes[-1] if partes else nombre)
+
+
+def _contexto_partido(partido_id: str) -> tuple[str, str]:
+    """(línea para <datos_app>, encabezado de la respuesta local) del partido que se pidió analizar."""
+    try:
+        import inicio
+        _, partidos = inicio._resumen_dia()
+    except Exception:  # noqa: BLE001
+        return "", ""
+    m = next((p for p in partidos if str(p.get("id")) == str(partido_id)), None)
+    if not m:
+        return "", ""
+    h, a = m.get("home") or {}, m.get("away") or {}
+    hn, an = h.get("nombre", "Local"), a.get("nombre", "Visita")
+    estado = {"in": f"en vivo {h.get('score')}-{a.get('score')}",
+              "post": f"finalizado {h.get('score')}-{a.get('score')}"}.get(m.get("state"), f"por jugarse ({m.get('hora', '')})")
+    ph, pa = m.get("prob_h"), m.get("prob_a")
+    liga = m.get("liga", "")
+    if ph is not None and pa is not None:
+        prob = f"probabilidad ScoreLine: {hn} {ph}% / {an} {pa}%"
+    else:
+        prob = "sin probabilidad publicada"
+    ctx = f"PARTIDO A ANALIZAR: {hn} (local) vs {an} (visita) · {liga} · {estado} · {prob}"
+    local = f"**{hn} vs {an}** · {liga} · {estado}"
+    if ph is not None and pa is not None:
+        local += f"\n- Probabilidad ScoreLine: **{hn} {ph}%** · **{an} {pa}%** (favorito: **{hn if ph >= pa else an}**)"
+    return ctx, local
+
+
+def _analisis_entidades(pregunta: str, plan: str) -> dict:
+    """Busca equipos o jugadores NBA en la pregunta y arma su contexto.
+
+    Devuelve {"contexto", "local", "fuente", "acciones", "sigue"}; todo vacío si no se nombró a nadie."""
+    out: dict[str, Any] = {"contexto": "", "local": "", "fuente": "", "acciones": [], "sigue": []}
+    try:
+        equipos, idx_e, idx_j = _indices()
+        det = cd.detectar(pregunta, idx_e, idx_j, equipos)
+    except Exception:  # noqa: BLE001
+        return out
+    if not det["equipos"] and not det["jugador"]:
+        return out
+
+    import ficha_equipos as fe
+    tope = _PARTIDOS[plan]
+    actual = fe._temporada_actual()
+    temporadas = (actual, actual - 1)
+    bloques, locales, n_usados = [], [], []
+
+    def _ventana(q):
+        pedida = q["ventana"] or tope
+        if pedida > tope and plan == "gratis":
+            out["nota_pro"] = f"Con Pro analizo hasta {_PARTIDOS['pro']} partidos (el plan gratis usa {tope})."
+        return min(pedida, tope if plan == "gratis" else 25)
+
+    if det["jugador"]:
+        j = det["jugador"]
+        q = cd.leer_consulta(pregunta, True)
+        n = _ventana(q)
+        try:
+            import analizador
+            serie = analizador._serie_jugador(j["id"], temporadas, n)
+        except Exception:  # noqa: BLE001
+            serie = []
+        if serie:
+            bloques.append(cd.bloque_contexto(j["nombre"], serie, q))
+            locales.append(cd.respuesta_local(j["nombre"], serie, q))
+            n_usados.append(len(serie))
+        out["acciones"].append({"label": f"Abrir {j['nombre']} en el Analizador", "tipo": "jugador", "id": j["id"]})
+        otro = "rebotes" if q["campo"] == "PTS" else "puntos"
+        out["sigue"] += [f"¿Cuántos {otro} promedia {j['nombre']}?", f"¿Cómo le va a {j['nombre']} de visita?"]
+
+    for e in det["equipos"][: 1 if det["jugador"] else 2]:
+        q = cd.leer_consulta(pregunta, False)
+        n = _ventana(q)
+        try:
+            serie = fe._serie_equipo(e["id"], temporadas, n=n)
+        except Exception:  # noqa: BLE001
+            serie = []
+        if serie:
+            bloques.append(cd.bloque_contexto(e["nombre"], serie, q))
+            locales.append(cd.respuesta_local(e["nombre"], serie, q))
+            n_usados.append(len(serie))
+        out["acciones"].append({"label": f"Abrir {_apodo(e['nombre'])} en el Analizador", "tipo": "equipo", "id": e["id"]})
+        apodo = _apodo(e["nombre"])
+        if q["campo"] != "pc":
+            out["sigue"].append(f"¿Cuántos puntos reciben los {apodo}?")
+        out["sigue"].append(f"¿Cuántas veces el partido de los {apodo} pasó 225 puntos?")
+
+    out["contexto"] = "\n".join(bloques)
+    out["local"] = "\n\n".join(locales)
+    if out.get("nota_pro"):
+        out["contexto"] += "\n" + out["nota_pro"]
+        out["local"] += "\n" + out["nota_pro"]
+    if n_usados:
+        out["fuente"] = f"Últimos {max(n_usados)} partidos · datos ESPN"
+    out["acciones"] = out["acciones"][:2]
+    out["sigue"] = list(dict.fromkeys(out["sigue"]))[:2]
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -231,24 +372,17 @@ def _secret(nombre: str) -> str:
         return ""
 
 
-def _llamar_openai_compatible(
-    url: str,
-    api_key: str,
-    modelo: str,
-    sys_prompt: str,
-    historial: list[dict[str, str]],
-    pregunta: str,
-) -> str:
+def _llamar_openai_compatible(url, api_key, modelo, sys_prompt, historial, pregunta, max_tokens) -> str:
     """Llama a un endpoint compatible con Chat Completions (Groq, OpenRouter, OpenAI)."""
     msgs = [{"role": "system", "content": sys_prompt}]
-    msgs.extend({"role": m["role"], "content": m["content"]} for m in historial[-6:])
+    msgs.extend({"role": m["role"], "content": m["content"]} for m in historial)
     msgs.append({"role": "user", "content": pregunta})
     try:
         r = requests.post(
             url,
             headers={"Authorization": f"Bearer {api_key}"},
-            json={"model": modelo, "messages": msgs, "temperature": 0.4, "max_tokens": 420},
-            timeout=20,
+            json={"model": modelo, "messages": msgs, "temperature": 0.4, "max_tokens": max_tokens},
+            timeout=25,
         )
         if r.ok:
             return (((r.json().get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
@@ -257,7 +391,7 @@ def _llamar_openai_compatible(
     return ""
 
 
-def _respuesta_local_datos(pregunta: str, seccion: str) -> str:
+def _respuesta_local_datos(pregunta: str, seccion: str, local_entidades: str = "") -> str:
     """Motor local gratuito basado en los datos reales de ScoreLine (sin API externa)."""
     q = pregunta.lower().strip()
 
@@ -279,7 +413,11 @@ def _respuesta_local_datos(pregunta: str, seccion: str) -> str:
             "Pregúntame por los partidos en vivo, los favoritos según ScoreLine o cómo interpretar nuestras métricas."
         )
 
-    # 2. Cargar partidos reales del día
+    # 2. Equipo o jugador NBA con sus últimos partidos (mismos datos del Analizador)
+    if local_entidades:
+        return local_entidades
+
+    # 3. Cargar partidos reales del día
     partidos: list[dict[str, Any]] = []
     try:
         import inicio
@@ -287,29 +425,32 @@ def _respuesta_local_datos(pregunta: str, seccion: str) -> str:
     except Exception:  # noqa: BLE001
         partidos = []
 
-    if any(w in q for w in ("métrica", "metrica", "expected", "como interpreto", "cómo interpreto", "qué significa", "que significa", "probabilidad")):
+    if any(w in q for w in ("métrica", "metrica", "expected", "como interpreto", "cómo interpreto", "qué significa",
+                            "que significa", "probabilidad", "línea sugerida", "linea sugerida", "racha")):
         return (
             "Las métricas de **ScoreLine** combinan forma reciente, rendimiento como local/visita, ritmo de juego y promedios históricos:\n"
-            "- **Prob. de Victoria**: estimación porcentual basada en los datos disponibles (no es una certeza).\n"
-            "- **Top Expected**: líneas estadísticas proyectadas según el ritmo reciente de equipos o jugadores.\n"
-            "- **Rachas y H2H**: comparan los últimos partidos y enfrentamientos directos."
+            "- **Prob. de victoria**: estimación porcentual basada en los datos disponibles (no es una certeza).\n"
+            "- **Frecuencia**: cuántas veces se cumplió una línea en los últimos partidos (por ejemplo, 7 de 10).\n"
+            "- **Línea sugerida**: la mediana de esos partidos redondeada a ,5, para que nunca empate.\n"
+            "- **Racha**: partidos seguidos, desde el más reciente, en que se cumplió la línea."
         )
 
     if not partidos:
         return (
-            "En este momento no tengo partidos cargados en el resumen del día en la app. "
-            "Prueba abrir la sección **En vivo**, **NBA**, **Fútbol** o **Tenis** para ver el detalle actualizado."
+            "En este momento no tengo partidos cargados en el resumen del día. "
+            "Puedes preguntarme por un equipo o jugador de la NBA, por ejemplo: **¿Cuántas veces los Celtics pasaron 115 puntos?**"
         )
 
     en_vivo = [m for m in partidos if m.get("state") == "in"]
     programados = [m for m in partidos if m.get("state") == "pre"]
 
-    # 3. Búsqueda de equipo/jugador específico en la pregunta
+    # 4. Búsqueda de equipo específico en la programación del día
     _stop = {
         "que", "qué", "como", "cómo", "para", "con", "hoy", "ayer", "mañana", "manana",
         "partido", "partidos", "quien", "quién", "gana", "tiene", "mejor", "sobre",
         "entre", "local", "visita", "cuando", "cuándo", "juega", "jugo", "jugó",
         "hora", "proximo", "próximo", "resultado", "marcador", "pero", "esta", "está",
+        "hay", "los", "las", "del", "vivo", "favorito", "favoritos",
     }
     palabras = [p for p in _re.findall(r"[a-záéíóúñ0-9]{3,}", q) if p not in _stop]
     coincidencias = []
@@ -331,74 +472,83 @@ def _respuesta_local_datos(pregunta: str, seccion: str) -> str:
                 h, a = m.get("home") or {}, m.get("away") or {}
                 est = f"EN VIVO {h.get('score', '-')}-{a.get('score', '-')}" if m.get("state") == "in" else f"Programado ({m.get('hora', '')})"
                 prob = m.get("prob")
-                prob_txt = f" · Estimación Local: **{prob}%**" if prob is not None else ""
+                prob_txt = f" · Estimación local: **{prob}%**" if prob is not None else ""
                 lineas.append(f"- **{h.get('nombre', '?')}** vs **{a.get('nombre', '?')}** ({m.get('deporte', '')}) — {est}{prob_txt}")
         if pasados:
             if not activos and pide_futuro:
-                lineas.append("No tengo un próximo partido programado en la app para esa búsqueda. El partido más reciente registrado **ya finalizó**:")
+                lineas.append("No tengo un próximo partido programado para esa búsqueda. El más reciente **ya finalizó**:")
             elif not activos:
-                lineas.append("Partido(s) ya finalizados encontrados en ScoreLine:")
+                lineas.append("Partidos ya finalizados:")
             else:
                 lineas.append("También figura este resultado ya finalizado:")
             for m in pasados[:3]:
                 h, a = m.get("home") or {}, m.get("away") or {}
-                lineas.append(f"- **{h.get('nombre', '?')} {h.get('score', '-')} - {a.get('score', '-')} {a.get('nombre', '?')}** ({m.get('deporte', '')} · Ya finalizado)")
-        lineas.append("Recuerda que las probabilidades son estimaciones basadas en los datos de la app, no certezas.")
+                lineas.append(f"- **{h.get('nombre', '?')} {h.get('score', '-')} - {a.get('score', '-')} {a.get('nombre', '?')}** ({m.get('deporte', '')})")
+        lineas.append("Las probabilidades son estimaciones con los datos de la app, no certezas.")
         return "\n".join(lineas)
 
-    # 4. Partidos en vivo
-    if any(w in q for w in ("vivo", "directo", "jugando", "ahora")):
+    # 5. Partidos en vivo
+    if any(w in q for w in ("vivo", "directo", "jugando", "ahora", "va ganando")):
         if not en_vivo:
             prox = programados[:3]
             if not prox:
-                return "No hay partidos en vivo en este momento según los datos cargados en ScoreLine."
-            lineas = ["No hay partidos en vivo ahora mismo, pero estos son los próximos del día:"]
+                return "No hay partidos en vivo en este momento según los datos de ScoreLine."
+            lineas = ["No hay partidos en vivo ahora mismo. Estos son los próximos del día:"]
             for m in prox:
                 h, a = m.get("home") or {}, m.get("away") or {}
                 lineas.append(f"- **{h.get('nombre', '?')}** vs **{a.get('nombre', '?')}** ({m.get('deporte', '')}) — {m.get('hora', '')}")
             return "\n".join(lineas)
-        lineas = [f"Hay **{len(en_vivo)}** partido(s) en vivo ahora en ScoreLine:"]
+        lineas = [f"Hay **{len(en_vivo)}** partido(s) en vivo ahora:"]
         for m in en_vivo[:5]:
             h, a = m.get("home") or {}, m.get("away") or {}
             prob = m.get("prob")
-            prob_txt = f" · Prob. Local {prob}%" if prob is not None else ""
+            prob_txt = f" · Prob. local {prob}%" if prob is not None else ""
             lineas.append(f"- **{h.get('nombre', '?')} {h.get('score', '-')} - {a.get('score', '-')} {a.get('nombre', '?')}** ({m.get('hora', '')}){prob_txt}")
         return "\n".join(lineas)
 
-    # 5. Favorito / mayor probabilidad
+    # 6. Favorito / mayor probabilidad / partidos del día
     con_prob = [m for m in partidos if m.get("prob") is not None]
-    if any(w in q for w in ("favorit", "mayor prob", "prob", "quien gana", "quién gana", "ventaja")) and con_prob:
+    if any(w in q for w in ("favorit", "mayor prob", "prob", "quien gana", "quién gana", "ventaja", "profundo", "destacado")) and con_prob:
         top = sorted(con_prob, key=lambda m: max(int(m["prob"]), 100 - int(m["prob"])), reverse=True)[:3]
-        lineas = ["Según las estimaciones actuales de ScoreLine, los duelos más inclinados hoy son:"]
+        lineas = ["Según las estimaciones de ScoreLine, los duelos más inclinados hoy son:"]
         for m in top:
             h, a = m.get("home") or {}, m.get("away") or {}
             p_loc = int(m["prob"])
             fav = h.get("nombre", "Local") if p_loc >= 50 else a.get("nombre", "Visita")
-            pct = max(p_loc, 100 - p_loc)
-            lineas.append(f"- **{h.get('nombre', '?')}** vs **{a.get('nombre', '?')}**: ventaja estimada para **{fav} ({pct}%)**.")
-        lineas.append("Son estimaciones basadas en forma reciente y rendimiento local/visita, nunca resultados seguros.")
+            lineas.append(f"- **{h.get('nombre', '?')}** vs **{a.get('nombre', '?')}**: ventaja estimada para **{fav} ({max(p_loc, 100 - p_loc)}%)**")
+        lineas.append("Son estimaciones con forma reciente y localía, nunca resultados seguros.")
+        return "\n".join(lineas)
+    if any(w in q for w in ("hoy", "partidos", "programa", "cartelera", "agenda")) and programados:
+        lineas = [f"Hoy quedan **{len(programados)}** partido(s) por jugarse. Los primeros:"]
+        for m in programados[:5]:
+            h, a = m.get("home") or {}, m.get("away") or {}
+            lineas.append(f"- **{h.get('nombre', '?')}** vs **{a.get('nombre', '?')}** ({m.get('deporte', '')}) — {m.get('hora', '')}")
         return "\n".join(lineas)
 
-    # 6. Saludo / resumen general del día (sin emojis ni cifras técnicas frías)
-    sec_txt = _limpiar_seccion(seccion)
+    # 7. Resumen general
     return (
-        f"Estoy revisando **{sec_txt}** en tiempo real. "
-        f"Ahora hay **{len(en_vivo)}** encuentro(s) en vivo y **{len(programados)}** próximos en cartelera. "
-        "Dime qué equipo, jugador o probabilidad quieres analizar."
+        f"Estoy revisando **{_limpiar_seccion(seccion)}**. "
+        f"Ahora hay **{len(en_vivo)}** partido(s) en vivo y **{len(programados)}** por jugarse. "
+        "Pregúntame por un equipo o jugador NBA, por ejemplo: **¿Cuántas veces los Lakers pasaron 115 puntos?**"
     )
 
 
-def _llamar_ia(pregunta: str, historial: list[dict[str, str]], datos_app: str, seccion: str = "") -> tuple[bool, str]:
-    sys_prompt = _leer_prompt() + "\n\n" + datos_app
+def _llamar_ia(pregunta: str, historial: list[dict[str, str]], datos_app: str, seccion: str = "",
+               plan: str = "gratis", local_entidades: str = "") -> tuple[bool, str, bool]:
+    """(ok, texto, vino_de_ia). Prueba los proveedores configurados y, si no hay ninguno, usa el motor local."""
+    sys_prompt = _leer_prompt()
+    if plan == "pro":
+        sys_prompt += ("\n\n## Usuario Pro\nEl usuario tiene ScoreLine Pro: puedes extenderte hasta 8-10 frases, "
+                       "desglosar local/visita, la tendencia de los últimos partidos y los factores a favor y en contra.")
+    sys_prompt += "\n\n" + datos_app
+    historial = [{"role": m["role"], "content": m["content"]} for m in historial[-_MEMORIA[plan]:]]
+    max_tokens = _MAX_TOKENS[plan]
 
-    # 1) Gemini API — Google AI Studio (tiene plan GRATUITO sin tarjeta)
+    # 1) Gemini API — Google AI Studio (tiene plan gratuito sin tarjeta)
     gem_key = _secret("GEMINI_API_KEY")
     if gem_key:
         modelo = _secret("GEMINI_MODEL") or "gemini-2.5-flash"
-        contents = []
-        for msg in historial[-6:]:
-            role = "user" if msg["role"] == "user" else "model"
-            contents.append({"role": role, "parts": [{"text": msg["content"]}]})
+        contents = [{"role": "user" if m["role"] == "user" else "model", "parts": [{"text": m["content"]}]} for m in historial]
         contents.append({"role": "user", "parts": [{"text": pregunta}]})
         try:
             r = requests.post(
@@ -407,47 +557,31 @@ def _llamar_ia(pregunta: str, historial: list[dict[str, str]], datos_app: str, s
                 json={
                     "system_instruction": {"parts": [{"text": sys_prompt}]},
                     "contents": contents,
-                    "generationConfig": {"temperature": 0.4, "maxOutputTokens": 420},
+                    "generationConfig": {"temperature": 0.4, "maxOutputTokens": max_tokens},
                 },
-                timeout=20,
+                timeout=25,
             )
             if r.ok:
-                cands = (r.json().get("candidates") or [])
+                cands = r.json().get("candidates") or []
                 if cands:
                     parts = (cands[0].get("content") or {}).get("parts") or []
                     txt = "".join(p.get("text", "") for p in parts).strip()
                     if txt:
-                        return True, txt
+                        return True, txt, True
         except requests.RequestException:
             pass
 
-    # 2) Groq Cloud (plan GRATUITO sin tarjeta, Llama 3.3 70B)
-    groq_key = _secret("GROQ_API_KEY")
-    if groq_key:
-        txt = _llamar_openai_compatible(
-            "https://api.groq.com/openai/v1/chat/completions",
-            groq_key,
-            _secret("GROQ_MODEL") or "llama-3.3-70b-versatile",
-            sys_prompt,
-            historial,
-            pregunta,
-        )
-        if txt:
-            return True, txt
-
-    # 3) OpenRouter (modelos :free gratuitos)
-    or_key = _secret("OPENROUTER_API_KEY")
-    if or_key:
-        txt = _llamar_openai_compatible(
-            "https://openrouter.ai/api/v1/chat/completions",
-            or_key,
-            _secret("OPENROUTER_MODEL") or "meta-llama/llama-3.3-70b-instruct:free",
-            sys_prompt,
-            historial,
-            pregunta,
-        )
-        if txt:
-            return True, txt
+    # 2-3) Groq Cloud y OpenRouter (modelos gratuitos)
+    for clave, url, modelo_env, modelo_def in (
+        ("GROQ_API_KEY", "https://api.groq.com/openai/v1/chat/completions", "GROQ_MODEL", "llama-3.3-70b-versatile"),
+        ("OPENROUTER_API_KEY", "https://openrouter.ai/api/v1/chat/completions", "OPENROUTER_MODEL",
+         "meta-llama/llama-3.3-70b-instruct:free"),
+    ):
+        key = _secret(clave)
+        if key:
+            txt = _llamar_openai_compatible(url, key, _secret(modelo_env) or modelo_def, sys_prompt, historial, pregunta, max_tokens)
+            if txt:
+                return True, txt, True
 
     # 4) Anthropic Claude (opcional)
     ant_key = _secret("ANTHROPIC_API_KEY")
@@ -455,206 +589,231 @@ def _llamar_ia(pregunta: str, historial: list[dict[str, str]], datos_app: str, s
         try:
             import anthropic
             cli = anthropic.Anthropic(api_key=ant_key)
-            msgs = [{"role": m["role"], "content": m["content"]} for m in historial[-6:]]
-            msgs.append({"role": "user", "content": pregunta})
             resp = cli.messages.create(
-                model=_secret("ANTHROPIC_MODEL") or "claude-3-5-haiku-latest",
-                max_tokens=420,
-                temperature=0.4,
+                model=_secret("ANTHROPIC_MODEL") or "claude-haiku-5-5",
+                max_tokens=max_tokens,
                 system=sys_prompt,
-                messages=msgs,
+                messages=historial + [{"role": "user", "content": pregunta}],
             )
             txt = "".join(getattr(b, "text", "") for b in resp.content).strip()
             if txt:
-                return True, txt
+                return True, txt, True
         except Exception:  # noqa: BLE001
             pass
 
     # 5) OpenAI (opcional)
     oai_key = _secret("OPENAI_API_KEY")
     if oai_key:
-        txt = _llamar_openai_compatible(
-            "https://api.openai.com/v1/chat/completions",
-            oai_key,
-            _secret("OPENAI_MODEL") or "gpt-4o-mini",
-            sys_prompt,
-            historial,
-            pregunta,
-        )
+        txt = _llamar_openai_compatible("https://api.openai.com/v1/chat/completions", oai_key,
+                                        _secret("OPENAI_MODEL") or "gpt-4o-mini", sys_prompt, historial, pregunta, max_tokens)
         if txt:
-            return True, txt
+            return True, txt, True
 
     # 6) Respaldo local gratuito con datos reales de ScoreLine (siempre disponible sin costo)
-    return True, _respuesta_local_datos(pregunta, seccion)
+    return True, _respuesta_local_datos(pregunta, seccion, local_entidades), False
 
 
 # ---------------------------------------------------------------------------
-# Panel lateral flotante UI de ScoreLine AI
+# Interfaz
 # ---------------------------------------------------------------------------
-def _render_mensajes_html(
-    msgs: list[dict[str, str]],
-    av_src: str,
-    mascot_src: str,
-    escribiendo: bool = False,
-) -> str:
-    if not msgs and not escribiendo:
-        return (
-            '<div class="sl-ai-welcome">'
-            '<div class="sl-ai-bot-stage">'
-            '<div class="sl-ai-bot-aura"></div>'
-            f'<img class="sl-ai-welcome-img" src="{mascot_src}" alt="ScoreLine AI">'
-            '</div>'
-            '<div class="sl-ai-welcome-title">¡Hola! Soy ScoreLine AI</div>'
-            '<div class="sl-ai-welcome-txt">Tu asistente de análisis deportivo. Elige una sugerencia o pregúntame por cualquier partido.</div>'
-            '</div>'
-        )
-    burbujas = []
+def _sugerencias(seccion: str) -> list[str]:
+    s = str(seccion or "").lower()
+    if "vivo" in s:
+        return ["¿Qué partidos están en vivo?", "¿Quién es favorito hoy?", "¿Cómo vienen los Lakers?"]
+    if "analizador" in s:
+        return ["¿Cuántas veces los Celtics pasaron 115 puntos?", "¿Qué es la línea sugerida?", "¿Cuántos puntos promedia Stephen Curry?"]
+    if "expected" in s or "destacad" in s:
+        return ["¿Quién es favorito hoy?", "¿Cómo interpreto una racha?", "¿Cuántas veces los Knicks pasaron 110 puntos?"]
+    if "nba" in s:
+        return ["¿Cuántos puntos promedia LeBron James?", "¿Cuántas veces los Warriors pasaron 115 puntos?", "¿Qué partidos hay hoy?"]
+    return ["¿Qué partidos hay hoy?", "¿Quién es favorito hoy?", "¿Cuántas veces los Lakers pasaron 115 puntos?"]
+
+
+def _mensajes_html(msgs: list[dict], av_src: str, escribiendo: bool = False) -> str:
+    filas = []
     for m in msgs:
-        hora = _esc(m.get("ts", ""))
-        hora_html = f'<div class="sl-ai-time">{hora}</div>' if hora else ""
+        hora = f'<div class="slc-time">{_esc(m.get("ts", ""))}</div>' if m.get("ts") else ""
         if m["role"] == "user":
-            burbujas.append(
-                f'<div class="sl-ai-row user">'
-                f'<div class="sl-ai-bwrap user"><div class="sl-ai-bubble user">{_esc(m["content"])}</div>{hora_html}</div>'
-                f'</div>'
-            )
+            filas.append(f'<div class="slc-row user"><div class="slc-bw"><div class="slc-bubble">{_esc(m["content"])}</div>'
+                         f'{hora}</div></div>')
         else:
-            burbujas.append(
-                f'<div class="sl-ai-row bot">'
-                f'<img class="sl-ai-msg-av" src="{av_src}" alt="">'
-                f'<div class="sl-ai-bwrap bot"><div class="sl-ai-bubble bot">{_md_simple(m["content"])}</div>{hora_html}</div>'
-                f'</div>'
-            )
+            fuente = f'<span class="slc-src">{_esc(m["fuente"])}</span>' if m.get("fuente") else ""
+            filas.append(f'<div class="slc-row bot"><img class="slc-mav" src="{av_src}" alt="">'
+                         f'<div class="slc-bw"><div class="slc-bubble">{_md_simple(m["content"])}</div>{fuente}{hora}</div></div>')
     if escribiendo:
-        burbujas.append(
-            f'<div class="sl-ai-row bot">'
-            f'<img class="sl-ai-msg-av" src="{av_src}" alt="">'
-            f'<div class="sl-ai-bwrap bot"><div class="sl-ai-bubble bot sl-ai-typing-box">'
-            f'<span class="sl-ai-typing"><span></span><span></span><span></span></span>'
-            f'<span class="sl-ai-typing-lbl">Analizando…</span>'
-            f'</div></div></div>'
-        )
-    return f'<div class="sl-ai-msgs" id="sl-ai-msgs-box">{"".join(burbujas)}</div>'
+        filas.append(f'<div class="slc-row bot"><img class="slc-mav" src="{av_src}" alt=""><div class="slc-bw">'
+                     '<div class="slc-bubble"><span class="slc-typing"><span><i></i><i></i><i></i></span>Analizando datos…</span>'
+                     '</div></div></div>')
+    return f'<div class="slc-msgs" id="slc-msgs-box">{"".join(filas)}</div>'
+
+
+def _bienvenida_html(mascot_src: str, es_pro: bool) -> str:
+    if es_pro:
+        titulo, texto = "Tu analista Pro", "Pregunta sin límite. Respondo con más detalle y con los últimos 10 partidos de cada equipo o jugador."
+        perks = ["Ilimitado", "Memoria extendida", "Últimos 10 partidos"]
+    else:
+        titulo, texto = "Hola, soy ScoreLine AI", "Pregúntame por un equipo, jugador o partido. Uso los mismos datos que ves en la app."
+        perks = ["Frecuencias", "Partidos de hoy", "Métricas"]
+    chips = "".join(f"<span>{p}</span>" for p in perks)
+    return (f'<div class="slc-welcome"><img src="{mascot_src}" alt=""><h4>{titulo}</h4><p>{texto}</p>'
+            f'<div class="slc-perks">{chips}</div></div>')
+
+
+def _abrir_en_analizador(tipo: str, ident: str) -> None:
+    """Callback: abre el equipo o jugador en el Analizador (antes de que se dibujen los widgets)."""
+    st.session_state["sl_deporte"] = "NBA"
+    st.session_state["_sl_deporte_prev"] = "NBA"
+    st.session_state["az_nba_tipo"] = "Equipos" if tipo == "equipo" else "Jugadores"
+    st.session_state["az_a_eq" if tipo == "equipo" else "az_a_jug"] = ident
+    st.session_state["seccion"] = _SEC_ANALIZADOR
+    st.session_state["_sl_ai_drawer_open"] = False
+
+
+def _pedir_pro(motivo: str) -> None:
+    st.session_state["_sl_ai_drawer_open"] = False
+    st.session_state["_abrir_modal_pro"] = motivo
+
+
+def _cerrar() -> None:
+    st.session_state["_sl_ai_drawer_open"] = False
+
+
+def _nuevo_chat() -> None:
+    st.session_state["sl_ai_msgs"] = []
 
 
 def panel_chat(seccion_actual: str = "") -> None:
     es_pro = planes.es_pro()
-    usadas = 0 if es_pro else consultas_usadas_hoy()
-    bloqueado = (not es_pro) and (usadas >= LIMITE_GRATIS_DIA)
+    plan = "pro" if es_pro else "gratis"
+    restantes = None if es_pro else max(0, LIMITE_GRATIS - consultas_usadas())
+    bloqueado = restantes == 0
 
     av_b64 = _img_b64("robot_avatar.png")
     mascot_b64 = _robot_por_seccion(seccion_actual)
     av_src = f"data:image/png;base64,{av_b64}" if av_b64 else ""
     mascot_src = f"data:image/png;base64,{mascot_b64}" if mascot_b64 else av_src
 
-    restantes = max(0, LIMITE_GRATIS_DIA - usadas)
-    if es_pro:
-        badge_txt, badge_cls = "Pro · Ilimitado", "is-pro"
-    elif restantes == 1:
-        badge_txt, badge_cls = "1 pregunta gratis hoy", "is-free"
-    else:
-        badge_txt, badge_cls = "0 gratis hoy", "is-empty"
+    msgs: list[dict] = st.session_state.setdefault("sl_ai_msgs", [])
+    st.markdown(chatbot_estilo.CSS, unsafe_allow_html=True)
 
-    if "sl_ai_msgs" not in st.session_state:
-        st.session_state["sl_ai_msgs"] = []
-    msgs: list[dict[str, str]] = st.session_state["sl_ai_msgs"]
-
-    with st.container(key="sl_ai_drawer"):
-        # Cabecera única: robot + punto verde + título + badge + Nuevo chat (icono) + Cerrar (icono)
-        c_head, c_rst, c_cls = st.columns([6.4, 0.9, 0.9], vertical_alignment="center")
-        c_head.markdown(
-            f'<div class="sl-ai-head">'
-            f'<div class="sl-ai-head-av-wrap"><img class="sl-ai-head-ico" src="{av_src}" alt="ScoreLine AI"><span class="sl-ai-online-dot"></span></div>'
-            f'<div class="sl-ai-head-info">'
-            f'<div class="sl-ai-title">ScoreLine AI <span class="sl-ai-online-txt">En línea</span></div>'
-            f'<span class="sl-ai-badge {badge_cls}">{_esc(badge_txt)}</span>'
-            f'</div>'
-            f'</div>',
-            unsafe_allow_html=True,
-        )
-        if msgs and not bloqueado:
-            if c_rst.button("↺", key="sl_ai_clear", help="Nuevo chat", use_container_width=True):
-                st.session_state["sl_ai_msgs"] = []
-                st.rerun()
-        if c_cls.button("✕", key="sl_ai_close", help="Cerrar asistente", use_container_width=True):
-            st.session_state["_sl_ai_drawer_open"] = False
-            st.rerun()
-
-        chat_body_html = _render_mensajes_html(msgs, av_src, mascot_src)
-
-        if bloqueado:
-            st.markdown(
-                f'<div class="sl-ai-blur-stage">'
-                f'<div class="sl-ai-blurred-bg">{chat_body_html}</div>'
-                f'<div class="sl-ai-glass-overlay">'
-                '<div class="sl-ai-bot-stage is-compact">'
-                '<div class="sl-ai-bot-aura"></div>'
-                f'<img class="sl-ai-glass-bot" src="{mascot_src}" alt="ScoreLine AI">'
-                '</div>'
-                f'<div class="sl-ai-glass-title">Ya usaste tu pregunta gratis de hoy</div>'
-                f'<div class="sl-ai-glass-sub">Pasa a Pro para seguir analizando partidos, rachas y probabilidades sin límites.</div>'
-                f'</div>'
-                f'</div>',
+    with st.container(key=f"sl_ai_drawer_{'pro' if es_pro else 'free'}"):
+        # Cabecera
+        with st.container(key="sl_ai_head"):
+            c_head, c_rst, c_cls = st.columns([6.6, 0.9, 0.9], vertical_alignment="center")
+            if es_pro:
+                pill = f'<span class="slc-pill is-pro">{_ICONO_CORONA}Pro</span>'
+                sub = "Ilimitado · memoria extendida · análisis profundo"
+            else:
+                pill = '<span class="slc-pill is-free">Gratis</span>'
+                sub = "Asistente de análisis · en línea"
+            c_head.markdown(
+                f'<div class="slc-head"><div class="slc-av"><img src="{av_src}" alt=""><i></i></div>'
+                f'<div class="slc-hinfo"><div class="slc-title"><b>ScoreLine AI</b>{pill}</div>'
+                f'<div class="slc-sub">{sub}</div></div></div>',
                 unsafe_allow_html=True,
             )
-            if st.button("★ Pasar a Pro", key="sl_ai_go_pro", use_container_width=True):
-                st.session_state["_sl_ai_drawer_open"] = False
-                st.session_state["_abrir_modal_pro"] = "Desbloquea consultas ilimitadas con ScoreLine AI."
-                st.rerun()
-            st.markdown('<div class="sl-ai-foot">ScoreLine AI analiza datos y no recomienda apuestas.</div>', unsafe_allow_html=True)
+            if msgs and not bloqueado:
+                c_rst.button("↺", key="sl_ai_clear", help="Nuevo chat", on_click=_nuevo_chat, use_container_width=True)
+            c_cls.button("✕", key="sl_ai_close", help="Cerrar", on_click=_cerrar, use_container_width=True)
+
+        # Cupo agotado: vista previa desenfocada y tarjeta Pro
+        if bloqueado:
+            fondo = _mensajes_html(msgs, av_src) if msgs else _bienvenida_html(mascot_src, False)
+            st.markdown(
+                f'<div class="slc-lock"><div class="slc-lock-bg">{fondo}</div><div class="slc-lock-card">'
+                f'<div class="slc-crown">{_ICONO_CORONA}</div>'
+                f'<h4>Usaste tus {LIMITE_GRATIS} preguntas gratis{_texto_periodo()}</h4>'
+                '<p>Con ScoreLine Pro sigues analizando partidos, equipos y jugadores sin límites.</p>'
+                '<ul><li>Preguntas ilimitadas</li><li>Respuestas más completas y con memoria</li>'
+                f'<li>Últimos {_PARTIDOS["pro"]} partidos de contexto</li><li>Todos los mercados del Analizador</li></ul>'
+                '</div></div>',
+                unsafe_allow_html=True,
+            )
+            st.button("Desbloquear ScoreLine Pro", key="sl_ai_go_pro", use_container_width=True, on_click=_pedir_pro,
+                      args=("Pregunta sin límites a ScoreLine AI con el plan Pro.",))
+            st.markdown('<div class="slc-foot">ScoreLine AI analiza datos y no recomienda apuestas · +18</div>',
+                        unsafe_allow_html=True)
             return
 
-        zona_chat = st.empty()
-        zona_chat.markdown(chat_body_html, unsafe_allow_html=True)
+        # Cupo gratis: cuántas quedan
+        if not es_pro:
+            with st.container(key="sl_ai_meter"):
+                c_m, c_p = st.columns([3.3, 1.2], vertical_alignment="center")
+                barras = "".join(f'<i class="{"on" if i < restantes else ""}"></i>' for i in range(LIMITE_GRATIS))
+                c_m.markdown(
+                    f'<div class="slc-meter{" is-low" if restantes <= 3 else ""}">'
+                    f'<div class="slc-meter-top"><span>Preguntas gratis{_texto_periodo()}</span>'
+                    f'<b>{restantes} de {LIMITE_GRATIS}</b></div>'
+                    f'<div class="slc-meter-bar" style="--n:{LIMITE_GRATIS}">{barras}</div></div>',
+                    unsafe_allow_html=True,
+                )
+                c_p.button("✦ Pro", key="sl_ai_meter_pro", use_container_width=True, on_click=_pedir_pro,
+                           args=("Preguntas ilimitadas y análisis más profundos con ScoreLine AI Pro.",))
 
+        zona_chat = st.empty()
+        zona_chat.markdown(_mensajes_html(msgs, av_src) if msgs else _bienvenida_html(mascot_src, es_pro),
+                           unsafe_allow_html=True)
         if msgs:
             _comp.html(
-                '<script>try{var b=window.parent.document.getElementById("sl-ai-msgs-box");'
+                '<script>try{var b=window.parent.document.getElementById("slc-msgs-box");'
                 'if(b)b.scrollTo({top:b.scrollHeight,behavior:"smooth"});}catch(e){}</script>',
-                height=0,
-                width=0,
+                height=0, width=0,
             )
 
-        # Sugerencias rápidas cuando el chat está vacío
         pregunta_chip = None
-        if not msgs:
-            sugs = [
-                "¿Quién es favorito hoy?",
-                "Partidos en vivo",
-                "Explícame una probabilidad",
-            ]
-            for idx, sug in enumerate(sugs):
-                if st.button(sug, key=f"sl_ai_sug_{idx}", use_container_width=True):
-                    pregunta_chip = sug
+        ultimo = msgs[-1] if msgs and msgs[-1].get("role") == "assistant" else None
+        if ultimo and (ultimo.get("acciones") or ultimo.get("sigue")):
+            for i, a in enumerate(ultimo.get("acciones") or []):
+                st.button(f"{a['label']} →", key=f"sl_ai_act_{i}", on_click=_abrir_en_analizador, args=(a["tipo"], a["id"]))
+            for i, s in enumerate(ultimo.get("sigue") or []):
+                if st.button(s, key=f"sl_ai_next_{i}", use_container_width=True):
+                    pregunta_chip = s
+        elif not msgs:
+            st.markdown('<div class="slc-label">Prueba con</div>', unsafe_allow_html=True)
+            for i, s in enumerate(_sugerencias(seccion_actual)):
+                if st.button(s, key=f"sl_ai_sug_{i}", use_container_width=True):
+                    pregunta_chip = s
+            profundo = "Hazme un análisis profundo del partido más destacado de hoy"
+            if es_pro:
+                if st.button("✦ Análisis profundo del partido destacado", key="sl_ai_chip_pro", use_container_width=True):
+                    pregunta_chip = profundo
+            else:
+                st.button("✦ Análisis profundo del partido destacado", key="sl_ai_chip_pro", use_container_width=True,
+                          on_click=_pedir_pro, args=("Los análisis profundos de ScoreLine AI son parte del plan Pro.",))
 
-        with st.form("sl_ai_form", clear_on_submit=True):
+        with st.form("sl_ai_form", clear_on_submit=True, border=False):
             c_inp, c_btn = st.columns([6.0, 1.0], vertical_alignment="center")
-            texto = c_inp.text_input(
-                "Mensaje",
-                placeholder="Pregunta sobre un partido o métrica…",
-                label_visibility="collapsed",
-                key="sl_ai_input",
-            )
+            texto = c_inp.text_input("Mensaje", placeholder="Pregunta por un equipo, jugador o partido…",
+                                     label_visibility="collapsed", key="sl_ai_input", max_chars=400)
             enviado = c_btn.form_submit_button("➤", use_container_width=True)
-
-        st.markdown('<div class="sl-ai-foot">ScoreLine AI analiza datos y no recomienda apuestas.</div>', unsafe_allow_html=True)
+        st.markdown('<div class="slc-foot">ScoreLine AI analiza datos y no recomienda apuestas · +18</div>',
+                    unsafe_allow_html=True)
 
         pregunta = (pregunta_chip or (texto if enviado else "")).strip()
+        mostrar, partido_id = pregunta, ""
+        # Pedido que llega desde fuera del chat (p. ej. «Analizar partido con IA» de Inicio): se responde al abrir
+        pendiente = st.session_state.pop("sl_ai_pendiente", None)
+        if pendiente and not pregunta:
+            pregunta = str(pendiente.get("pregunta") or "").strip()
+            mostrar = str(pendiente.get("mostrar") or pregunta)
+            partido_id = str(pendiente.get("partido_id") or "")
         if pregunta:
-            ahora = datetime.now().strftime("%H:%M")
-            msgs.append({"role": "user", "content": pregunta, "ts": ahora})
-            # Mostrar burbuja del usuario + indicador "escribiendo…" con 3 puntos
-            zona_chat.markdown(
-                _render_mensajes_html(msgs, av_src, mascot_src, escribiendo=True),
-                unsafe_allow_html=True,
-            )
-            datos = _construir_datos_app(seccion_actual)
-            ok, resp = _llamar_ia(pregunta, msgs[:-1], datos, seccion_actual)
-            msgs.append({"role": "assistant", "content": resp, "ts": datetime.now().strftime("%H:%M")})
+            msgs.append({"role": "user", "content": mostrar, "ts": datetime.now().strftime("%H:%M")})
+            zona_chat.markdown(_mensajes_html(msgs, av_src, escribiendo=True), unsafe_allow_html=True)
+            ent = _analisis_entidades(pregunta, plan)
+            ctx_partido, local_partido = _contexto_partido(partido_id) if partido_id else ("", "")
+            datos = _construir_datos_app(seccion_actual, "\n".join(x for x in (ctx_partido, ent["contexto"]) if x))
+            local = "\n\n".join(x for x in (local_partido, ent["local"]) if x)
+            historial = [m for m in msgs[:-1] if m.get("role") in ("user", "assistant")]
+            ok, resp, de_ia = _llamar_ia(pregunta, historial, datos, seccion_actual, plan, local)
+            msgs.append({
+                "role": "assistant", "content": resp, "ts": datetime.now().strftime("%H:%M"),
+                "fuente": ent["fuente"] or ("" if de_ia else "Datos de ScoreLine"),
+                "acciones": ent["acciones"], "sigue": ent["sigue"],
+            })
             if ok and not es_pro:
-                _incrementar_uso_hoy()
+                _incrementar_uso()
             st.rerun()
 
 
 modal_chat = panel_chat
-

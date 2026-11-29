@@ -268,6 +268,11 @@ def modal_pro(motivo: str = ""):
     cupon_in = st.text_input("¿Tienes un cupón de descuento?", placeholder="Ej. SCORELINE20", key="pro_cupon_in")
     ok_cup, pct_cup, msg_cup = validar_cupon(cupon_in)
     precio_txt = f"${PRECIO_MENSUAL_CLP:,}".replace(",", ".")
+    try:   # import diferido: chatbot_ai importa planes
+        import chatbot_ai
+        cupo_ai = chatbot_ai.LIMITE_GRATIS
+    except Exception:  # noqa: BLE001
+        cupo_ai = 10
     precio_html = f'<span style="font-size:1.55rem;font-weight:800;color:#0F172A;">{precio_txt}</span> <span style="font-size:.82rem;color:#64748B;">CLP / mes</span>'
     if cupon_in.strip():
         if ok_cup:
@@ -301,6 +306,7 @@ def modal_pro(motivo: str = ""):
                 <div>✓ Posiciones y rachas básicas de equipos</div>
                 <div>✓ Top Expected pasados + 1 partido gratis</div>
                 <div>✓ Ficha individual (últimos 5 partidos)</div>
+                <div>✓ ScoreLine AI: {cupo_ai} preguntas gratis</div>
               </div>
             </div>
             <div style="margin-top:12px;padding-top:10px;border-top:1px dashed #E2E8F0;font-size:.74rem;color:#64748B;">
@@ -321,6 +327,7 @@ def modal_pro(motivo: str = ""):
                 <div><b style="color:#4F46E5;">★</b> <b>Cuotas con valor real (EV/ROI)</b> + análisis IA</div>
                 <div><b style="color:#4F46E5;">★</b> <b>Top Expected próximos</b> y alertas de favoritos</div>
                 <div><b style="color:#4F46E5;">★</b> <b>Verificación ilimitada</b>, boletas IA y métricas</div>
+                <div><b style="color:#B98A32;">★</b> <b>ScoreLine AI ilimitado</b>, con memoria y análisis profundo</div>
               </div>
             </div>
             <div style="margin-top:12px;padding-top:10px;border-top:1px dashed #C7D2FE;font-size:.74rem;color:#4338CA;font-weight:600;">
@@ -448,18 +455,16 @@ def insignia_sidebar():
     uid = uid_actual()
     if es_pro(uid):
         st.sidebar.markdown(
-            '<div class="sl-plan-pill is-pro">★ ScoreLine Pro · Acceso total</div>',
+            '<div class="sl-plan-pill is-pro">ScoreLine Pro activo</div>',
             unsafe_allow_html=True,
         )
         return
     st.sidebar.markdown(
-        '<div class="sl-sb-pro-card">'
-        '<div class="sl-sb-pro-head"><span data-icon="pro" data-size="14" style="display:inline-flex;vertical-align:middle;margin-right:4px;"></span>ScoreLine Pro</div>'
-        '<div class="sl-sb-pro-list">'
-        '<div class="sl-sb-pro-item"><span class="sl-sb-pro-dot">✓</span><span>Proyecciones exactas</span></div>'
-        '<div class="sl-sb-pro-item"><span class="sl-sb-pro-dot">✓</span><span>Líneas recomendadas</span></div>'
-        '<div class="sl-sb-pro-item"><span class="sl-sb-pro-dot">✓</span><span>Alertas avanzadas</span></div>'
-        '</div>'
+        '<div class="sl-sb-pro">'
+        '<div class="sl-sb-pro-t"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
+        '<polygon points="12,3.2 14.35,9.36 20.94,9.7 15.8,13.84 17.53,20.2 12,16.6 6.47,20.2 8.2,13.84 3.06,9.7 9.65,9.36"/></svg>'
+        'ScoreLine Pro</div>'
+        '<div class="sl-sb-pro-d">Proyecciones, líneas recomendadas y alertas de tus favoritos.</div>'
         '</div>',
         unsafe_allow_html=True,
     )

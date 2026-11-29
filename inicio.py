@@ -1,9 +1,11 @@
 """Página de Inicio: Centro Deportivo ScoreLine claro, compacto y directo."""
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone, timedelta
+from datetime import date, datetime, timezone, timedelta
 from html import escape as _esc
 import json
+import os
 import textwrap
+import time
 import unicodedata
 try:
     from zoneinfo import ZoneInfo
@@ -23,6 +25,7 @@ import football
 import nba
 import nba_panel
 import planes
+import preferencias
 from common import _session
 from secciones import DIAGNOSTICO, FUTBOL, NBA, VIVO
 
@@ -53,9 +56,9 @@ _ESTRELLAS_RESPALDO = [
 ]
 
 
-def _descargar_json(url):
+def _descargar_json(url, timeout=6):
     try:
-        r = _session.get(url, timeout=6)
+        r = _session.get(url, timeout=timeout)
         r.raise_for_status()
         return r.json()
     except Exception:  # noqa: BLE001
@@ -183,13 +186,80 @@ def _extraer_partidos(datos, deporte, liga_nombre, liga_slug=""):
     return salida
 
 
-@st.cache_data(ttl=60, show_spinner=False)
+class _SinMarcadores(Exception):
+    """Ninguna fuente respondió: no se guarda en caché (el próximo intento vuelve a pedir)."""
+
+
+_RESPALDO_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cache_box", "_resumen_dia.json")
+_RESPALDO = {"dia": "", "ts": 0.0, "datos": None}   # últimos marcadores buenos del día (compartidos entre sesiones)
+_ESTADO = {"respaldo": False, "ts": 0.0, "error": False}
+
+
+def estado_marcadores() -> dict:
+    """Cómo se obtuvieron los últimos marcadores: {"respaldo", "hace_min", "error"}.
+
+    respaldo=True: ESPN no respondió y se muestran los últimos datos buenos de hoy (hace_min minutos).
+    error=True: no respondió y no hay respaldo del día."""
+    hace = int((time.time() - _ESTADO["ts"]) // 60) if _ESTADO["ts"] else 0
+    return {"respaldo": _ESTADO["respaldo"], "hace_min": hace, "error": _ESTADO["error"]}
+
+
+def _guardar_respaldo(datos) -> None:
+    _RESPALDO.update(dia=date.today().isoformat(), ts=time.time(), datos=datos)
+    try:
+        os.makedirs(os.path.dirname(_RESPALDO_PATH), exist_ok=True)
+        tmp = _RESPALDO_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"dia": _RESPALDO["dia"], "ts": _RESPALDO["ts"], "datos": datos}, f, ensure_ascii=False)
+        os.replace(tmp, _RESPALDO_PATH)
+    except (OSError, TypeError, ValueError):
+        pass
+
+
+def _leer_respaldo():
+    """Últimos datos buenos de hoy (memoria y, tras un reinicio, disco) o None."""
+    hoy = date.today().isoformat()
+    if _RESPALDO["datos"] is None or _RESPALDO["dia"] != hoy:
+        try:
+            with open(_RESPALDO_PATH, encoding="utf-8") as f:
+                guardado = json.load(f)
+            if guardado.get("dia") == hoy and guardado.get("datos"):
+                _RESPALDO.update(dia=hoy, ts=float(guardado.get("ts") or 0), datos=guardado["datos"])
+        except (OSError, ValueError, AttributeError):
+            pass
+    if _RESPALDO["dia"] == hoy and _RESPALDO["datos"]:
+        return _RESPALDO["datos"], _RESPALDO["ts"]
+    return None
+
+
 def _resumen_dia():
+    """(resumen, partidos) de hoy. Si ESPN no responde, devuelve los últimos datos buenos del día."""
+    try:
+        resumen, partidos = _resumen_dia_red()
+        if partidos or any(r["ok"] for r in resumen.values()):
+            _guardar_respaldo([resumen, partidos])
+        _ESTADO.update(respaldo=False, ts=time.time(), error=False)
+        return resumen, partidos
+    except _SinMarcadores as e:
+        guardado = _leer_respaldo()
+        if guardado:
+            (resumen, partidos), ts = guardado
+            _ESTADO.update(respaldo=True, ts=ts, error=False)
+            return resumen, partidos
+        _ESTADO.update(respaldo=False, ts=0.0, error=True)
+        return e.args[0], []
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def _resumen_dia_red():
     pedidos = ([(NBA, "NBA", "nba", nba.BASE + "/scoreboard")]
                + [(FUTBOL, _NOMBRES_LIGA.get(liga, "Fútbol"), liga, football.ESPN.format(liga=liga))
                   for liga in LIGAS_RESUMEN])
     with ThreadPoolExecutor(max_workers=8) as pool:
         respuestas = list(pool.map(lambda p: _descargar_json(p[3]), pedidos))
+    for i, (p, datos) in enumerate(zip(pedidos, respuestas)):   # un segundo intento para las que fallaron
+        if datos is None:
+            respuestas[i] = _descargar_json(p[3], timeout=9)
     resumen = {d: {"vivo": 0, "pre": 0, "post": 0, "ok": 0, "total": 0} for d in (NBA, FUTBOL)}
     partidos = []
     for (deporte, liga_nom, liga_slug, _), datos in zip(pedidos, respuestas):
@@ -204,6 +274,8 @@ def _resumen_dia():
             partidos.extend(_extraer_partidos(datos, deporte, liga_nom, liga_slug))
     orden = {"in": 0, "pre": 1, "post": 2}
     partidos.sort(key=lambda m: orden.get(m["state"], 3))
+    if all(r["ok"] == 0 for r in resumen.values()):
+        raise _SinMarcadores(resumen)   # las excepciones no quedan en caché
     return resumen, partidos
 
 
@@ -447,6 +519,24 @@ _STAT_NOMBRES = {
     "Yellow Cards": "Tarjetas amarillas", "yellowCards": "Tarjetas amarillas",
     "Red Cards": "Tarjetas rojas", "redCards": "Tarjetas rojas",
     "Offsides": "Fueras de juego", "offsides": "Fueras de juego",
+    "FG": "Tiros de campo", "fieldGoalsMade-fieldGoalsAttempted": "Tiros de campo",
+    "3PT": "Triples", "threePointFieldGoalsMade-threePointFieldGoalsAttempted": "Triples",
+    "FT": "Tiros libres", "freeThrowsMade-freeThrowsAttempted": "Tiros libres",
+    "Defensive Rebounds": "Rebotes defensivos", "defensiveRebounds": "Rebotes defensivos",
+    "Offensive Rebounds": "Rebotes ofensivos", "Rebounds": "Rebotes", "Assists": "Asistencias",
+    "Steals": "Robos", "Blocks": "Tapones", "Turnovers": "Pérdidas", "Total Turnovers": "Pérdidas totales",
+    "totalTurnovers": "Pérdidas totales", "Team Turnovers": "Pérdidas de equipo", "teamTurnovers": "Pérdidas de equipo",
+    "Points Conceded Off Turnovers": "Puntos tras pérdida", "turnoverPoints": "Puntos tras pérdida",
+    "Fast Break Points": "Puntos al contraataque", "fastBreakPoints": "Puntos al contraataque",
+    "Fouls": "Faltas", "fouls": "Faltas", "Technical Fouls": "Faltas técnicas", "technicalFouls": "Faltas técnicas",
+    "totalTechnicalFouls": "Faltas técnicas", "Flagrant Fouls": "Faltas flagrantes", "flagrantFouls": "Faltas flagrantes",
+    "Largest Lead": "Mayor ventaja", "largestLead": "Mayor ventaja",
+    "Lead Changes": "Cambios de líder", "leadChanges": "Cambios de líder", "Times Tied": "Empates", "timesTied": "Empates",
+    "Saves": "Atajadas", "saves": "Atajadas", "Accurate Passes": "Pases precisos", "accuratePasses": "Pases precisos",
+    "Passes": "Pases", "totalPasses": "Pases", "Pass Completion %": "Precisión de pases %", "passPct": "Precisión de pases %",
+    "Tackles": "Entradas", "totalTackles": "Entradas", "Interceptions": "Intercepciones", "interceptions": "Intercepciones",
+    "Clearances": "Despejes", "totalClearance": "Despejes", "Crosses": "Centros", "totalCrosses": "Centros",
+    "Blocked Shots": "Tiros bloqueados", "blockedShots": "Tiros bloqueados", "Shot %": "Efectividad de tiro %",
 }
 
 
@@ -490,7 +580,7 @@ def _parsear_estadisticas_y_alineacion(resumen_json, m):
                 mapa_stats[lbl] = {"h": "–", "a": "–"}
                 orden_claves.append(lbl)
             mapa_stats[lbl][lado] = val
-    for lbl in orden_claves[:10]:
+    for lbl in orden_claves[:18]:
         out["stats"].append((lbl, mapa_stats[lbl]["h"], mapa_stats[lbl]["a"]))
 
     # 3. Alineación NBA (boxscore.players)
@@ -526,7 +616,9 @@ def _parsear_estadisticas_y_alineacion(resumen_json, m):
                     partes.append(f"{vals[idx_ast]} ast")
                 if 0 <= idx_min < len(vals) and vals[idx_min] not in ("0", "00", ""):
                     partes.append(f"{vals[idx_min]} min")
+                import centro_partido
                 fila = {
+                    "nota": centro_partido.nota_nba(dict(zip(cols, vals))),
                     "id": pid,
                     "nom": nom,
                     "pos": pos,
@@ -577,27 +669,82 @@ def _num_val(s):
         return None
 
 
+_MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+
+
+def _fecha_partido(m):
+    """«28 nov 2026, 19:00» en hora de Chile, o cadena vacía si no hay fecha."""
+    try:
+        f = datetime.fromisoformat(str(m.get("fecha") or "").replace("Z", "+00:00")).astimezone(_TZ_CHILE)
+    except ValueError:
+        return ""
+    return f"{f.day} {_MESES_CORTOS[f.month - 1]} {f.year}, {f:%H:%M}"
+
+
+def _ganador(m):
+    """'h', 'a' o '' según quién va ganando o ganó."""
+    if m["state"] not in ("in", "post"):
+        return ""
+    sh, sa = _num_val(m["home"]["score"]), _num_val(m["away"]["score"])
+    if sh is None or sa is None or sh == sa:
+        return ""
+    return "h" if sh > sa else "a"
+
+
+def _cabecera_partido_html(m):
+    h, a = m["home"], m["away"]
+    gana = _ganador(m)
+
+    def lado(t, k):
+        img = (f'<img src="{_esc(t["logo"])}" alt="" loading="lazy"/>' if t.get("logo")
+               else f'<span>{_esc((t.get("abrev") or t["nombre"][:3]).upper())}</span>')
+        cls = "mc-eq is-win" if gana == k else ("mc-eq is-lose" if gana else "mc-eq")
+        return f'<div class="{cls}"><div class="mc-escudo">{img}</div><div class="mc-nom">{_esc(t["nombre"])}</div></div>'
+
+    if m["state"] in ("in", "post"):
+        centro = f'<div class="mc-marc"><span>{_esc(h["score"])}</span><i>-</i><span>{_esc(a["score"])}</span></div>'
+    else:
+        centro = '<div class="mc-marc is-pre">vs</div>'
+    estado_cls = {"in": "mc-estado is-live", "post": "mc-estado"}.get(m["state"], "mc-estado is-pre")
+    estado = _esc(m["hora"]) if m["state"] != "post" else "Finalizado"
+    fecha = _fecha_partido(m)
+    return (
+        '<div class="mc-head">'
+        f'<div class="mc-liga">{_esc(m["liga"])}</div>'
+        '<div class="mc-duelo">'
+        f'{lado(h, "h")}'
+        f'<div class="mc-centro">{f"<div class=mc-fecha>{_esc(fecha)}</div>" if fecha else ""}{centro}'
+        f'<div class="{estado_cls}">{estado}</div></div>'
+        f'{lado(a, "a")}'
+        '</div></div>'
+    )
+
+
+def _parciales_html(m, ch, ca):
+    """Tabla compacta de parciales: total en negrita y luego cada cuarto o tiempo."""
+    h, a = m["home"], m["away"]
+    gana = _ganador(m)
+    cab = "".join(f"<th>{i + 1}</th>" for i in range(len(ch)))
+
+    def fila(t, vals, k):
+        celdas = "".join(f"<td>{_esc(v)}</td>" for v in vals)
+        cls = ' class="is-win"' if gana == k else ""
+        total = _esc(t["score"]) if m["state"] in ("in", "post") else "-"
+        return f'<tr{cls}><th scope="row">{_esc(t["nombre"])}</th><td class="mc-tot">{total}</td>{celdas}</tr>'
+
+    return (
+        '<div class="mc-parciales"><table>'
+        f'<thead><tr><th></th><th class="mc-tot">T</th>{cab}</tr></thead>'
+        f'<tbody>{fila(h, ch, "h")}{fila(a, ca, "a")}</tbody>'
+        '</table></div>'
+    )
+
+
 @st.dialog("Centro del partido", width="large")
 def _mostrar_detalle_partido(m, permitir_gratis: bool = False):
     """Modal interactivo con marcador, estadísticas en vivo, alineaciones, línea, forma y bajas."""
     h, a = m["home"], m["away"]
-    st.markdown(f"**{_esc(m['liga'])}** · {_esc(m['hora'])}")
-    c1, c2, c3 = st.columns([2, 1.1, 2], vertical_alignment="center")
-    with c1:
-        if h["logo"]:
-            st.image(h["logo"], width=50)
-        st.markdown(f"### {h['nombre']}")
-    with c2:
-        marc = f"{h['score']} - {a['score']}" if m["state"] in ("in", "post") else "vs"
-        badge = '<div style="display:inline-block;padding:2px 8px;border-radius:999px;background:#FFF1F2;color:#E11D48;border:1px solid #FECDD3;font-size:.7rem;font-weight:700;margin-bottom:4px;">EN VIVO</div>' if m["state"] == "in" else ""
-        st.markdown(
-            f"<div style='text-align:center;'>{badge}<div style='font-family:var(--pl-font-mono);font-size:1.65rem;font-weight:800;color:#0F172A;'>{_esc(marc)}</div></div>",
-            unsafe_allow_html=True,
-        )
-    with c3:
-        if a["logo"]:
-            st.image(a["logo"], width=50)
-        st.markdown(f"### {a['nombre']}")
+    st.markdown(_cabecera_partido_html(m), unsafe_allow_html=True)
 
     resumen_json = None
     if m.get("id"):
@@ -608,52 +755,29 @@ def _mostrar_detalle_partido(m, permitir_gratis: bool = False):
     # Parciales por cuarto/tiempo si existen
     ch, ca = parsed["cuartos"]["h"], parsed["cuartos"]["a"]
     if ch and ca and len(ch) == len(ca):
-        pref = "Q" if m["deporte"] == NBA else "T"
-        cols_th = "".join(f"<th>{pref}{i + 1}</th>" for i in range(len(ch)))
-        cols_h = "".join(f"<td>{_esc(v)}</td>" for v in ch)
-        cols_a = "".join(f"<td>{_esc(v)}</td>" for v in ca)
-        st.markdown(
-            f"<div style='overflow-x:auto;margin:6px 0 10px;'>"
-            f"<table style='width:100%;border-collapse:collapse;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:10px;font-size:.82rem;text-align:center;'>"
-            f"<thead><tr style='background:#F8FAFC;color:#64748B;border-bottom:1px solid #E2E8F0;'><th style='text-align:left;padding:6px 10px;'>Equipo</th>{cols_th}<th style='padding:6px 10px;'>Total</th></tr></thead>"
-            f"<tbody>"
-            f"<tr style='border-bottom:1px solid #F1F5F9;'><td style='text-align:left;padding:6px 10px;font-weight:700;color:#0F172A;'>{_esc(h['abrev'] or h['nombre'])}</td>{cols_h}<td style='font-weight:800;color:#4F46E5;'>{_esc(h['score'])}</td></tr>"
-            f"<tr><td style='text-align:left;padding:6px 10px;font-weight:700;color:#0F172A;'>{_esc(a['abrev'] or a['nombre'])}</td>{cols_a}<td style='font-weight:800;color:#0F172A;'>{_esc(a['score'])}</td></tr>"
-            f"</tbody></table></div>",
-            unsafe_allow_html=True,
-        )
+        st.markdown(_parciales_html(m, ch, ca), unsafe_allow_html=True)
 
-    tab_stats, tab_alin, tab_forma = st.tabs(["📊 Estadísticas en vivo", "👥 Alineación y jugadores", "📈 Forma, líneas y bajas"])
+    import centro_partido
+    if m["deporte"] == NBA:
+        tab_stats, tab_jug, tab_alin, tab_h2h, tab_cla, tab_forma = st.tabs(
+            ["Estadísticas", "Jugadores", "Alineaciones", "H2H", "Clasificación", "Forma y líneas"])
+    else:
+        tab_stats, tab_alin, tab_h2h, tab_cla, tab_forma = st.tabs(
+            ["Estadísticas", "Alineaciones", "H2H", "Clasificación", "Forma y líneas"])
+        tab_jug = None
 
     with tab_stats:
-        if parsed["stats"]:
-            rows_html = []
-            for lbl, vh, va in parsed["stats"]:
-                nh, na = _num_val(vh), _num_val(va)
-                if nh is not None and na is not None and (nh + na) > 0:
-                    pw_h = round(100 * nh / (nh + na), 1)
-                else:
-                    pw_h = 50.0
-                rows_html.append(
-                    f"<div style='margin-bottom:10px;'>"
-                    f"<div style='display:flex;justify-content:space-between;font-size:.82rem;font-weight:700;color:#0F172A;margin-bottom:4px;'>"
-                    f"<span>{_esc(vh)}</span><span style='font-weight:600;color:#64748B;'>{_esc(lbl)}</span><span>{_esc(va)}</span>"
-                    f"</div>"
-                    f"<div style='display:flex;height:6px;border-radius:999px;overflow:hidden;background:#F1F5F9;'>"
-                    f"<div style='width:{pw_h}%;background:#4F46E5;'></div>"
-                    f"<div style='flex:1;background:#CBD5E1;'></div>"
-                    f"</div></div>"
-                )
-            st.markdown(
-                f"<div style='background:#FFFFFF;border:1px solid #E2E8F0;border-radius:14px;padding:14px 16px;'>{''.join(rows_html)}</div>",
-                unsafe_allow_html=True,
-            )
-        else:
-            st.info("Las estadísticas en vivo estarán disponibles en cuanto comience el partido.")
-
+        centro_partido.estadisticas(resumen_json, m)
+    if tab_jug is not None:
+        with tab_jug:
+            centro_partido.jugadores(resumen_json, m)
     with tab_alin:
         import alineaciones
         alineaciones.render(parsed, resumen_json, m, es_nba=(m["deporte"] == NBA))
+    with tab_h2h:
+        centro_partido.h2h(resumen_json, m)
+    with tab_cla:
+        centro_partido.clasificacion(m)
 
     with tab_forma:
         # Barra de probabilidad (solo Pro o partido gratuito de muestra)
@@ -815,7 +939,7 @@ def _render_tarjetas_partido(lista, prefijo_key):
                         '<div class="sl-prob-bar"><div class="sl-prob-home" style="width:55%;"></div><div class="sl-prob-away" style="width:45%;"></div></div>'
                         '</div>'
                         '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;">'
-                        '<span style="padding:2px 10px;border-radius:999px;background:linear-gradient(135deg,#7C3AED,#A855F7);color:#fff;font-size:.72rem;font-weight:700;box-shadow:0 2px 8px rgba(124,58,237,.35);">🔒 Acceso Pro</span>'
+                        '<span class="sl-lock-pill">Pro</span>'
                         '</div>'
                         '</div>'
                     )
@@ -878,18 +1002,23 @@ def _render_en_vivo_ahora(partidos, filtro_texto=""):
     if q:
         vivos = [m for m in vivos if q in f"{m['home']['nombre']} {m['away']['nombre']} {m['liga']}".lower()]
 
+    if not vivos:
+        st.markdown(
+            '<div class="sl-live-band is-empty">'
+            '<span class="sl-live-meta">No hay partidos en juego en este momento. Revisa los partidos de hoy más abajo.</span>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+        return
     st.markdown(
         f'<div class="sl-live-band">'
         f'<div style="display:flex;align-items:center;gap:10px;">'
-        f'<span class="sl-live-pill"><span class="ticker-live-dot"></span>EN VIVO AHORA</span>'
+        f'<span class="sl-live-pill"><span class="ticker-live-dot"></span>EN VIVO</span>'
         f'<span class="sl-live-meta">{len(vivos)} {"partido en juego" if len(vivos) == 1 else "partidos en juego"}</span>'
         f'</div>'
         f'</div>',
         unsafe_allow_html=True,
     )
-    if not vivos:
-        st.info("No hay partidos en juego en este momento. Explora los próximos encuentros abajo.")
-        return
 
     _render_tarjetas_partido(vivos[:6], "vivo")
 
@@ -970,21 +1099,29 @@ def _render_explorador_partidos(partidos, filtro_texto=""):
     _render_tarjetas_partido(filtrados[:6], "hoy")
 
 
-def _paneles_destacados(partidos):
-    """Tres tarjetas alineadas: Partidos destacados, Partido del día (sin Empate en NBA) y Pulso analítico."""
-    col1, col2, col3 = st.columns(3, gap="medium")
+def _pedir_analisis_ia(m):
+    """Abre ScoreLine AI con un análisis profundo del partido (lo responde chatbot_ai.panel_chat)."""
+    h, a = m["home"]["nombre"], m["away"]["nombre"]
+    st.session_state["sl_ai_pendiente"] = {
+        "partido_id": str(m.get("id") or ""),
+        "mostrar": f"Analiza a fondo {h} vs {a}",
+        "pregunta": (f"Hazme un análisis profundo de {h} vs {a}, que juegan hoy: forma reciente de ambos equipos, "
+                     "rendimiento de local y de visita, la probabilidad que muestra ScoreLine y los factores clave "
+                     "a favor y en contra de cada uno."),
+    }
+    st.session_state["_sl_ai_drawer_open"] = True
 
-    destacados = partidos[:3] if partidos else [
-        {"deporte": FUTBOL, "liga": "Champions League", "state": "in", "hora": "68'",
-         "home": {"nombre": "Internacional", "abrev": "INT", "logo": "", "score": "1"},
-         "away": {"nombre": "Vitória", "abrev": "VIT", "logo": "", "score": "0"}},
-        {"deporte": FUTBOL, "liga": "Champions League", "state": "pre", "hora": "17:00",
-         "home": {"nombre": "Manchester City", "abrev": "MCI", "logo": "", "score": "-"},
-         "away": {"nombre": "Napoli", "abrev": "NAP", "logo": "", "score": "-"}},
-        {"deporte": FUTBOL, "liga": "LaLiga", "state": "pre", "hora": "20:30",
-         "home": {"nombre": "Levante", "abrev": "LEV", "logo": "", "score": "-"},
-         "away": {"nombre": "Elche", "abrev": "ELC", "logo": "", "score": "-"}},
-    ]
+
+def _paneles_destacados(partidos):
+    """Tres tarjetas alineadas: Partidos destacados, Partido del día (sin Empate en NBA) y Pulso analítico.
+
+    En pantallas angostas las columnas se apilan y «Partido del día» va primero (CSS en tema.py, sl_paneles_inicio)."""
+    col1, col2, col3 = st.container(key="sl_paneles_inicio").columns(3, gap="medium")
+
+    if not partidos:
+        st.markdown('<div class="sl-empty">Aún no hay partidos publicados para hoy.</div>', unsafe_allow_html=True)
+        return
+    destacados = partidos[:3]
 
     with col1:
         filas_html = []
@@ -1025,7 +1162,7 @@ def _paneles_destacados(partidos):
         """).strip()
         st.markdown(html_col1, unsafe_allow_html=True)
 
-    foco = partidos[0] if partidos else destacados[1]
+    foco = partidos[0]
     h_nom = foco["home"]["nombre"]
     a_nom = foco["away"]["nombre"]
     h_ab = (foco["home"].get("abrev") or h_nom[:3]).upper()
@@ -1035,27 +1172,23 @@ def _paneles_destacados(partidos):
     a_badge = (f'<img src="{_esc(foco["away"]["logo"])}" style="width:42px;height:42px;object-fit:contain;">'
                if foco["away"]["logo"] else f'<div class="potd-badge potd-badge--nap">{_esc(a_ab)}</div>')
 
+    ph, pa = int(foco.get("prob_h", 50)), int(foco.get("prob_a", 50))
     potd_prob_html = (
-        f'<div class="sl-prob-wrap" style="margin-top:10px;padding-top:8px;border-top:1px dashed rgba(255,255,255,.14);">'
-        f'<div class="sl-prob-labels" style="color:#E2E8F0;">'
-        f'<span>{int(foco.get("prob_h", 50))}%</span>'
-        f'<span style="font-size:.72rem;color:#94A3B8;font-weight:600;">Prob. de victoria</span>'
-        f'<span>{int(foco.get("prob_a", 50))}%</span>'
-        f'</div>'
-        f'<div class="sl-prob-bar" style="background:rgba(255,255,255,.14);">'
-        f'<div class="sl-prob-home" style="width:{int(foco.get("prob_h", 50))}%;background:#8B5CF6;"></div>'
-        f'<div class="sl-prob-away" style="width:{int(foco.get("prob_a", 50))}%;background:rgba(255,255,255,.16);"></div>'
-        f'</div>'
+        f'<div class="sl-prob-wrap potd-prob">'
+        f'<div class="sl-prob-labels"><span><small>{_esc(h_ab)}</small> {ph}%</span><span class="sl-prob-title">Prob. de victoria</span>'
+        f'<span>{pa}% <small>{_esc(a_ab)}</small></span></div>'
+        f'<div class="sl-prob-bar"><div class="sl-prob-home" style="width:{ph}%;"></div>'
+        f'<div class="sl-prob-away" style="width:{pa}%;"></div></div>'
         f'</div>'
     )
 
     with col2:
         html_col2 = textwrap.dedent(f"""
-        <div class="dash-panel-box">
+        <div class="dash-panel-box potd-hero{' is-live' if foco.get('state') == 'in' else ''}">
           <div>
             <div class="dp-header">
               <span class="dp-kicker">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="m12 2.8 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.6l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg>
                 PARTIDO DEL DÍA
               </span>
               <span class="dp-time-tag">{_esc(foco["liga"])} · {_esc(foco["hora"])}</span>
@@ -1063,12 +1196,12 @@ def _paneles_destacados(partidos):
             <div class="dp-title">¿Quién gana hoy?</div>
           </div>
           <div class="potd-matchup" style="margin-bottom:0;">
-            <div class="potd-side">
+            <div class="potd-side{' is-fav' if ph > pa else ''}">
               {h_badge}
               <div class="potd-name">{_esc(h_nom)}</div>
             </div>
             <div class="potd-vs">vs</div>
-            <div class="potd-side">
+            <div class="potd-side{' is-fav' if pa > ph else ''}">
               {a_badge}
               <div class="potd-name">{_esc(a_nom)}</div>
             </div>
@@ -1100,8 +1233,20 @@ def _paneles_destacados(partidos):
                 st.session_state["potd_voto"] = "2"
                 st.rerun()
         if voto:
-            etiquetas = {"1": f"{h_nom} (54% consenso)", "X": "Empate (24% consenso)", "2": f"{a_nom} (46% consenso)"}
+            etiquetas = {"1": h_nom, "X": "Empate", "2": a_nom}
             st.markdown(f'<div class="potd-pick-msg">Tu voto: {_esc(etiquetas.get(voto, h_nom))}</div>', unsafe_allow_html=True)
+
+        # Análisis con IA: función Pro. Está dentro de un fragmento, así que pide una recarga completa (st.rerun)
+        # para que se abra el chat o el modal de Pro, que viven fuera del fragmento.
+        if planes.es_pro():
+            if st.button("✦ Analizar partido con IA", key="btn_potd_ia_pro", use_container_width=True,
+                         help="ScoreLine AI analiza la forma reciente, la localía y la probabilidad de este partido"):
+                _pedir_analisis_ia(foco)
+                st.rerun()
+        elif st.button("✦ Analizar partido con IA", key="btn_potd_ia_free", use_container_width=True,
+                       help="Función de ScoreLine Pro"):
+            st.session_state["_abrir_modal_pro"] = "El análisis de partidos con IA es parte de ScoreLine Pro."
+            st.rerun()
 
         if len(partidos) > 1:
             foco2 = partidos[1]
@@ -1120,69 +1265,48 @@ def _paneles_destacados(partidos):
                 fav_nom = h2_nom if ph >= pa else a2_nom
                 fav_pct = max(ph, pa)
                 bloque2_res = (
-                    f'<div style="margin-top:10px;padding:10px 12px;border-radius:10px;'
-                    f'background:rgba(139,92,246,.16);border:1px solid rgba(167,139,250,.38);'
-                    f'color:#F8FAFC;font-size:.82rem;display:flex;justify-content:space-between;align-items:center;">'
-                    f'<span>★ <b>{_esc(fav_nom)}</b></span>'
-                    f'<span style="color:#C4B5FD;font-weight:700;">{fav_pct}% prob.</span>'
-                    f'</div>'
+                    f'<div class="potd2-res"><span>Favorito: <b>{_esc(fav_nom)}</b></span>'
+                    f'<span class="potd2-pct">{fav_pct}% prob.</span></div>'
                 )
             else:
-                bloque2_res = (
-                    '<div style="position:relative;margin-top:10px;border-radius:12px;overflow:hidden;'
-                    'background:rgba(255,255,255,.04);border:1px solid rgba(167,139,250,.22);padding:14px 12px;min-height:66px;" '
-                    'title="Acceso Pro">'
-                    '<div style="filter:blur(7px);user-select:none;pointer-events:none;opacity:.75;" aria-hidden="true">'
-                    '<div style="height:10px;width:72%;background:rgba(196,181,253,.45);border-radius:6px;margin-bottom:8px;"></div>'
-                    '<div style="font-size:.78rem;color:#CBD5E1;">Pick principal: Equipo Local · Cuota 1.92 · Confianza alta</div>'
-                    '</div>'
-                    '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;'
-                    'background:radial-gradient(circle, rgba(11,15,32,.35) 0%, rgba(11,15,32,.75) 100%);">'
-                    '<span style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;'
-                    'background:linear-gradient(135deg,#7C3AED,#A855F7);color:#FFFFFF;font-size:.78rem;font-weight:700;'
-                    'box-shadow:0 4px 16px rgba(124,58,237,.45);border:1px solid rgba(255,255,255,.22);">'
-                    '🔒 Acceso Pro</span>'
-                    '</div>'
-                    '</div>'
-                )
+                bloque2_res = '<div class="potd2-res is-locked">Pronóstico disponible con ScoreLine Pro</div>'
 
             html_col2_b = textwrap.dedent(f"""
-            <div style="margin-top:10px;padding:14px;border-radius:16px;
-                        background:linear-gradient(160deg,#131836 0%,#0B0F20 100%);
-                        border:1px solid rgba(139,92,246,.42);
-                        box-shadow:0 10px 26px rgba(11,15,32,.28);color:#F8FAFC;">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                <span style="font-size:.72rem;font-weight:700;letter-spacing:.05em;color:#C4B5FD;">¿QUIÉN GANARÁ?</span>
-                <span style="font-size:.72rem;color:#94A3B8;">{_esc(foco2["liga"])} · {_esc(foco2["hora"])}</span>
+            <div class="potd2">
+              <div class="potd2-head">
+                <span class="dp-kicker">TAMBIÉN HOY</span>
+                <span class="dp-time-tag">{_esc(foco2["liga"])} · {_esc(foco2["hora"])}</span>
               </div>
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;
-                          padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04);">
-                <div style="display:flex;align-items:center;gap:6px;min-width:0;">
-                  {h2_badge}
-                  <span style="font-size:.82rem;font-weight:700;color:#F8FAFC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{_esc(h2_nom)}</span>
-                </div>
-                <span style="font-size:.72rem;color:#64748B;font-weight:700;">vs</span>
-                <div style="display:flex;align-items:center;gap:6px;min-width:0;justify-content:flex-end;">
-                  <span style="font-size:.82rem;font-weight:700;color:#F8FAFC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{_esc(a2_nom)}</span>
-                  {a2_badge}
-                </div>
+              <div class="potd2-match">
+                <div class="potd2-side">{h2_badge}<span>{_esc(h2_nom)}</span></div>
+                <span class="potd2-vs">vs</span>
+                <div class="potd2-side is-away"><span>{_esc(a2_nom)}</span>{a2_badge}</div>
               </div>
               {bloque2_res}
             </div>
             """).strip()
             st.markdown(html_col2_b, unsafe_allow_html=True)
             if not es_pro_usr:
-                if st.button("🔒 Acceso Pro", key="btn_potd2_pro", use_container_width=True):
+                if st.button("Ver pronóstico con Pro", key="btn_potd2_pro", use_container_width=True):
                     planes.modal_pro("Desbloquea el pronóstico de todos los partidos del día con ScoreLine Pro.")
 
     with col3:
         try:
-            n_alertas = len(favoritos.equipos()) + len(favoritos.jugadores())
-        except Exception:
-            n_alertas = 4
-        n_alertas_display = max(n_alertas, 4)
-        pct_alertas = min(100, max(28, n_alertas_display * 10))
-        en_vivo_n = sum(1 for m in partidos if m["state"] == "in")
+            n_favs = len(favoritos.equipos()) + len(favoritos.jugadores())
+        except Exception:  # noqa: BLE001
+            n_favs = 0
+        total = len(partidos)
+        conteo = {
+            "En juego": sum(1 for m in partidos if m["state"] == "in"),
+            "Por jugar": sum(1 for m in partidos if m["state"] == "pre"),
+            "Finalizados": sum(1 for m in partidos if m["state"] == "post"),
+        }
+        filas = "".join(
+            f'<div class="pulse-item"><div class="pulse-text-row"><span class="pulse-name">{nombre}</span>'
+            f'<span class="pulse-val">{n}</span></div><div class="pulse-bar-track">'
+            f'<div class="pulse-bar-fill" style="width:{(100 * n / total) if total else 0:.0f}%;"></div></div></div>'
+            for nombre, n in conteo.items()
+        )
         html_col3 = textwrap.dedent(f"""
         <div class="dash-panel-box">
           <div>
@@ -1191,42 +1315,45 @@ def _paneles_destacados(partidos):
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
                 RESUMEN DE HOY
               </span>
-              <span class="dp-time-tag">{datetime.now():%H:%M}</span>
+              <span class="dp-time-tag">{_ahora_chile():%H:%M}</span>
             </div>
-            <div class="dp-title">Pulso de la jornada</div>
+            <div class="dp-title">{total} partidos hoy</div>
           </div>
-          <div class="pulse-list">
-            <div class="pulse-item">
-              <div class="pulse-text-row">
-                <span class="pulse-name">En juego ahora</span>
-                <span class="pulse-val">{en_vivo_n}</span>
-              </div>
-              <div class="pulse-bar-track">
-                <div class="pulse-bar-fill" style="width: {min(100, max(18, en_vivo_n * 22))}%;"></div>
-              </div>
-            </div>
-            <div class="pulse-item">
-              <div class="pulse-text-row">
-                <span class="pulse-name">Partidos hoy</span>
-                <span class="pulse-val">{len(partidos) if partidos else 12}</span>
-              </div>
-              <div class="pulse-bar-track">
-                <div class="pulse-bar-fill" style="width: 68%;"></div>
-              </div>
-            </div>
-            <div class="pulse-item">
-              <div class="pulse-text-row">
-                <span class="pulse-name">Favoritos seguidos</span>
-                <span class="pulse-val">{n_alertas_display}</span>
-              </div>
-              <div class="pulse-bar-track">
-                <div class="pulse-bar-fill" style="width: {pct_alertas}%;"></div>
-              </div>
-            </div>
-          </div>
+          <div class="pulse-list">{filas}</div>
+          <div class="pulse-foot">{n_favs} favoritos seguidos</div>
         </div>
         """).strip()
         st.markdown(html_col3, unsafe_allow_html=True)
+
+
+_SEC_ANALIZADOR = "📈 Analizador"   # misma clave que app.ANALIZADOR
+
+
+def _ir_analizador():
+    st.session_state["seccion"] = _SEC_ANALIZADOR
+
+
+def _estado_sin_partidos(error: bool) -> None:
+    """Tarjeta única cuando no hay marcadores: por error de conexión (con Reintentar) o porque no hay partidos hoy."""
+    if error:
+        icono = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
+                 'stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg>')
+        titulo = "No pudimos cargar los marcadores"
+        texto = "La fuente de resultados no respondió. Lo intentamos de nuevo cada minuto, o puedes reintentar ahora."
+    else:
+        icono = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
+                 'stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 3v3M16 3v3"/></svg>')
+        titulo = "Hoy no hay partidos publicados"
+        texto = "Cuando las ligas publiquen la programación aparecerá aquí. Mientras tanto, revisa tendencias en el Analizador."
+    with st.container(key="sl_vacio_inicio"):
+        st.markdown(f'<div class="sl-vacio"><div class="sl-vacio-ico{" is-error" if error else ""}">{icono}</div>'
+                    f'<h3>{titulo}</h3><p>{texto}</p></div>', unsafe_allow_html=True)
+        if error:
+            if st.button("Reintentar ahora", key="inicio_reintentar", type="primary"):
+                _resumen_dia_red.clear()
+                st.rerun()
+        else:
+            st.button("Abrir el Analizador", key="inicio_ir_analizador", on_click=_ir_analizador)
 
 
 @st.fragment(run_every=60)
@@ -1235,9 +1362,16 @@ def _bloque_jornada(busqueda=""):
     skel = st.empty()
     skel.markdown(_skeleton_partidos(3), unsafe_allow_html=True)
     resumen, partidos = _resumen_dia()
+    partidos = preferencias.ordenar_partidos(partidos)   # sus deportes primero
     skel.empty()
-    if all(r["ok"] == 0 for r in resumen.values()):
-        st.warning("No se pudieron actualizar los marcadores en este momento. Intenta recargar en unos segundos.")
+    estado = estado_marcadores()
+    if not partidos:   # un solo aviso claro en vez de cuatro bloques vacíos
+        _estado_sin_partidos(estado["error"])
+        return partidos
+    if estado["respaldo"]:
+        hace = "hace menos de 1 min" if estado["hace_min"] < 1 else f"hace {estado['hace_min']} min"
+        st.markdown(f'<div class="sl-respaldo"><i></i>Sin conexión con los marcadores · mostramos los de {hace} '
+                    'y reintentamos cada minuto</div>', unsafe_allow_html=True)
     _render_en_vivo_ahora(partidos, busqueda)
     _paneles_destacados(partidos)
     _render_explorador_partidos(partidos, busqueda)
@@ -1383,7 +1517,7 @@ def _catalogo_busqueda(partidos):
 
 
 def _inyectar_buscador_js(catalogo):
-    """Inyecta autocompletado instantáneo con logos/fotos sobre el buscador de Inicio."""
+    """Inyecta autocompletado instantáneo con logos/fotos sobre el buscador de la barra superior (app.py, clave sl_q)."""
     payload = json.dumps(catalogo, ensure_ascii=False).replace("</", "<\\/")
     html = f"""<script>
 (function() {{
@@ -1481,7 +1615,7 @@ def _inyectar_buscador_js(catalogo):
     }};
 
     var bind = function() {{
-      var wrap = doc.querySelector('.st-key-inicio_busqueda');
+      var wrap = doc.querySelector('.st-key-sl_q');
       var inp = wrap ? wrap.querySelector('input') : null;
       if (!inp) return;
 
@@ -1644,38 +1778,25 @@ def _inyectar_buscador_js(catalogo):
     components.html(html, height=0, width=0)
 
 
+def _quitar_filtro():
+    st.session_state["sl_filtro_inicio"] = ""
+    st.session_state["sl_q"] = ""
+
+
 def pagina_inicio():
     """Pantalla principal: compacta, directa y con En vivo + Partidos de hoy visibles sin scroll."""
     _abrir_alertas_js()
 
-    # 1. Línea de saludo/resumen + buscador compacto con autocompletado en vivo
-    c_sal, c_bus = st.columns([1.3, 1.4], vertical_alignment="center")
-    c_sal.markdown(
-        '<div class="sl-top-bar">'
-        '<div class="sl-top-ico">'
-        '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'
-        '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>'
-        '</svg>'
-        '</div>'
-        '<div>'
-        '<div class="sl-top-title">Centro de análisis deportivo</div>'
-        '<div class="sl-top-sub">Marcadores en directo, partidos de hoy y tus favoritos en un solo lugar.</div>'
-        '</div>'
-        '</div>',
-        unsafe_allow_html=True,
-    )
-    busqueda = c_bus.text_input(
-        "Buscar",
-        placeholder="Buscar equipo, liga o jugador...",
-        label_visibility="collapsed",
-        key="inicio_busqueda",
-    )
+    # 1. Filtro que viene del buscador de la barra superior (equipos de fútbol, ligas…); el buscador es uno solo
+    busqueda = str(st.session_state.get("sl_filtro_inicio", "") or "")
+    if busqueda:
+        c_txt, c_btn = st.columns([5, 1.2], vertical_alignment="center")
+        c_txt.markdown(f'<div class="sl-filtro">Mostrando partidos que coinciden con <b>«{_esc(busqueda)}»</b></div>',
+                       unsafe_allow_html=True)
+        c_btn.button("Quitar filtro", key="inicio_quitar_filtro", on_click=_quitar_filtro, use_container_width=True)
 
     # 2. En vivo ahora + Paneles destacados (Partido del día) + Partidos de hoy
     partidos = _bloque_jornada(busqueda)
 
     # 3. Jugadores destacados con foto real y líneas clave
     _render_jugadores_destacados(busqueda)
-
-    # 4. Autocompletado instantáneo con fotos de jugadores y escudos de equipos
-    _inyectar_buscador_js(_catalogo_busqueda(partidos or []))

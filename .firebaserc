@@ -1,0 +1,8 @@
+{
+  "projects": {
+    "default": "scoreline-app-af556",
+    "scoreline": "scoreline-ai"
+  },
+  "targets": {},
+  "etags": {}
+}

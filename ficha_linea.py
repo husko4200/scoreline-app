@@ -454,7 +454,7 @@ def render(nombre, foto_url, contexto, series, rivales=None, key="ficha", nombre
 _CSS_ESQUELETO = """
 <style>
 @keyframes fl-sk-brilla { from { background-position: 100% 0; } to { background-position: 0 0; } }
-.fl-sk { position: relative; border-radius: 26px; padding: 1.4rem 1.6rem 1.2rem; margin: .4rem 0 .6rem; overflow: hidden;
+.fl-sk { position: relative; border-radius: 16px; padding: 1.4rem 1.6rem 1.2rem; margin: .4rem 0 .6rem; overflow: hidden;
   background: radial-gradient(760px 320px at 0% 0%, rgba(99,102,241,.40), transparent 62%),
               radial-gradient(700px 360px at 100% 100%, rgba(139,92,246,.32), transparent 62%),
               linear-gradient(160deg, #0f172a 0%, #1e1b4b 55%, #2b1d66 100%);
@@ -504,16 +504,12 @@ def cargando():
 
 _CSS_CAJA = """
 <style>
-.__C__ { position: relative; border-radius: 26px; padding: 1.4rem 1.6rem 1.2rem; overflow: hidden; margin: .4rem 0 .6rem;
-  background: radial-gradient(760px 320px at 0% 0%, rgba(99,102,241,.40), transparent 62%),
-              radial-gradient(700px 360px at 100% 100%, rgba(139,92,246,.32), transparent 62%),
-              radial-gradient(520px 260px at 100% 0%, rgba(56,189,248,.12), transparent 65%),
-              linear-gradient(160deg, #0f172a 0%, #1e1b4b 55%, #2b1d66 100%);
-  border: 1px solid rgba(165,180,252,.24);
-  box-shadow: 0 26px 60px -20px rgba(30,27,75,.65), 0 2px 0 rgba(255,255,255,.07) inset; }
+.__C__ { position: relative; border-radius: 16px; padding: 1.4rem 1.6rem 1.2rem; overflow: hidden; margin: .4rem 0 .6rem;
+  background: #18181B;
+  border: 1px solid #27272A;
+  box-shadow: 0 12px 32px -16px rgba(9,9,11,.45); }
 /* filete de color en el borde superior, el mismo índigo de la tabla de partidos */
-.__C__::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; z-index: 1; pointer-events: none;
-  background: linear-gradient(90deg, #6366f1 0%, #8b5cf6 55%, #38bdf8 100%); }
+.__C__::before { content: none; }
 .__C__ .fl { background: transparent !important; box-shadow: none !important; border: 0 !important; border-radius: 0 !important;
   margin: 0 !important; padding: .4rem 0 0 !important; overflow: visible !important; }
 
@@ -536,7 +532,7 @@ _CSS_CAJA = """
 .__C__ input { background: transparent !important; caret-color: #a5b4fc !important; }
 .__C__ input::placeholder { color: rgba(255,255,255,.5) !important; -webkit-text-fill-color: rgba(255,255,255,.5) !important; opacity: 1 !important; }
 .__C__ [data-baseweb="select"] svg, .__C__ [data-testid="stNumberInput"] svg { fill: rgba(255,255,255,.7) !important; color: rgba(255,255,255,.7) !important; }
-.__C__.__C__.__C__ span[data-baseweb="tag"] { background: linear-gradient(135deg, #6366f1, #8b5cf6) !important; border-radius: 999px !important; }
+.__C__.__C__.__C__ span[data-baseweb="tag"] { background: #3F3F46 !important; border-radius: 999px !important; }
 .__C__ span[data-baseweb="tag"] * { color: #fff !important; -webkit-text-fill-color: #fff !important; }
 .__C__.__C__.__C__ [data-testid="stNumberInput"] button { border: 0 !important; border-left: 1px solid rgba(255,255,255,.16) !important; color: #eef0ff !important; }
 .__C__ [data-testid="stNumberInput"] button:hover { background: rgba(165,180,252,.18) !important; color: #fff !important; }
