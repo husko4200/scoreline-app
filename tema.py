@@ -416,6 +416,11 @@ html body .sl-prob-labels .sl-prob-title { color: var(--sl-muted) !important; fo
 html body .sl-prob-bar { display: flex; gap: 2px; height: 6px; border-radius: 999px; overflow: hidden; background: var(--sl-hover) !important; margin-top: 6px; }
 html body .sl-prob-home { background: var(--sl-accent) !important; }
 html body .sl-prob-away { background: var(--sl-border-strong) !important; }
+html body .sl-prob-draw { background: #A5B4FC !important; }   /* empate: tramo central del 1X2 */
+/* Botones de voto del «Partido del día»: siempre en una fila (también en móvil) */
+html body .stApp [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [class*="st-key-btn_potd_"]) { flex-wrap: nowrap !important; gap: 8px !important; }
+html body .stApp [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [class*="st-key-btn_potd_"]) > [data-testid="stColumn"] {
+  flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; }
 html body .potd-pick-msg { color: var(--sl-muted) !important; background: none !important; border: 0 !important; font-size: .8rem !important; text-align: center; }
 html body .potd2 { margin-top: 12px; padding: 14px; }
 html body .potd2-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }

@@ -37,6 +37,7 @@ import analizador  # noqa: E402
 import auth  # noqa: E402
 import bienvenida  # noqa: E402
 import chatbot_ai  # noqa: E402
+import pronostico_partido  # noqa: E402
 import rachas  # noqa: E402
 import diagnostico  # noqa: E402
 import diseno  # noqa: E402
@@ -687,6 +688,8 @@ if _motivo_pro:
     planes.modal_pro(_motivo_pro)
 elif st.session_state.pop("_abrir_rachas", False):
     rachas.abrir(st.session_state.get("sl_deporte", "NBA"))
+elif (_partido_voto := st.session_state.pop("_abrir_pronostico", None)):
+    pronostico_partido.abrir(_partido_voto)
 
 # Barra inferior móvil nativa (idéntica en funcionamiento al menú lateral izquierdo)
 with st.container(key="sl_mob_bar"):
