@@ -417,9 +417,10 @@ html body .sl-prob-bar { display: flex; gap: 2px; height: 6px; border-radius: 99
 html body .sl-prob-home { background: var(--sl-accent) !important; }
 html body .sl-prob-away { background: var(--sl-border-strong) !important; }
 html body .sl-prob-draw { background: #A5B4FC !important; }   /* empate: tramo central del 1X2 */
-/* Botones de voto del «Partido del día»: siempre en una fila (también en móvil) */
-html body .stApp [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [class*="st-key-btn_potd_"]) { flex-wrap: nowrap !important; gap: 8px !important; }
-html body .stApp [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [class*="st-key-btn_potd_"]) > [data-testid="stColumn"] {
+/* Botones de voto del «Partido del día»: siempre en una fila (también en móvil). Solo el bloque que los contiene
+   directamente: un selector de descendiente también atrapaba las tres columnas de la portada y no se apilaban. */
+html body .stApp [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] > [data-testid="stVerticalBlock"] > :is([class*="st-key-btn_potd_1"], [class*="st-key-btn_potd_x"], [class*="st-key-btn_potd_2"])) { flex-wrap: nowrap !important; gap: 8px !important; }
+html body .stApp [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] > [data-testid="stVerticalBlock"] > :is([class*="st-key-btn_potd_1"], [class*="st-key-btn_potd_x"], [class*="st-key-btn_potd_2"])) > [data-testid="stColumn"] {
   flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; }
 html body .potd-pick-msg { color: var(--sl-muted) !important; background: none !important; border: 0 !important; font-size: .8rem !important; text-align: center; }
 html body .potd2 { margin-top: 12px; padding: 14px; }
