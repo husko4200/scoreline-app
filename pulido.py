@@ -2846,7 +2846,8 @@ body:has([data-testid="stSidebar"][aria-expanded="false"]) .top-ticker-bar {
 body:has([data-testid="stSidebar"][aria-expanded="true"]) [class*="st-key-sl_mob_bar"],
 html:has([data-testid="stSidebar"][aria-expanded="true"]) [class*="st-key-sl_mob_bar"],
 body:has([class*="st-key-sl_ai_drawer"]) [class*="st-key-sl_mob_bar"],
-html:has([class*="st-key-sl_ai_drawer"]) [class*="st-key-sl_mob_bar"] {
+html:has([class*="st-key-sl_ai_drawer"]) [class*="st-key-sl_mob_bar"],
+html:has([role="dialog"]) [class*="st-key-sl_mob_bar"] {   /* con un diálogo abierto no tapa su parte de abajo */
   opacity: 0 !important;
   transform: translateY(115%) !important;
   pointer-events: none !important;

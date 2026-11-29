@@ -25,6 +25,7 @@ from html import escape as _esc
 import streamlit as st
 
 SIGMA_NBA = 12.0
+SIGMA_TOTAL_NBA = 18.0                 # desviación típica del total de puntos de un partido NBA
 K_ATRAS, K_DELANTE = 1.15, 0.95        # ritmo de goles en vivo del que va perdiendo / ganando
 RITMO_FINAL = 0.45                     # el ritmo de goles del minuto 90 es 45 % mayor que el del minuto 0
 MIN_TOTAL = 96                         # 90 + descuento típico
@@ -270,7 +271,7 @@ def calcular(m: dict) -> dict:
         res = futbol_1x2(lh, la, base_h, base_a)
         p = {"1": res["1"], "X": res["X"], "2": res["2"]}
         return {"futbol": True, "estado": estado, "p": p, "fav": max(p, key=p.get), "marcadores": res["marcadores"],
-                "over25": res["over25"], "btts": res["btts"], "minuto": minuto,
+                "over25": res["over25"], "btts": res["btts"], "minuto": minuto, "lam": (lh, la, base_h, base_a),
                 "fuente": "Modelo de Poisson con " + ", ".join(fuente) + "."}
 
     # NBA
@@ -292,7 +293,9 @@ def calcular(m: dict) -> dict:
             fuente.append(f"marcador {int(gh)}-{int(ga)} con el {round(100 * f)} % jugado")
     p1 = _phi(media / sigma)
     p = {"1": p1, "2": 1 - p1}
+    resto_t = (sigma / SIGMA_NBA) ** 2   # fracción del partido que falta (1 antes de empezar)
     return {"futbol": False, "estado": estado, "p": p, "fav": max(p, key=p.get), "proy": (proy_h, proy_a),
+            "margen": (media, sigma), "total": (proy_h + proy_a, max(2.0, SIGMA_TOTAL_NBA * math.sqrt(resto_t))),
             "fuente": "Margen normal (σ = 12 pts) con " + ", ".join(fuente) + "."}
 
 
@@ -330,6 +333,144 @@ def cuotas_panel(m: dict, pron: dict) -> dict:
 
 def pct(p: float) -> str:
     return f"{round(100 * p)}%"
+
+
+# ================================================================ líneas: más/menos y hándicap
+def _num_txt(x: float) -> str:
+    return f"{x:g}".replace(".", ",")
+
+
+def prob_mas_de(pron: dict, linea: float, real: tuple | None = None) -> float | None:
+    """P(el total FINAL del partido supere `linea`): goles en fútbol, puntos en NBA. Terminado: 1 o 0 con el real."""
+    if pron["estado"] == "post":
+        return None if real is None else float(sum(real) > linea)
+    if pron["futbol"]:
+        lh, la, bh, ba = pron.get("lam") or (1.3, 1.1, 0, 0)
+        falta = linea - (bh + ba)            # goles que todavía hacen falta para superar la línea
+        if falta < 0:
+            return 1.0
+        lam = lh + la                         # suma de Poisson independientes = Poisson(λ local + λ visita)
+        return max(0.0, 1 - sum(_pois(k, lam) for k in range(int(math.floor(falta)) + 1)))
+    media, sigma = pron.get("total") or (sum(pron["proy"]), SIGMA_TOTAL_NBA)
+    return 1 - _phi((linea - media) / sigma)
+
+
+def _spread_nombrado(m: dict) -> tuple[str, float] | None:
+    """('home'|'away', hándicap del equipo nombrado) desde «LAL -4.5»; None si no es un hándicap de puntos."""
+    import pronosticos as pr
+    r = re.match(r"^\s*(.+?)\s*([+-]?\d+(?:\.\d+)?)\s*$", str(m.get("linea_txt") or ""))
+    if not r or abs(float(r.group(2))) >= 60:   # ±100 o más es una cuota americana (fútbol), no un hándicap
+        return None
+    lado = pr._equipo_de_linea(r.group(1), m)
+    return (lado, float(r.group(2))) if lado else None
+
+
+def lineas(m: dict, pron: dict) -> list[dict]:
+    """Filas del bloque «Línea recomendada»: cada una con el mercado, la opción recomendada (la más probable según el
+    modelo), su probabilidad, la cuota de la casa si existe y el detalle de ambas opciones. Terminado: qué pasó."""
+    h, a = m["home"], m["away"]
+    ab = {"1": (h.get("abrev") or h["nombre"][:3]).upper(), "X": "Empate", "2": (a.get("abrev") or a["nombre"][:3]).upper()}
+    nom = {"1": h["nombre"], "X": "Empate", "2": a["nombre"]}
+    gh, ga = _num(h.get("score")), _num(a.get("score"))
+    real = (gh, ga) if gh is not None and ga is not None else None
+    cu = m.get("cuotas") or {}
+    casa = cu.get("casa") or "la casa"
+    fase = cu.get("vivo") if pron["estado"] == "in" else (cu.get("vivo") or cu.get("pre")) if pron["estado"] == "pre" else None
+    filas = []
+
+    # Ganador (fútbol: 1X2; en NBA el ganador ya está en la barra, aquí va el hándicap)
+    if pron["futbol"]:
+        if pron["estado"] == "post" and real:
+            k = pron["fav"]
+            pick = "Empate" if k == "X" else f"Ganó {nom[k]}"
+            filas.append({"titulo": "Resultado", "pick": f"{pick} {int(gh)}-{int(ga)}", "prob": None, "cuota": "",
+                          "detalle": "Partido terminado."})
+        else:
+            cp = cuotas_panel(m, pron)
+            k = pron["fav"]
+            et = casa if cp["real"] else "cuota est."
+            filas.append({"titulo": "Ganador · 1X2", "pick": "Empate" if k == "X" else f"Gana {nom[k]}", "prob": pron["p"][k],
+                          "cuota": f"{et} {_fmt_cuota(cp['c'].get(k))}",
+                          "detalle": " · ".join(f"{ab[x]} {pct(pron['p'][x])}" for x in "1X2")})
+    else:
+        sp = _spread_nombrado(m)
+        if sp:
+            lado, v = sp
+            k_nom = "1" if lado == "home" else "2"
+            k_otro = "2" if k_nom == "1" else "1"
+            if pron["estado"] == "post" and real:
+                margen_nom = (gh - ga) if lado == "home" else (ga - gh)
+                cubre = margen_nom + v
+                txt = "push (justo en la línea)" if cubre == 0 else ("cubrió" if cubre > 0 else "no cubrió")
+                filas.append({"titulo": f"Hándicap · {ab[k_nom]} {v:+g}".replace(".", ","), "prob": None, "cuota": "",
+                              "pick": f"{ab[k_nom]} {txt}", "detalle": f"{ab[k_nom]} terminó con margen {margen_nom:+g}."})
+            else:
+                media, sigma = pron["margen"]          # margen del LOCAL ~ Normal(media, sigma)
+                p_nom = (1 - _phi((-v - media) / sigma)) if lado == "home" else _phi((v - media) / sigma)
+                fav = "favorito" if v < 0 else "underdog"
+                if p_nom >= 0.5:
+                    pick, prob = f"{ab[k_nom]} {_num_txt(v) if v < 0 else '+' + _num_txt(v)}", p_nom
+                else:
+                    pick, prob = f"{ab[k_otro]} {'+' + _num_txt(-v) if v < 0 else _num_txt(-v)}", 1 - p_nom
+                filas.append({"titulo": "Hándicap de puntos", "pick": pick, "prob": prob, "cuota": "",
+                              "detalle": f"Línea de {casa}: {ab[k_nom]} {v:+g} ({fav})".replace(".", ",")})
+
+    # Total (más / menos): en vivo, la línea que la casa ofrece ahora; si no, la previa
+    linea_t = (fase or {}).get("linea_ou") or _num(m.get("linea_total"))
+    if linea_t and pron["futbol"] and pron["estado"] == "in" and real and sum(real) > linea_t \
+            and not (fase or {}).get("linea_ou"):
+        linea_t = sum(real) + 0.5   # la línea previa ya se superó: la siguiente media línea, como hacen las casas en vivo
+    if linea_t:
+        unidad = "goles" if pron["futbol"] else "puntos"
+        lt = _num_txt(linea_t)
+        if pron["estado"] == "post" and real:
+            tot = int(gh + ga)
+            lado = "Más" if tot > linea_t else ("Menos" if tot < linea_t else "Justo en")
+            filas.append({"titulo": f"Total de {unidad} · línea {lt}", "prob": None, "cuota": "",
+                          "pick": f"Se dio {lado} de {lt}", "detalle": f"Terminó con {tot} {unidad}."})
+        else:
+            pm = prob_mas_de(pron, linea_t)
+            mas = pm >= 0.5
+            c_real = (fase or {}).get("over" if mas else "under") if (fase or {}).get("linea_ou") == linea_t else None
+            proy = "" if pron["futbol"] else f" · proyección {round(sum(pron['proy']))} pts"
+            filas.append({"titulo": f"Total de {unidad} · línea {lt}", "pick": f"{'Más' if mas else 'Menos'} de {lt} {unidad}",
+                          "prob": max(pm, 1 - pm), "cuota": f"{casa} {_fmt_cuota(c_real)}" if c_real else "",
+                          "detalle": f"Más de {lt}: {pct(pm)} · Menos de {lt}: {pct(1 - pm)}{proy}"})
+    return filas
+
+
+def lineas_html(m: dict, pron: dict) -> str:
+    """Bloque «Línea recomendada» (centro del partido). '' si no hay ninguna línea publicada.
+
+    Sus estilos (CSS_LINEAS) van en un st.markdown APARTE: la app oculta los elementos que contienen <style>."""
+    filas = lineas(m, pron)
+    if not filas:
+        return ""
+    cuerpo = "".join(
+        f'<div class="ln-row"><div class="ln-k">{_esc(f["titulo"])}</div>'
+        f'<div class="ln-pick"><b>{_esc(f["pick"])}</b>'
+        + (f'<span class="ln-p">{pct(f["prob"])}</span>' if f["prob"] is not None else "")
+        + (f'<span class="ln-c">{_esc(f["cuota"])}</span>' if f["cuota"] else "")
+        + f'</div><div class="ln-d">{_esc(f["detalle"])}</div></div>'
+        for f in filas)
+    titulo = "Resultado frente a las líneas" if pron["estado"] == "post" else "Línea recomendada · más / menos"
+    return (f'<div class="ln"><div class="ln-h">{titulo}</div>{cuerpo}'
+            f'<div class="ln-pie">Recomendada = la opción más probable según el modelo ScoreLine. Estimaciones, no garantías.</div></div>')
+
+
+CSS_LINEAS = """<style>
+.ln { margin: 10px 0; padding: 12px 14px; border-radius: 12px; background: #F8FAFC; border: 1px solid #E2E8F0; }
+.ln-h { font-size: .7rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #64748B; margin-bottom: 4px; }
+.ln-row { padding: 8px 0; border-top: 1px dashed #E2E8F0; }
+.ln-row:first-of-type { border-top: 0; }
+.ln-k { font-size: .74rem; font-weight: 600; color: #64748B; }
+.ln-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 2px; }
+.ln-pick b { font-size: .95rem; font-weight: 700; color: #0F172A; }
+.ln-p { font-size: .72rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: #EEF2FF; color: #4338CA; font-variant-numeric: tabular-nums; }
+.ln-c { font-size: .74rem; color: #475569; }
+.ln-d { font-size: .76rem; color: #64748B; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.ln-pie { font-size: .68rem; color: #94A3B8; margin-top: 6px; }
+</style>"""
 
 
 # ================================================================ barra de la tarjeta

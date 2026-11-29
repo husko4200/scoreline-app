@@ -124,3 +124,59 @@ def test_panel_sin_cuotas_reales_las_rotula_estimadas_con_margen():
     assert all(abs(c["c"][k] - 1 / (r["p"][k] * 1.08)) < 1e-9 for k in "1X2")
     html = pp.panel_html(m, r, "1", es_pro=True)
     assert "Cuota est." in html and "Cuotas estimadas" in html
+
+
+# ---------------------------------------------------------------- línea recomendada (más / menos y hándicap)
+def test_mas_de_goles_con_cualquier_linea_y_en_vivo():
+    r = pp.calcular(_m())
+    assert abs(pp.prob_mas_de(r, 2.5) - r["over25"]) < 1e-5          # 2,5 coincide con el «más de 2,5» del modelo
+    assert pp.prob_mas_de(r, 1.5) > pp.prob_mas_de(r, 2.5) > pp.prob_mas_de(r, 3.5)
+    vivo = pp.calcular(_m("in", "2", "1", "60'"))
+    assert pp.prob_mas_de(vivo, 2.5) == 1.0                          # ya van 3 goles: más de 2,5 está hecho
+    assert 0.5 < pp.prob_mas_de(vivo, 3.5) < 0.85                    # falta 1 gol en ~35 min
+
+
+def test_linea_futbol_dice_mas_o_menos_y_no_llama_handicap_a_la_cuota():
+    m = _m()
+    filas = pp.lineas(m, pp.calcular(m))
+    assert filas[0]["titulo"] == "Ganador · 1X2" and "Hándicap" not in pp.lineas_html(m, pp.calcular(m))
+    tot = filas[1]
+    assert tot["titulo"] == "Total de goles · línea 2,5"
+    assert tot["pick"] in ("Más de 2,5 goles", "Menos de 2,5 goles")
+    assert "Más de 2,5:" in tot["detalle"] and "Menos de 2,5:" in tot["detalle"]
+
+
+def test_linea_futbol_en_vivo_usa_la_linea_actual_y_su_cuota():
+    m = _m("in", "1", "1", "48'")
+    m["cuotas"] = {"casa": "DraftKings", "pre": {"1": 2.5, "X": 3.4, "2": 2.85},
+                   "vivo": {"1": 2.35, "X": 2.6, "2": 4.0, "over": 2.04, "under": 1.81, "linea_ou": 3.5}}
+    tot = pp.lineas(m, pp.calcular(m))[1]
+    assert tot["titulo"] == "Total de goles · línea 3,5" and tot["pick"] == "Menos de 3,5 goles"
+    assert tot["cuota"] == "DraftKings 1,81"
+
+
+def test_linea_terminada_dice_lo_que_paso():
+    m = _m("post", "1", "2")
+    filas = pp.lineas(m, pp.calcular(m))
+    assert filas[0]["pick"] == "Ganó Man City 1-2"
+    assert filas[1]["pick"] == "Se dio Más de 2,5" and filas[1]["prob"] is None
+
+
+def test_linea_nba_handicap_y_total():
+    m = _m(linea="LAL -4.5", total=230.5, deporte="🏀 NBA")
+    m["home"].update(nombre="Grizzlies", abrev="MEM")
+    m["away"].update(nombre="Lakers", abrev="LAL")
+    hand, tot = pp.lineas(m, pp.calcular(m))
+    assert hand["titulo"] == "Hándicap de puntos" and hand["pick"] in ("LAL -4,5", "MEM +4,5")
+    assert abs(hand["prob"] - 0.5) < 0.02                            # antes del partido la línea está pareja
+    assert tot["titulo"] == "Total de puntos · línea 230,5" and tot["pick"] in ("Más de 230,5 puntos", "Menos de 230,5 puntos")
+    m2 = dict(m, state="in", hora="2:00 · Cuarto 4")
+    m2["home"] = dict(m["home"], score="100")
+    m2["away"] = dict(m["away"], score="112")
+    hand2 = pp.lineas(m2, pp.calcular(m2))[0]
+    assert hand2["pick"] == "LAL -4,5" and hand2["prob"] > 0.9          # LAL gana por 12 a 2 minutos del final
+
+
+def test_linea_superada_en_vivo_pasa_a_la_siguiente():
+    tot = pp.lineas(_m("in", "2", "1", "70'"), pp.calcular(_m("in", "2", "1", "70'")))[1]
+    assert tot["titulo"] == "Total de goles · línea 3,5" and 0 < tot["prob"] < 1   # ya no «Más de 2,5 · 100 %»
