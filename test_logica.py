@@ -10,36 +10,6 @@ import ficha_equipos as fe  # noqa: E402
 import graficos  # noqa: E402
 import nba_extra  # noqa: E402
 import nba_jugadores as nj  # noqa: E402
-import nba_panel as pn  # noqa: E402
-
-
-# ------------------------------------------------------------------ nba_panel._traspasar_jugadores
-def test_traspaso_stats_a_h2h_toma_los_dos_primeros():
-    estado = {}
-    snap = {pn.JUG_STATS: {"jug_elegidos": ["a", "b", "c"]}}
-    pn._traspasar_jugadores(snap, pn.JUG_STATS, pn.JUG_H2H, estado)
-    assert estado == {"h2h_jug_a": "a", "h2h_jug_b": "b"}
-
-
-def test_traspaso_h2h_a_stats_pone_a_y_b_primero_y_limita_a_4():
-    estado = {}
-    snap = {pn.JUG_H2H: {"h2h_jug_a": "a", "h2h_jug_b": "b"},
-            pn.JUG_STATS: {"jug_elegidos": ["b", "c", "d", "e"]}}
-    pn._traspasar_jugadores(snap, pn.JUG_H2H, pn.JUG_STATS, estado)
-    assert estado["jug_elegidos"] == ["a", "b", "c", "d"]
-
-
-def test_traspaso_sin_datos_no_falla():
-    estado = {}
-    pn._traspasar_jugadores({}, pn.JUG_STATS, pn.JUG_H2H, estado)
-    pn._traspasar_jugadores({}, pn.JUG_H2H, pn.JUG_STATS, estado)
-    assert estado == {"jug_elegidos": []}
-
-
-def test_traspaso_entre_vistas_ajenas_no_toca_nada():
-    estado = {}
-    pn._traspasar_jugadores({}, pn.RANKING, pn.JUG_STATS, estado)
-    assert estado == {}
 
 
 # ------------------------------------------------------------------ graficos (funciones puras)

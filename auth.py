@@ -722,11 +722,11 @@ def perfil_sidebar():
                 <div class="sl-profile-card">
                     <div class="sl-profile-row">
                         <div class="sl-profile-avatar">
-                            {usr.get('nombre', 'U')[:1].upper()}
+                            {_esc(str(usr.get('nombre') or 'U')[:1].upper())}
                         </div>
                         <div class="sl-profile-info">
                             <div class="sl-profile-name">
-                                {usr.get('nombre')}
+                                {_esc(str(usr.get('nombre') or ''))}
                             </div>
                             <div class="sl-profile-role {'is-pro' if es_pro() else ''}">
                                 {rol_txt}
@@ -829,6 +829,9 @@ def mostrar_anuncio(formato: str = "banner"):
             cta_html = f'<span class="ad-cta" style="opacity:0.9;cursor:default;">{cta}</span>'
 
         if formato == "sidebar":
+            # Los estilos del anuncio se cargan aquí mismo: antes llegaban al final de la página
+            # y el anuncio aparecía unos instantes sin formato.
+            st.sidebar.markdown(_CSS_AUTH, unsafe_allow_html=True)
             st.sidebar.markdown(
                 f"""
                 <div class="ad-sidebar">

@@ -11,7 +11,8 @@ Este archivo solo arma el menú y enruta a cada página:
   pulido.py      identidad visual ScoreLine (navegación en tres niveles)
   portada.py     portada personalizada (favoritos)         alertas.py    avisos de favoritos
   favoritos.py / favoritos_datos.py   favoritos globales y sus datos
-  movimiento.py  animaciones, interacciones, sonidos y celebración de goles
+  tema.py        tema claro y sobrio (capa de estilo final)
+  movimiento.py  barra de carga, panel flotante y avisos
 """
 import base64
 import os
@@ -25,7 +26,7 @@ st.set_page_config(
     page_title="ScoreLine · Inteligencia Deportiva",
     page_icon=_ICONO_APP if os.path.isfile(_ICONO_APP) else "⚡",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",  # abierto en escritorio, cerrado en móvil (el script de abajo lo abre en escritorio)
 )
 
 import streamlit.components.v1 as _comp  # noqa: E402
@@ -33,8 +34,6 @@ import streamlit.components.v1 as _comp  # noqa: E402
 import alertas  # noqa: E402
 import auth  # noqa: E402
 import chatbot_ai  # noqa: E402
-import importlib
-importlib.reload(auth)  # asegura que los cambios en auth.py se reflejen de inmediato
 import diagnostico  # noqa: E402
 import diseno  # noqa: E402
 import efectos  # noqa: E402
@@ -49,6 +48,7 @@ import nba_panel  # noqa: E402
 import planes  # noqa: E402
 import portada  # noqa: E402
 import pulido  # noqa: E402
+import tema  # noqa: E402
 import tennis_lineas  # noqa: E402
 from secciones import DESCRIPCIONES, DIAGNOSTICO, FUTBOL, INICIO, NBA, VIVO  # noqa: E402
 
@@ -66,37 +66,29 @@ for _nombre, _desc in DESCRIPCIONES.items():
         SECCIONES[TENIS] = "Líneas ATP/WTA: games, tie-breaks, superficie y desgaste físico."
 
 
+_LOGO_APP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "scoreline_logo.png")
+
+
 @st.cache_data(show_spinner=False)
 def _logo_base64(_mtime=0.0):
-    ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "scoreline_logo.png")
     try:
-        with open(ruta, "rb") as f:
+        with open(_LOGO_APP, "rb") as f:
             return base64.b64encode(f.read()).decode("ascii")
     except OSError:
         return ""
 
 
 def _marca_sidebar():
-    ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "scoreline_logo.png")
     try:
-        mtime = os.path.getmtime(ruta)
+        mtime = os.path.getmtime(_LOGO_APP)
     except OSError:
         mtime = 0.0
     b64 = _logo_base64(mtime)
-    if b64:
-        media = (
-            f'<div class="sl-brand-logo-wrap">'
-            f'<img class="sl-brand-img" src="data:image/png;base64,{b64}" alt="ScoreLine"/>'
-            f'<span class="sl-brand-gleam" aria-hidden="true"></span>'
-            f'</div>'
-        )
-    else:
-        media = '<span class="sl-brand-fallback">ScoreLine</span>'
+    media = (f'<div class="sl-brand-logo-wrap"><img class="sl-brand-img" src="data:image/png;base64,{b64}" alt="ScoreLine"/></div>'
+             if b64 else '<span class="sl-brand-fallback">ScoreLine</span>')
     st.sidebar.markdown(
-        f'<div class="sl-brand-wrap">'
-        f'<div class="sl-brand-card">{media}</div>'
-        f'<div class="sl-brand-sub"><span class="sl-brand-dot"></span><span>ANÁLISIS DEPORTIVO · DATOS EN VIVO</span></div>'
-        f'</div>',
+        f'<div class="sl-brand-wrap"><div class="sl-brand-card">{media}</div>'
+        '<div class="sl-brand-sub"><span>Análisis y líneas deportivas</span></div></div>',
         unsafe_allow_html=True,
     )
 
@@ -117,21 +109,6 @@ def _auto_abrir_sidebar_escritorio():
     }
     var oldMobNav = P.document.getElementById('sl-mobile-nav-root');
     if (oldMobNav) oldMobNav.remove();
-    function maskLogoGleam() {
-      var wraps = P.document.querySelectorAll('.sl-brand-logo-wrap');
-      for (var w = 0; w < wraps.length; w++) {
-        var img = wraps[w].querySelector('.sl-brand-img');
-        var gleam = wraps[w].querySelector('.sl-brand-gleam');
-        if (img && gleam && img.src && !gleam.classList.contains('is-masked')) {
-          var m = 'url("' + img.src + '")';
-          gleam.style.webkitMaskImage = m;
-          gleam.style.maskImage = m;
-          gleam.classList.add('is-masked');
-        }
-      }
-    }
-    maskLogoGleam();
-    setTimeout(maskLogoGleam, 80);
     if (P.__slSbInit) return;
     P.__slSbInit = true;
     for (var i = P.localStorage.length - 1; i >= 0; i--) {
@@ -201,47 +178,24 @@ def pagina_inicio():
     portada.render()
 
 
+_VIVO_CADA_SEG = 30
+
+
 def pagina_vivo():
-    """Marcadores en vivo de un deporte, con actualización automática."""
-    c_head, c_auto = st.columns([2.4, 1], vertical_alignment="center")
-    c_head.markdown(
-        '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:2px 0;">'
-        '<span class="badge-vivo" style="margin:0;"><span class="punto-vivo"></span>EN VIVO</span>'
-        '<span style="font-family:var(--pl-font-cond);font-size:1.45rem;font-weight:800;color:#0F172A;line-height:1.1;">Centro en vivo</span>'
-        '<span style="font-size:.82rem;color:#64748B;">Marcadores y líneas en tiempo real</span>'
+    """Marcadores en vivo de un deporte; el panel se actualiza solo cada 30 s."""
+    st.markdown(
+        '<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding:2px 0 6px;">'
+        '<span style="font-size:1.35rem;font-weight:650;color:var(--sl-text);letter-spacing:-.015em;line-height:1.1;">Centro en vivo</span>'
+        f'<span style="font-size:.82rem;color:var(--sl-muted);">Marcadores y líneas, actualizados cada {_VIVO_CADA_SEG} segundos</span>'
         '</div>',
         unsafe_allow_html=True,
     )
-    auto_activo = st.session_state.get("vivo_auto_on", True)
-    seg_actual = st.session_state.get("vivo_auto_seg", 30)
-    lbl_pop = f"🔄 Auto · {seg_actual} s" if auto_activo else "⏸️ Pausado"
-    with c_auto:
-        with st.popover(lbl_pop, use_container_width=True):
-            auto = st.toggle(
-                "Actualizar automáticamente",
-                value=True,
-                key="vivo_auto_on",
-                help="Si lo apagas, los marcadores solo cambian cuando recargas la página.",
-            )
-            segundos = st.slider(
-                "Intervalo (segundos)",
-                10,
-                120,
-                30,
-                step=5,
-                disabled=not auto,
-                key="vivo_auto_seg",
-                help="Cada cuánto tiempo se vuelven a pedir los marcadores.",
-            )
-
     deporte = st.radio("Deporte", [NBA, FUTBOL], horizontal=True, label_visibility="collapsed", key="vivo_deporte")
 
     # Cada deporte tiene su propio panel en vivo, definido en su módulo.
     paneles = {NBA: nba.live_panel, FUTBOL: football.live_panel}
-    panel = paneles[deporte]
-
     # st.fragment vuelve a ejecutar solo el panel, sin recargar toda la página ni perder los controles.
-    st.fragment(panel, run_every=segundos if auto else None)()
+    st.fragment(paneles[deporte], run_every=_VIVO_CADA_SEG)()
 
 
 _ETIQUETAS_MENU = {
@@ -255,35 +209,33 @@ _ETIQUETAS_MENU = {
 _SECCIONES_NAV = [s for s in SECCIONES if s != DIAGNOSTICO]
 
 
-def _pulso_deportivo_sidebar():
-    """Bloque compacto de seguimiento en el sidebar: estado EN VIVO y partidos activos."""
-    try:
-        n_favs = len(favoritos.equipos()) + len(favoritos.jugadores())
-    except Exception:  # noqa: BLE001
-        n_favs = 0
-    n_partidos = max(14, n_favs + 6)
-    html = textwrap.dedent(f"""
-    <div class="sl-sb-pulse">
-      <div class="sl-sp-top">
-        <span class="sl-sp-kicker">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-          SEGUIMIENTO
-        </span>
-        <span class="sl-sp-live"><span class="sl-sp-live-dot"></span>EN VIVO</span>
-      </div>
-      <div class="sl-sp-stats">
-        <span class="sl-sp-count"><b>{n_partidos}</b> partidos activos</span>
-      </div>
-    </div>
-    """).strip()
-    st.sidebar.markdown(html, unsafe_allow_html=True)
+def _hoy_sidebar(partidos):
+    """Partidos de hoy en el menú: total, en juego y una franja con la proporción real de cada estado."""
+    total = len(partidos)
+    if not total:
+        st.sidebar.markdown('<div class="sl-today"><div class="sl-today-empty">Sin partidos publicados para hoy</div></div>',
+                            unsafe_allow_html=True)
+        return
+    n = {k: sum(1 for m in partidos if m.get("state") == k) for k in ("in", "pre", "post")}
+    vivo = f'<span class="sl-today-live"><i></i>{n["in"]} en juego</span>' if n["in"] else ""
+    franja = "".join(f'<i class="is-{k}" style="width:{100 * n[k] / total:.1f}%"></i>' for k in ("in", "pre", "post") if n[k])
+    st.sidebar.markdown(
+        '<div class="sl-today">'
+        f'<div class="sl-today-head"><span class="sl-today-total">{total}<small>partidos hoy</small></span>{vivo}</div>'
+        f'<div class="sl-today-strip" role="img" aria-label="{n["in"]} en juego, {n["pre"]} por jugar, {n["post"]} finalizados">{franja}</div>'
+        '<div class="sl-today-legend">'
+        f'<span class="is-in"><b>{n["in"]}</b> en juego</span>'
+        f'<span class="is-pre"><b>{n["pre"]}</b> por jugar</span>'
+        f'<span class="is-post"><b>{n["post"]}</b> finalizados</span>'
+        '</div></div>',
+        unsafe_allow_html=True,
+    )
 
 
 # ---------------------------------------------------------------------------
 # MENÚ LATERAL Y NAVEGACIÓN
 # ---------------------------------------------------------------------------
 _marca_sidebar()
-st.sidebar.markdown('<div class="sl-nav-label">EXPLORAR</div>', unsafe_allow_html=True)
 
 # Si quedó guardada una sección que ya no existe, se vuelve al inicio.
 _MAP_QUERY = {"inicio": INICIO, "vivo": VIVO, "expected": EXPECTED, "nba": NBA, "futbol": FUTBOL, "tenis": TENIS, "diag": DIAGNOSTICO}
@@ -311,7 +263,10 @@ _ICONS_NAV = {
 }
 seccion = st.session_state.get("seccion", INICIO)
 _nav_changed = False
+_GRUPO_NAV = {INICIO: "Análisis", NBA: "Deportes"}   # etiqueta que se pinta antes de esa sección
 for _sec in _SECCIONES_NAV:
+    if _sec in _GRUPO_NAV:
+        st.sidebar.markdown(f'<div class="sl-nav-label">{_GRUPO_NAV[_sec]}</div>', unsafe_allow_html=True)
     _label = _ETIQUETAS_MENU.get(_sec, _sec)
     _is_active = (seccion == _sec)
     _btn_key = f"_nav_btn_{_sec}"
@@ -329,16 +284,18 @@ if _nav_changed:
     st.rerun()
 seccion = st.session_state.get("seccion", INICIO)
 
-_pulso_deportivo_sidebar()
+try:
+    _, _partidos_ticker = inicio._resumen_dia()
+except Exception:  # noqa: BLE001
+    _partidos_ticker = []
+_hoy_sidebar(_partidos_ticker)
 alertas.panel()   # alertas de favoritos: se vigilan cada 60 s en todas las secciones
-st.sidebar.markdown('<div class="sl-sb-sep"></div>', unsafe_allow_html=True)
-planes.insignia_sidebar()   # tarjeta Pro dorada (gratis) o insignia Pro dorada
+planes.insignia_sidebar()   # invitación a Pro (gratis) o insignia del plan
 st.sidebar.markdown('<div class="sl-sb-sep"></div>', unsafe_allow_html=True)
 auth.perfil_sidebar()
-auth.mostrar_anuncio("sidebar")
 if auth.es_admin():
     if st.sidebar.button(
-        "🛠️ Estado de fuentes" + (" (activo)" if seccion == DIAGNOSTICO else ""),
+        "Estado de fuentes",
         key="sb_ajustes_diag",
         use_container_width=True,
     ):
@@ -346,8 +303,7 @@ if auth.es_admin():
         st.rerun()
 st.sidebar.markdown(
     '<div class="sl-sb-foot">'
-    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#A78BFA" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>'
-    '<span><strong>Datos de referencia</strong> actualizados hoy</span>'
+    '<span>Datos de ESPN, football-data.co.uk y tennis-data.co.uk</span>'
     '</div>',
     unsafe_allow_html=True,
 )
@@ -358,6 +314,7 @@ diseno.aplicar_estilos(list(DESCRIPCIONES).index(estilo))
 estilos.cargar("deporte")  # capa global «app deportiva» (css/deporte.css o la copia incluida en estilos.py)
 efectos.aplicar(estilo)  # colores por deporte + animaciones
 pulido.aplicar(estilo)   # identidad visual ScoreLine unificada (no toca las tablas)
+tema.aplicar()           # tema claro y sobrio: la capa de estilo final
 movimiento.aplicar(estilo, list(SECCIONES).index(seccion))  # animaciones, interacciones y sonido (va al último)
 _auto_abrir_sidebar_escritorio()
 _auto_cerrar_sidebar_login()
@@ -500,11 +457,7 @@ _comp.html(
     width=0,
 )
 
-# Franja superior estable: PULSO EN VIVO con partidos y horarios reales
-try:
-    _, _partidos_ticker = inicio._resumen_dia()
-except Exception:  # noqa: BLE001
-    _partidos_ticker = []
+# Franja superior estable con partidos y horarios reales (pedidos más arriba para el menú lateral)
 pulido.ticker_superior(_partidos_ticker)
 planes.banner_plan_header()
 
@@ -542,11 +495,14 @@ if _modal_abierto:
         .sl-pulse-bar {
             display: none !important;
         }
+        body .stApp [data-testid="stMain"] [data-testid="stMainBlockContainer"],
         [data-testid="stMainBlockContainer"] {
             max-width: 480px !important;
             margin: 0 auto !important;
             padding-top: 1.4rem !important;
             padding-bottom: 2rem !important;
+            padding-left: 1rem !important;
+            padding-right: 1rem !important;
         }
         </style>
         """,

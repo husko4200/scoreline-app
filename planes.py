@@ -448,18 +448,16 @@ def insignia_sidebar():
     uid = uid_actual()
     if es_pro(uid):
         st.sidebar.markdown(
-            '<div class="sl-plan-pill is-pro">★ ScoreLine Pro · Acceso total</div>',
+            '<div class="sl-plan-pill is-pro">ScoreLine Pro activo</div>',
             unsafe_allow_html=True,
         )
         return
     st.sidebar.markdown(
-        '<div class="sl-sb-pro-card">'
-        '<div class="sl-sb-pro-head"><span data-icon="pro" data-size="14" style="display:inline-flex;vertical-align:middle;margin-right:4px;"></span>ScoreLine Pro</div>'
-        '<div class="sl-sb-pro-list">'
-        '<div class="sl-sb-pro-item"><span class="sl-sb-pro-dot">✓</span><span>Proyecciones exactas</span></div>'
-        '<div class="sl-sb-pro-item"><span class="sl-sb-pro-dot">✓</span><span>Líneas recomendadas</span></div>'
-        '<div class="sl-sb-pro-item"><span class="sl-sb-pro-dot">✓</span><span>Alertas avanzadas</span></div>'
-        '</div>'
+        '<div class="sl-sb-pro">'
+        '<div class="sl-sb-pro-t"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
+        '<polygon points="12,3.2 14.35,9.36 20.94,9.7 15.8,13.84 17.53,20.2 12,16.6 6.47,20.2 8.2,13.84 3.06,9.7 9.65,9.36"/></svg>'
+        'ScoreLine Pro</div>'
+        '<div class="sl-sb-pro-d">Proyecciones, líneas recomendadas y alertas de tus favoritos.</div>'
         '</div>',
         unsafe_allow_html=True,
     )

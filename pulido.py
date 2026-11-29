@@ -277,9 +277,27 @@ html, body {
   transition: max-width .22s cubic-bezier(.22, 1, .36, 1), padding-left .22s cubic-bezier(.22, 1, .36, 1);
 }
 @media (min-width: 769px) {
+  body:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stAppViewContainer"],
+  html.sl-sb-collapsed [data-testid="stAppViewContainer"] {
+    gap: 0 !important;
+  }
+  body:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stMain"],
+  body:has([data-testid="stSidebar"][aria-expanded="false"]) section.main,
+  html.sl-sb-collapsed [data-testid="stMain"],
+  html.sl-sb-collapsed section.main {
+    flex: 1 1 0% !important;
+    min-width: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-left: 0 !important;
+    padding-left: 0 !important;
+  }
   body:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stMainBlockContainer"],
   body:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stAppViewBlockContainer"],
-  body:has([data-testid="stSidebar"][aria-expanded="false"]) .block-container {
+  body:has([data-testid="stSidebar"][aria-expanded="false"]) .block-container,
+  html.sl-sb-collapsed [data-testid="stMainBlockContainer"],
+  html.sl-sb-collapsed [data-testid="stAppViewBlockContainer"],
+  html.sl-sb-collapsed .block-container {
     max-width: 100% !important;
     width: 100% !important;
     margin-left: 0 !important;
@@ -322,10 +340,39 @@ html, body {
   border-right: none !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
-  min-width: 226px;
-  max-width: 242px;
   height: 100vh !important;
   max-height: 100vh !important;
+  overflow: hidden !important;
+}
+[data-testid="stSidebar"][aria-expanded="true"] {
+  min-width: 226px;
+  max-width: 242px;
+}
+[data-testid="stSidebar"][aria-expanded="false"],
+section[data-testid="stSidebar"][aria-expanded="false"],
+html.sl-sb-collapsed [data-testid="stSidebar"] {
+  min-width: 0 !important;
+  max-width: 0 !important;
+  width: 0 !important;
+  flex: 0 0 0 !important;
+  flex-basis: 0 !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  overflow: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+[data-testid="stSidebar"][aria-expanded="false"] > div,
+[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stSidebarContent"],
+html.sl-sb-collapsed [data-testid="stSidebar"] > div,
+html.sl-sb-collapsed [data-testid="stSidebar"] [data-testid="stSidebarContent"] {
+  width: 0 !important;
+  min-width: 0 !important;
+  max-width: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
   overflow: hidden !important;
 }
 [data-testid="stSidebar"] > div:first-child,
@@ -3841,11 +3888,16 @@ def ticker_superior(partidos=None):
         chips_html = "".join(chips)
         resumen = f"{en_vivo} en vivo · {total} hoy" if en_vivo else f"{total} partidos hoy"
 
+    if en_vivo:
+        badge = '<div class="ticker-badge-live" aria-live="polite"><span class="ticker-live-dot"></span>EN VIVO</div>'
+    else:
+        badge = '<div class="ticker-badge-live is-off">HOY</div>'
+
     # Duplicar los chips para lograr un carrusel continuo sin saltos (y pausa al pasar el cursor)
     track_html = f"{chips_html}{chips_html}"
     st.markdown(
         f'<div class="top-ticker-bar" role="region" aria-label="Pulso en vivo de partidos"><div class="ticker-inner">'
-        f'<div class="ticker-badge-live" aria-live="polite"><span class="ticker-live-dot"></span>PULSO EN VIVO</div>'
+        f'{badge}'
         f'<div class="ticker-viewport"><div class="ticker-track">{track_html}</div></div>'
         f'<div class="ticker-summary">{_esc(resumen)}</div>'
         f'</div></div>',
@@ -3935,6 +3987,8 @@ def barra_inferior_movil(seccion_actual: str):
       var sb = doc.querySelector('[data-testid="stSidebar"]');
       var drawer = doc.querySelector('[class*="st-key-sl_ai_drawer"]');
       var sbOpen = sb && sb.getAttribute('aria-expanded') === 'true';
+      var sbClosed = Boolean(sb && sb.getAttribute('aria-expanded') === 'false');
+      doc.documentElement.classList.toggle('sl-sb-collapsed', sbClosed);
       var shouldHide = Boolean(sbOpen || drawer);
       if (shouldHide !== nav.classList.contains('is-hidden')) {{
         nav.classList.toggle('is-hidden', shouldHide);
