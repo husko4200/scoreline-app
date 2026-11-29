@@ -48,7 +48,9 @@ html body .stApp::before { content: ""; position: fixed; inset: 0; pointer-event
   background-size: 40px 40px; -webkit-mask-image: radial-gradient(75% 65% at 40% 35%, #000, transparent); mask-image: radial-gradient(75% 65% at 40% 35%, #000, transparent); }
 html body [data-testid="stMain"], html body [data-testid="stAppViewContainer"] { background: transparent !important; }
 html body .stApp [data-testid="stMainBlockContainer"] { position: relative; z-index: 1; box-sizing: border-box; max-width: 1480px !important; width: 100%;
-  height: 100dvh !important; margin: 0 auto !important; padding: clamp(12px, 2.2vh, 26px) clamp(16px, 3.2vw, 56px) clamp(8px, 1.4vh, 16px) !important;
+  height: 100dvh !important; margin: 0 auto !important;
+  /* +12 px abajo: en scoreline-ai.web.app el marco que esconde la barra de Streamlit Cloud deja los últimos 12 px bajo el borde */
+  padding: clamp(12px, 2.2vh, 26px) clamp(16px, 3.2vw, 56px) calc(clamp(8px, 1.4vh, 16px) + 12px) !important;
   display: flex; flex-direction: column; }
 html body .stApp [data-testid="stMainBlockContainer"] > div,
 html body .stApp [data-testid="stMainBlockContainer"] > div > [data-testid="stVerticalBlock"],
