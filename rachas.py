@@ -372,24 +372,39 @@ _FILTROS = {
 }
 
 
+def deporte_corto(deporte: str) -> str:
+    """«🏀 NBA» / «⚽ Fútbol» / «Tenis»… → «NBA» / «Fútbol» / «Tenis»."""
+    d = str(deporte or "")
+    return "Fútbol" if "tbol" in d else ("Tenis" if "enis" in d else "NBA")
+
+
 @st.dialog("Rachas activas", width="large")
 def abrir(deporte: str) -> None:
+    panel(deporte, "rch")
+
+
+def panel(deporte: str, prefijo: str = "rch") -> None:
+    """Rachas activas del deporte (las mismas del botón «🔥 Rachas»); `prefijo` separa las claves de los controles
+    cuando el panel aparece en más de un lugar (diálogo y pestaña de Destacadas)."""
     st.markdown(CSS, unsafe_allow_html=True)
-    dep = {"NBA": "NBA", "Fútbol": "Fútbol", "Tenis": "Tenis"}.get(deporte, "NBA")
+    dep = deporte_corto(deporte)
     fuente = {"NBA": "Líderes de la NBA · registro partido a partido de la temporada",
               "Fútbol": "Ligas principales y sus copas · últimos 120 días",
               "Tenis": "Circuito ATP/WTA · último año"}[dep]
-    st.markdown(f'<div class="rch-head"><span class="rch-pill">{_esc(dep)}</span><div class="rch-intro">Detectamos solas las '
-                f'rachas que siguen vivas hoy y las ordenamos por lo llamativas que son. <small>{_esc(fuente)}</small></div></div>',
-                unsafe_allow_html=True)
+    st.markdown(f'<div class="rch-head"><span class="rch-pill">{_esc(dep)}</span><div class="rch-intro">'
+                '<b>Rachas que siguen vivas:</b> quién lleva varios partidos seguidos cumpliendo algo (ganar, 30+ puntos, '
+                'valla invicta, +2,5 goles…). Se calculan solo con partidos <b>ya jugados</b>: un partido de hoy cuenta '
+                f'cuando termina. Sirven para ver quién llega en forma, no son un pronóstico. <small>{_esc(fuente)}</small>'
+                '</div></div>', unsafe_allow_html=True)
     tour = None
     if dep == "Tenis":
         c1, c2 = st.columns([1, 3])
-        tour = c1.segmented_control("Circuito", ["ATP", "WTA"], default="ATP", key="rch_tour", label_visibility="collapsed")
+        tour = c1.segmented_control("Circuito", ["ATP", "WTA"], default="ATP", key=f"{prefijo}_tour",
+                                    label_visibility="collapsed")
     else:
         c2 = st.container()
     opciones = list(_FILTROS[dep])
-    filtro = c2.segmented_control("Filtro", opciones, default=opciones[0], key=f"rch_f_{dep}",
+    filtro = c2.segmented_control("Filtro", opciones, default=opciones[0], key=f"{prefijo}_f_{dep}",
                                   label_visibility="collapsed") or opciones[0]
     calcular = (rachas_nba if dep == "NBA" else rachas_futbol if dep == "Fútbol"
                 else (lambda: rachas_tenis(tour or "ATP")))
@@ -403,7 +418,7 @@ def abrir(deporte: str) -> None:
                 continue
     if todas is None:
         st.warning("No pudimos leer los datos ahora mismo.")
-        st.button("Reintentar", key="rch_reintentar")   # al pulsarlo el panel se vuelve a calcular
+        st.button("Reintentar", key=f"{prefijo}_reintentar")   # al pulsarlo el panel se vuelve a calcular
         return
     clave = _FILTROS[dep][filtro]
     lista = [r for r in todas if clave is None or r["cat"] == clave]
