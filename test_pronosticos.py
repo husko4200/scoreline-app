@@ -101,3 +101,19 @@ def test_fila_acierto_sin_lineas_en_blanco():
     assert "\n" not in html and "sin publicar" in html and "sl-exp-ver ok" in html
     con = expected._fila_acierto("Ganador · 1X2", "Gana Arsenal", 46, 2.6, "DraftKings", False, "")
     assert "2,60" in con and "DraftKings" in con and "sl-exp-ver no" in con
+
+
+def test_proximos_muestran_mas_o_menos_con_cuota():
+    import expected
+    m = dict(_m("12", "pre", "ARS +160"), cuotas=_CUOTAS, linea_total=2.5)
+    m["home"]["logo"] = m["away"]["logo"] = ""
+    filas = expected._filas_proximo(m)
+    html = "".join(filas)
+    assert len(filas) == 2 and "\n" not in html
+    assert ("Más de 2,5 goles" in html) != ("Menos de 2,5 goles" in html)   # una sola dirección, explícita
+    lin = pr.lineas_previas(m)
+    assert f'{lin["total"]["prob"]}%' in html and "DraftKings" in html     # mismo % y casa que se califica luego
+    assert expected._cuota_txt(lin["total"]["cuota"]) in html
+    nba = dict(_m("13", "pre", "MNC -4.5", deporte="🏀 NBA", liga="NBA"), linea_total=225.5, cuotas=None)
+    html_nba = "".join(expected._filas_proximo(nba))
+    assert "Más de 225,5 puntos" in html_nba or "Menos de 225,5 puntos" in html_nba
