@@ -385,7 +385,7 @@ def abrir(deporte: str) -> None:
 
 def panel(deporte: str, prefijo: str = "rch") -> None:
     """Rachas activas del deporte (las mismas del botón «🔥 Rachas»); `prefijo` separa las claves de los controles
-    cuando el panel aparece en más de un lugar (diálogo y pestaña de Destacadas)."""
+    cuando el panel aparece en más de un lugar."""
     st.markdown(CSS, unsafe_allow_html=True)
     dep = deporte_corto(deporte)
     fuente = {"NBA": "Líderes de la NBA · registro partido a partido de la temporada",

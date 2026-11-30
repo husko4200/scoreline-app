@@ -1289,8 +1289,6 @@ def _ir_rachas():
 
 
 # ---------------------------------------------------------------- Inicio · tarjetas bajo «Marcadores» y «Resumen de hoy»
-_SEC_DESTACADAS = "🎯 Top Expected"   # misma clave que expected.EXPECTED («Destacadas» en el menú)
-
 _ICO_DEP = {
     "NBA": '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.7 5.7c3.4 3.4 3.4 9.2 0 12.6M18.3 5.7c-3.4 3.4-3.4 9.2 0 12.6"/>',
     "Fútbol": '<circle cx="12" cy="12" r="9"/><path d="M12 7.5l3.8 2.8-1.4 4.4H9.6l-1.4-4.4z"/>'
@@ -1401,9 +1399,6 @@ def _tarjeta_rendimiento() -> None:
             f'</svg>ASÍ ACIERTA SCORELINE</span><span class="dp-time-tag">7 días</span></div>'
             f'<div class="rd-cab"><div class="dp-title">Aciertos de la semana</div>{racha}</div>{cuerpo}',
             unsafe_allow_html=True)
-        if st.button("Ver pronósticos destacados", key="btn_rd_destacadas", use_container_width=True):
-            st.session_state["seccion"] = _SEC_DESTACADAS
-            st.rerun()
 
 
 def _estado_sin_partidos(error: bool) -> None:

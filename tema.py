@@ -1100,11 +1100,6 @@ html body .rd-dep-v { font-size: .74rem; color: var(--sl-muted); font-variant-nu
 html body .rd-dep-v b { color: var(--sl-text); }
 html body .sl-sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* botón «Ver pronósticos destacados» */
-html body .stApp .st-key-btn_rd_destacadas .stButton > button { min-height: 40px !important; border-radius: 10px !important; font-weight: 600 !important;
-  background: var(--sl-accent-soft) !important; color: var(--sl-accent) !important; -webkit-text-fill-color: var(--sl-accent) !important;
-  border: 1px solid var(--sl-accent-line) !important; box-shadow: none !important; }
-html body .stApp .st-key-btn_rd_destacadas .stButton > button :is(p, span, div) { color: inherit !important; -webkit-text-fill-color: inherit !important; }
-html body .stApp .st-key-btn_rd_destacadas .stButton > button:hover { filter: brightness(1.05); transform: translateY(-1px); }
 @media (prefers-reduced-motion: reduce) { html body :is(.an-tile, .an-ico, .an-go, .rd-col::after) { transition: none !important; } }
 
 /* ═════════ Inicio: en pantallas angostas «Partido del día» va antes que «Marcadores» ═════════ */

@@ -101,30 +101,6 @@ def test_actualizar_guarda_lineas_antes_y_no_despues():
     assert regs2 == {}                                      # terminado sin registro previo: no se inventa
 
 
-def test_fila_acierto_sin_lineas_en_blanco():
-    import expected
-    html = expected._fila_acierto("Total de goles · línea 2,5", "Menos de 2,5 goles", 58, None, "", True, "· 2 goles")
-    assert "\n" not in html and "sin publicar" in html and "sl-exp-ver ok" in html
-    con = expected._fila_acierto("Ganador · 1X2", "Gana Arsenal", 46, 2.6, "DraftKings", False, "")
-    assert "2,60" in con and "DraftKings" in con and "sl-exp-ver no" in con
-
-
-def test_proximos_muestran_mas_o_menos_con_cuota():
-    import expected
-    m = dict(_m("12", "pre", "ARS +160"), cuotas=_CUOTAS, linea_total=2.5)
-    m["home"]["logo"] = m["away"]["logo"] = ""
-    filas = expected._filas_proximo(m)
-    html = "".join(filas)
-    assert len(filas) == 2 and "\n" not in html
-    assert ("Más de 2,5 goles" in html) != ("Menos de 2,5 goles" in html)   # una sola dirección, explícita
-    lin = pr.lineas_previas(m)
-    assert f'{lin["total"]["prob"]}%' in html and "DraftKings" in html     # mismo % y casa que se califica luego
-    assert expected._cuota_txt(lin["total"]["cuota"]) in html
-    nba = dict(_m("13", "pre", "MNC -4.5", deporte="🏀 NBA", liga="NBA"), linea_total=225.5, cuotas=None)
-    html_nba = "".join(expected._filas_proximo(nba))
-    assert "Más de 225,5 puntos" in html_nba or "Menos de 225,5 puntos" in html_nba
-
-
 # ---------------------------------------------------------------- NBA: ganador, total y líneas de jugadores
 _CUOTAS_NBA = {"casa": "DraftKings", "pre": {"1": 1.58, "2": 2.45, "over": 1.87, "under": 1.94, "linea_ou": 206.5,
                                              "sp1": 1.88, "linea_sp1": -3.5, "sp2": 1.94, "linea_sp2": 3.5}, "vivo": None}
@@ -221,28 +197,6 @@ def test_props_se_guardan_antes_y_se_califican_con_el_boxscore(monkeypatch):
     regs2 = {}
     pr.actualizar(regs2, [_nba("31", state="post", hs="1", as_="2")])
     assert pr.registrar_props(regs2, [_nba("31", state="post", hs="1", as_="2")]) == [] and regs2 == {}
-
-
-def test_proximos_y_aciertos_nba_muestran_las_mismas_lineas():
-    import expected
-    m = _nba("40")
-    regs = {}
-    pr.actualizar(regs, [m])
-    reg = regs[pr._clave(m)]
-    reg["props"] = [{"pid": "1", "nombre": "J. Brunson", "equipo": "NY", "stat": "PTS", "linea": 25.5, "mas": False,
-                     "prob": 61, "cuota": 1.86, "casa": "DraftKings", "hits": 9, "n": 15, "prom": 24.1}]
-    filas = expected._filas_proximo(m, reg)
-    html = "".join(filas)
-    assert len(filas) == 3 and "\n" not in html
-    assert "Más de 206,5 puntos" in html and "Gana Arsenal" in html and "Menos de 25,5 pts" in html
-    assert "1,87" in html and "1,86" in html and "DraftKings" in html and "headshots/nba/players/full/1.png" in html
-    fin = _nba("40", state="post", hs="120", as_="101")
-    items = expected._items_linea(fin, reg["lineas"], reg["props"])
-    assert [i["pick"] for i in items] == ["Más de 206,5 puntos", "Gana Arsenal", "Menos de 25,5 pts"]
-    assert expected._calificar_item(items[0], fin) == (True, "· terminó con 221 pts")
-    assert expected._calificar_item(items[2], fin) is None                  # sin boxscore todavía: pendiente
-    reg["props"][0].update(ok=False, real=28.0)
-    assert expected._calificar_item(items[2], fin) == (False, "· logró 28")
 
 
 def test_rendimiento_por_dia_deporte_y_racha():

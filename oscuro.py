@@ -308,25 +308,6 @@ html:root body .vc-mets > div { background: rgba(255, 255, 255, .05) !important;
 html:root body .vc-ctx { border-top-color: var(--sl-border) !important; }
 html:root body .vc-bajas li span { color: var(--sl-muted) !important; }
 
-/* ═════════ 8. Destacadas (Top Expected) ═════════ */
-html:root body .sl-exp-hero { background: radial-gradient(120% 140% at 0% 0%, rgba(165, 180, 252, .25), transparent 55%), linear-gradient(135deg, rgba(79, 70, 229, .35), rgba(124, 58, 237, .25)) !important;
-  border-color: var(--sl-accent-line) !important; }
-html:root body .sl-exp-hero-badge { color: #C7D2FE !important; border-color: var(--sl-accent-line) !important; background: rgba(255, 255, 255, .06) !important; }
-html:root body .sl-exp-hero-title, html:root body .sl-exp-hero-title span { color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; }
-html:root body .sl-exp-hero-sub { color: #C7D2FE !important; }
-html:root body :is(.sl-exp-card, .sl-exp-lockbox) { background: var(--sl-surface) !important; border-color: var(--sl-border) !important; color: var(--sl-text-2) !important; }
-html:root body .sl-exp-card:hover { border-color: var(--sl-accent-line) !important; }
-html:root body :is(.sl-exp-match, .sl-exp-match b, .sl-exp-pline, .sl-exp-lockbox h4) { color: #FFFFFF !important; }
-html:root body :is(.sl-exp-meta, .sl-exp-preal, .sl-exp-lockbox p, .sl-exp-vs) { color: var(--sl-muted) !important; }
-html:root body .sl-exp-pprob { color: var(--sl-text-2) !important; }
-html:root body .sl-exp-pcat { color: #C7D2FE !important; }
-html:root body .sl-exp-rank { background: rgba(251, 191, 36, .14) !important; color: #FCD34D !important; border-color: rgba(251, 191, 36, .35) !important; }
-html:root body :is(.sl-exp-badge-ok, .sl-exp-odds) { background: var(--sl-win-soft) !important; color: #86EFAC !important; border-color: rgba(74, 222, 128, .32) !important; }
-html:root body .sl-exp-prow { background: rgba(255, 255, 255, .04) !important; border-color: var(--sl-border) !important; }
-html:root body .sl-exp-av { background: radial-gradient(circle at 50% 25%, rgba(255, 255, 255, .14), rgba(99, 102, 241, .25)) !important; border-color: var(--sl-accent-line) !important; }
-html:root body .sl-exp-bar { background: rgba(255, 255, 255, .1) !important; }
-html:root body .sl-exp-lock-ico { background: rgba(251, 191, 36, .14) !important; border-color: rgba(251, 191, 36, .35) !important; }
-
 /* ═════════ 9. Favoritos ═════════ */
 html:root body :is(.pt-kpi, .pt-card, .tarjeta.pt-card) { background: var(--sl-surface) !important; border-color: var(--sl-border) !important; color: var(--sl-text-2) !important; }
 html:root body :is(.pt-kpi:hover, .pt-card:hover) { border-color: var(--sl-accent-line) !important; }
