@@ -817,11 +817,20 @@ def _mostrar_detalle_partido(m, permitir_gratis: bool = False):
             )
 
         # Línea recomendada: mercado claro (ganador 1X2 / hándicap de puntos) y total con «Más de» o «Menos de» explícito
-        bloque_lineas = pronostico_partido.lineas_html(m, pron) if pron else ""
+        # Cuotas de varias casas (The Odds API, si hay clave): en vivo las actuales; se suman a las de ESPN
+        casas = None
+        if pron and tiene_acceso and m.get("state") != "post":
+            try:
+                import cuotas_casas
+                casas = cuotas_casas.del_partido(m)
+            except Exception:  # noqa: BLE001
+                casas = None
+        bloque_lineas = pronostico_partido.lineas_html(m, pron, casas) if pron else ""
         if tiene_acceso:
             st.markdown(pronostico_partido.CSS_LINEAS, unsafe_allow_html=True)   # aparte: la app oculta lo que trae <style>
-            st.markdown(bloque_lineas or ('<div class="ln"><div class="ln-h">Línea recomendada</div>'
-                                          '<div class="ln-d">Sin línea publicada aún.</div></div>'), unsafe_allow_html=True)
+            st.markdown(bloque_lineas or ('<div class="ln2"><div class="ln2-cab"><div><div class="ln2-tit">Línea recomendada</div>'
+                                          '<div class="ln2-sub">Las casas todavía no publican líneas para este partido.</div>'
+                                          '</div></div></div>'), unsafe_allow_html=True)
         else:
             planes.bloque_pro(
                 "Línea recomendada · más / menos",
