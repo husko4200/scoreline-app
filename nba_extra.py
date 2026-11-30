@@ -1,4 +1,4 @@
-"""NBA (datos extra): posiciones, lesiones, métricas avanzadas por equipo y estadísticas por jugador.
+"""NBA (datos extra): lesiones, métricas avanzadas por equipo y estadísticas por jugador.
 
 Fuente: API pública (no oficial) de ESPN. Los box scores de partidos terminados se guardan en la carpeta
 `.cache_box` (un archivo JSON pequeño por partido), así que cada partido se descarga una sola vez.
@@ -20,13 +20,6 @@ from common import COLOR_A, COLOR_B, COLOR_NEG, COLOR_NEUTRO, COLOR_POS, get_jso
 
 V2 = "https://site.api.espn.com/apis/v2/sports/basketball/nba"
 CACHE = Path(__file__).parent / ".cache_box"
-
-# nombre de estadística de ESPN -> título en español (el resto se muestra al final tal cual)
-COLUMNAS_POSICIONES = {
-    "wins": "G", "losses": "P", "winPercent": "%G", "gamesBehind": "Dif. líder", "streak": "Racha",
-    "avgPointsFor": "PF", "avgPointsAgainst": "PC", "differential": "Dif. pts", "playoffSeed": "Cabeza",
-    "pointsFor": "Pts a favor (total)", "pointsAgainst": "Pts en contra (total)",
-}
 
 
 # ================================================================ utilidades de lectura
@@ -278,52 +271,7 @@ def armar_partidos(te: pd.DataFrame, cajas: dict, tid: str):
     return pd.DataFrame(filas), pd.DataFrame(jug)
 
 
-# ================================================================ vistas: posiciones y lesiones
-@st.cache_data(ttl=600, show_spinner=False)
-def posiciones() -> pd.DataFrame:
-    j = get_json(f"{V2}/standings")
-    grupos = j.get("children") or ([{"name": "Liga", "standings": j.get("standings")}] if j.get("standings") else [])
-    filas = []
-    for conf in grupos:
-        for e in (conf.get("standings") or {}).get("entries", []):
-            t = e.get("team") or {}
-            fila = {"Conferencia": conf.get("name") or conf.get("abbreviation") or "", "Equipo": t.get("displayName") or t.get("name")}
-            for s in e.get("stats", []):
-                k = s.get("name") or s.get("displayName")
-                if k:
-                    fila[k] = s.get("displayValue", s.get("value"))
-            filas.append(fila)
-    return pd.DataFrame(filas)
-
-
-def vista_posiciones():
-    try:
-        p = posiciones()
-    except Exception as e:  # noqa: BLE001
-        st.error(f"No se pudieron leer las posiciones de ESPN: {e}")
-        return
-    if p.empty:
-        st.info("ESPN no devolvió posiciones en este momento.")
-        return
-    confs = ["Ambas"] + sorted(p["Conferencia"].dropna().unique())
-    sel = st.radio("Conferencia", confs, horizontal=True, key="nx_conf")
-    v = p if sel == "Ambas" else p[p.Conferencia == sel]
-    conocidas = [c for c in COLUMNAS_POSICIONES if c in v.columns]
-    tabla = v[["Conferencia", "Equipo"] + conocidas].rename(columns=COLUMNAS_POSICIONES)
-    for c in ("G", "P", "Cabeza"):
-        if c in tabla.columns:
-            tabla[c] = pd.to_numeric(tabla[c], errors="coerce")
-    orden = "%G" if "%G" in tabla.columns else "G" if "G" in tabla.columns else None
-    if orden:
-        tabla["_o"] = pd.to_numeric(tabla[orden], errors="coerce")
-        tabla = tabla.sort_values("_o", ascending=False).drop(columns="_o")
-    st.dataframe(tabla.reset_index(drop=True), hide_index=True, use_container_width=True)
-    resto = [c for c in v.columns if c not in ("Conferencia", "Equipo") and c not in conocidas]
-    if resto:
-        with st.expander("Todas las columnas que entrega ESPN (local, visita, división, últimos 10, etc.)"):
-            st.dataframe(v[["Equipo"] + resto].reset_index(drop=True), hide_index=True, use_container_width=True)
-
-
+# ================================================================ lesiones
 @st.cache_data(ttl=600, show_spinner=False)
 def lesiones() -> pd.DataFrame:
     j = get_json(f"{nba.BASE}/injuries")
@@ -352,32 +300,6 @@ def mostrar_lesiones_partido(*equipos: str):
         with st.expander(f"🩹 Lesionados ({len(v)})"):
             st.dataframe(v[["Equipo", "Jugador", "Pos", "Estado", "Lesión", "Regreso estimado"]].reset_index(drop=True),
                          hide_index=True, use_container_width=True)
-
-
-def vista_lesiones():
-    try:
-        df = lesiones()
-    except Exception as e:  # noqa: BLE001
-        st.error(f"No se pudieron leer las lesiones de ESPN: {e}")
-        return
-    if df.empty:
-        st.info("ESPN no informa lesiones en este momento.")
-        return
-    c1, c2 = st.columns(2)
-    eqs = c1.multiselect("Equipos", sorted(df.Equipo.dropna().unique()), key="nx_les_eq")
-    est = c2.multiselect("Estado", sorted(df.Estado.dropna().unique()), key="nx_les_est")
-    v = df
-    if eqs:
-        v = v[v.Equipo.isin(eqs)]
-    if est:
-        v = v[v.Estado.isin(est)]
-    cuenta = df.groupby("Equipo").size().sort_values(ascending=False).head(10).reset_index()
-    cuenta.columns = ["Equipo", "Lesionados"]
-    k = st.columns(3)
-    k[0].metric("Jugadores en el reporte", len(df))
-    k[1].metric("Marcados «Out»", int((df.Estado.astype(str).str.lower() == "out").sum()))
-    k[2].metric("Equipos con más bajas", f"{cuenta.iloc[0]['Equipo']} ({cuenta.iloc[0]['Lesionados']})")
-    st.dataframe(v.reset_index(drop=True), hide_index=True, use_container_width=True)
 
 
 # ================================================================ vista: avanzadas y jugadores

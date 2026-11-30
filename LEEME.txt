@@ -30,8 +30,7 @@ TENIS (Jeff Sackmann, GitHub)
 - Opcion en la barra lateral para sumar Challengers/ITF y clasificatorias.
 
 NBA (ESPN, sin claves)
-- Posiciones por conferencia, reporte de lesiones (tambien en el detalle de
-  cada partido por jugar), plantel.
+- Lesionados en el detalle de cada partido por jugar, plantel.
 - Avanzadas y jugadores: ofensiva/defensiva por 100 posesiones, cuatro
   factores, estilo de juego, cubre-no cubre el spread y over/under, promedios
   por jugador y analisis de cualquier jugador contra una linea (over/under).
