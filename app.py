@@ -12,9 +12,11 @@ Este archivo solo arma el menú y enruta a cada página:
   portada.py     portada personalizada (favoritos)         alertas.py    avisos de favoritos
   favoritos.py / favoritos_datos.py   favoritos globales y sus datos
   tema.py        tema claro y sobrio (capa de estilo final)
+  modo_tema.py   interruptor de modo oscuro/claro del menú ☰ de la barra superior
   movimiento.py  barra de carga, panel flotante y avisos
 """
 import base64
+import html
 import os
 import textwrap
 import streamlit as st
@@ -49,6 +51,7 @@ import franja  # noqa: E402
 import favoritos  # noqa: E402
 import football  # noqa: E402
 import inicio  # noqa: E402
+import modo_tema  # noqa: E402
 import movimiento  # noqa: E402
 import nba  # noqa: E402
 import nba_panel  # noqa: E402
@@ -342,29 +345,45 @@ def _cambiar_deporte():
         st.session_state["seccion"] = _HERRAMIENTAS[dep]
 
 
+def _nombre_corto(nombre, largo=14):
+    nombre = " ".join(str(nombre or "").split())
+    return nombre if len(nombre) <= largo else nombre[:largo - 1].rstrip() + "…"
+
+
 def _barra_superior(seccion_actual):
-    """Búsqueda global, selector de deporte y cuenta. Una sola fuente de verdad para la sesión."""
+    """Selector de deporte a la izquierda y, a la derecha, tres botones cuadrados:
+    lupa (se despliega en el buscador al tocarla), cuenta («Conectar» o el nombre del usuario) y menú ☰
+    (Ajustes y el interruptor de modo oscuro)."""
     with st.container(key="sl_topbar"):
-        c_q, c_dep, c_cta = st.columns([3.2, 2.2, 1.25], vertical_alignment="center")
-        c_q.text_input("Buscar", key="sl_q", placeholder="Buscar equipo, liga o jugador", label_visibility="collapsed",
-                       on_change=_buscar)
+        c_dep, c_acc = st.columns([1, 1.4], vertical_alignment="center")
         c_dep.segmented_control("Deporte", DEPORTES, key="sl_deporte", label_visibility="collapsed",
                                 on_change=_cambiar_deporte)
-        if auth.esta_autenticado():
-            usr = auth.usuario_actual() or {}
-            nombre = str(usr.get("nombre") or "Cuenta")
-            with c_cta.popover(nombre[:1].upper() or "Cuenta", use_container_width=True):
-                st.markdown(f"**{nombre}**  \n{'Plan Pro' if planes.es_pro() else 'Plan gratuito'}")
-                if not planes.es_pro() and st.button("Hazte Pro", key="sl_top_pro", type="primary", use_container_width=True):
-                    st.session_state["_abrir_modal_pro"] = "Analiza hasta 25 partidos y todos los mercados con ScoreLine Pro."
-                    st.rerun()
-                st.button("⚙ Mis preferencias", key="sl_top_prefs", on_click=_pedir_preferencias, use_container_width=True)
-                if st.button("Cerrar sesión", key="sl_top_logout", use_container_width=True):
-                    auth.cerrar_sesion()
-        elif c_cta.button("Iniciar sesión", key="sl_top_login", type="primary", use_container_width=True,
-                          help="Inicia sesión o crea tu cuenta gratis para guardar favoritos y preferencias"):
-            st.session_state[auth.MODAL_KEY] = True
-            st.rerun()
+        with c_acc.container(key="sl_top_acc", horizontal=True, horizontal_alignment="right",
+                             vertical_alignment="center", gap="small"):
+            # Buscador plegado: solo se ve la lupa; al tocarla se abre a la izquierda (CSS en tema.py).
+            st.text_input("Buscar", key="sl_q", placeholder="Buscar equipo, liga o jugador", label_visibility="collapsed",
+                          on_change=_buscar, icon=":material/search:")
+            if auth.esta_autenticado():
+                usr = auth.usuario_actual() or {}
+                nombre = str(usr.get("nombre") or "Cuenta")
+                with st.popover(_nombre_corto(nombre), icon=":material/person:", key="sl_top_cuenta"):
+                    st.markdown(f'<div class="sl-cuenta-cab"><b>{html.escape(nombre)}</b>'
+                                f'<span>{"Plan Pro" if planes.es_pro() else "Plan gratuito"}</span></div>',
+                                unsafe_allow_html=True)
+                    if not planes.es_pro() and st.button("Hazte Pro", key="sl_top_pro", type="primary",
+                                                         icon=":material/workspace_premium:", use_container_width=True):
+                        st.session_state["_abrir_modal_pro"] = "Analiza hasta 25 partidos y todos los mercados con ScoreLine Pro."
+                        st.rerun()
+                    if st.button("Cerrar sesión", key="sl_top_logout", icon=":material/logout:", use_container_width=True):
+                        auth.cerrar_sesion()
+            elif st.button("Conectar", key="sl_top_login", icon=":material/person:",
+                           help="Inicia sesión o crea tu cuenta gratis para guardar favoritos y preferencias"):
+                st.session_state[auth.MODAL_KEY] = True
+                st.rerun()
+            with st.popover("Menú", icon=":material/menu:", key="sl_top_menu", help="Ajustes y modo oscuro"):
+                st.button("Ajustes", key="sl_top_ajustes", icon=":material/settings:", on_click=_pedir_preferencias,
+                          use_container_width=True)
+                st.markdown(modo_tema.interruptor_html(), unsafe_allow_html=True)
     sin = st.session_state.pop("_sl_busqueda_sin", None)
     if sin:
         st.toast(f"No encontramos «{sin}» entre los equipos y jugadores NBA ni en los partidos de hoy.")
@@ -476,7 +495,8 @@ pulido.aplicar(estilo)   # identidad visual ScoreLine unificada (no toca las tab
 tema.aplicar()           # tema claro y sobrio: la capa de estilo final
 carga.aplicar()          # animación de carga «ScoreLine AI analizando» (todos los st.spinner y st.progress)
 movimiento.aplicar(estilo, list(SECCIONES).index(seccion))  # animaciones, interacciones y sonido (va al último)
-oscuro.aplicar()         # modo oscuro con el degradado de la portada (solo si el dispositivo está en oscuro)
+oscuro.aplicar()         # modo oscuro con el degradado de la portada (según el dispositivo o el menú ☰)
+modo_tema.instalar()     # interruptor de modo oscuro/claro del menú ☰ (reescribe las @media al vuelo)
 _auto_abrir_sidebar_escritorio()
 _auto_cerrar_sidebar_login()
 _comp.html(
