@@ -45,6 +45,8 @@ _CSS = """
   --sl-r: 10px;
   --sl-r-sm: 8px;
   --sl-shadow: 0 1px 2px rgba(9, 9, 11, .04);
+  /* botones cuadrados de la barra superior (lupa, cuenta, menú) */
+  --sl-ib-bg: #FFFFFF; --sl-ib-bd: #E4E4E7; --sl-ib-hover: #F4F4F5; --sl-ib-solid: #FFFFFF;
   --sl-shadow-md: 0 4px 16px -4px rgba(9, 9, 11, .08), 0 1px 2px rgba(9, 9, 11, .04);
   --sl-font: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
@@ -1113,62 +1115,113 @@ html body .sl-vh-kpis { padding-top: 12px; border-top: 1px dashed var(--sl-borde
 html body .sl-vh-kpis > div { margin-top: 0 !important; padding-top: 0 !important; border-top: 0 !important; }
 html body .stApp [class*="st-key-nba_panel_partido"] [data-testid="stExpander"] details { border-radius: 12px !important; background: var(--sl-surface) !important; }
 
-/* ═════════ Barra superior (búsqueda, deporte, cuenta) ═════════ */
+/* ═════════ Barra superior: deporte a la izquierda; lupa, cuenta y menú ☰ a la derecha ═════════
+   Los tres botones son cuadrados de 40 px con la misma superficie que las tarjetas (--sl-surface / --sl-border),
+   así funcionan en claro y en oscuro sin reglas aparte. */
 html body .sl-filtro { font-size: .86rem; color: var(--sl-text-2); }
 html body .sl-filtro b { color: var(--sl-text); font-weight: 600; }
 html body .stApp [class*="st-key-sl_topbar"] { margin: 0 0 2px !important; }
-html body .stApp [class*="st-key-sl_topbar"] [data-testid="stHorizontalBlock"] { gap: 10px !important; align-items: center !important; }
+html body .stApp [class*="st-key-sl_topbar"] > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] { gap: 10px !important; align-items: center !important; flex-wrap: nowrap !important; }
 html body .stApp [class*="st-key-sl_topbar"] [data-testid="stColumn"] { min-width: 0 !important; }
-html body .stApp [class*="st-key-sl_topbar"] .stButton > button,
-html body .stApp [class*="st-key-sl_topbar"] [data-testid="stPopover"] button { min-height: 38px !important; height: 38px !important; }
+html body .stApp .st-key-sl_top_acc { gap: 8px !important; flex-wrap: nowrap !important; justify-content: flex-end !important; align-items: center !important; }
+html body .stApp .st-key-sl_top_acc > * { flex: 0 0 auto !important; width: auto !important; min-width: 0 !important; }
+
+/* Botón base (Conectar, cuenta y menú) */
+html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_login, .st-key-sl_top_cuenta, .st-key-sl_top_menu) button {
+  position: relative; display: inline-flex !important; align-items: center !important; justify-content: center !important; gap: 8px !important;
+  height: 40px !important; min-height: 40px !important; padding: 0 14px !important; border-radius: 11px !important;
+  background: var(--sl-ib-bg) !important; background-image: none !important; border: 1px solid var(--sl-ib-bd) !important;
+  box-shadow: var(--sl-shadow) !important; color: var(--sl-text) !important; -webkit-text-fill-color: var(--sl-text) !important; filter: none !important;
+  transition: background-color .15s ease, border-color .15s ease, transform .12s ease !important; overflow: visible !important; }
+html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_login, .st-key-sl_top_cuenta, .st-key-sl_top_menu) button::before,
+html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_login, .st-key-sl_top_cuenta, .st-key-sl_top_menu) button::after { content: none !important; display: none !important; animation: none !important; }
+html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_login, .st-key-sl_top_cuenta, .st-key-sl_top_menu) button:hover {
+  background: var(--sl-ib-hover) !important; border-color: var(--sl-border-strong) !important; transform: none !important; }
+html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_login, .st-key-sl_top_cuenta, .st-key-sl_top_menu) button:active { transform: scale(.96) !important; }
+html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_login, .st-key-sl_top_cuenta, .st-key-sl_top_menu) button[aria-expanded="true"] {
+  background: var(--sl-ib-hover) !important; border-color: var(--sl-accent) !important; }
+html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_login, .st-key-sl_top_cuenta, .st-key-sl_top_menu) button :is(p, span, div) {
+  color: inherit !important; -webkit-text-fill-color: inherit !important; }
+html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_login, .st-key-sl_top_cuenta, .st-key-sl_top_menu) button p {
+  margin: 0 !important; font-size: .78rem !important; font-weight: 750 !important; letter-spacing: .06em !important; text-transform: uppercase; line-height: 1 !important; white-space: nowrap; }
+html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_login, .st-key-sl_top_cuenta, .st-key-sl_top_menu) button [data-testid="stIconMaterial"] {
+  font-size: 1.3rem !important; color: inherit !important; }
+/* sin la flecha ▾ de los popovers */
+html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_cuenta, .st-key-sl_top_menu) button > div > div[aria-hidden="true"] { display: none !important; }
+/* Menú: solo el ícono ☰ (el texto «Menú» queda para lectores de pantalla) */
+html body .stApp .st-key-sl_top_acc .st-key-sl_top_menu button { width: 40px !important; padding: 0 !important; }
+html body .stApp .st-key-sl_top_acc .st-key-sl_top_menu button [data-testid="stMarkdownContainer"] {
+  position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip: rect(0 0 0 0) !important; }
+/* Cuenta con sesión: el nombre sin mayúsculas, con el ícono en un círculo de acento */
+html body .stApp .st-key-sl_top_acc .st-key-sl_top_cuenta button { padding: 0 14px 0 6px !important; }
+html body .stApp .st-key-sl_top_acc .st-key-sl_top_cuenta button p { text-transform: none !important; letter-spacing: .01em !important; font-size: .84rem !important; font-weight: 650 !important; }
+html body .stApp .st-key-sl_top_acc .st-key-sl_top_cuenta button [data-testid="stIconMaterial"] {
+  width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; font-size: 1.05rem !important;
+  background: linear-gradient(135deg, #6366F1, #8B5CF6); color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; }
+
+/* Lupa: un cuadrado de 40 px que se abre hacia la izquierda en el buscador al tocarlo (o mientras tenga texto) */
+html body .stApp .st-key-sl_top_acc .st-key-sl_q { flex: 0 0 40px !important; width: 40px !important; min-width: 40px !important; max-width: 100% !important;
+  transition: flex-basis .3s cubic-bezier(.22, 1, .36, 1), width .3s cubic-bezier(.22, 1, .36, 1) !important; }
+/* abierto: por encima del selector de deporte si no cabe (fondo sólido, sin transparencias) */
+html body .stApp .st-key-sl_top_acc .st-key-sl_q:is(:focus-within, :has(input:not(:placeholder-shown))) { flex-basis: 290px !important; width: 290px !important; position: relative; z-index: 5; }
+html body .stApp .st-key-sl_top_acc .st-key-sl_q:is(:focus-within, :has(input:not(:placeholder-shown))) [data-testid="stTextInputRootElement"] { background: var(--sl-ib-solid) !important; }
+html body .stApp .st-key-sl_top_acc .st-key-sl_q [data-testid="stTextInputRootElement"] {
+  height: 40px !important; min-height: 40px !important; border-radius: 11px !important; background: var(--sl-ib-bg) !important;
+  border: 1px solid var(--sl-ib-bd) !important; box-shadow: var(--sl-shadow) !important; overflow: hidden; cursor: pointer; transition: border-color .15s ease, background-color .15s ease; }
+html body .stApp .st-key-sl_top_acc .st-key-sl_q [data-testid="stTextInputRootElement"]:hover { background: var(--sl-ib-hover) !important; border-color: var(--sl-border-strong) !important; }
+html body .stApp .st-key-sl_top_acc .st-key-sl_q:focus-within [data-testid="stTextInputRootElement"] { cursor: text; border-color: var(--sl-accent) !important; background: var(--sl-ib-solid) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sl-accent) 22%, transparent) !important; }
+html body .stApp .st-key-sl_top_acc .st-key-sl_q [data-testid="stTextInputRootElement"] > div:has(> [data-testid="stTextInputIcon"]) {
+  position: absolute !important; left: 0; top: 0; bottom: 0; width: 38px; display: grid !important; place-items: center; padding: 0 !important; margin: 0 !important; pointer-events: none; z-index: 1; }
+html body .stApp .st-key-sl_top_acc .st-key-sl_q [data-testid="stTextInputIcon"] [data-testid="stIconMaterial"] { font-size: 1.3rem !important; color: var(--sl-text) !important; }
+html body .stApp .st-key-sl_top_acc .st-key-sl_q input { height: 38px !important; padding: 0 30px 0 38px !important; background: transparent !important; cursor: inherit;
+  color: var(--sl-text) !important; -webkit-text-fill-color: var(--sl-text) !important; font-size: .88rem !important; }
+html body .stApp .st-key-sl_top_acc .st-key-sl_q:not(:focus-within):not(:has(input:not(:placeholder-shown))) input { caret-color: transparent; }
+html body .stApp .st-key-sl_top_acc .st-key-sl_q:not(:focus-within):not(:has(input:not(:placeholder-shown))) input::placeholder { color: transparent !important; -webkit-text-fill-color: transparent !important; }
+html body .stApp .st-key-sl_top_acc .st-key-sl_q:not(:focus-within):not(:has(input:not(:placeholder-shown))) .sl-ac-clear { display: none !important; }
+
+/* Menú ☰ y cuenta: el panel desplegable */
+html body [data-testid="stPopoverBody"]:has(:is(.sl-tema-sw, .sl-cuenta-cab)) { min-width: 250px !important; padding: 8px !important; border-radius: 14px !important;
+  max-height: none !important; overflow: visible !important; }
+html body [data-testid="stPopoverBody"]:has(:is(.sl-tema-sw, .sl-cuenta-cab)) [data-testid="stVerticalBlock"] { gap: 2px !important; }
+html:root body [data-testid="stPopoverBody"] .st-key-sl_top_ajustes .stButton > button[kind], html:root body .sl-menu-fila {
+  display: flex !important; align-items: center !important; justify-content: flex-start !important; gap: 14px !important; width: 100% !important;
+  min-height: 46px !important; padding: 0 12px !important; border-radius: 10px !important; border: 0 !important; box-shadow: none !important;
+  background: transparent !important; color: var(--sl-text) !important; -webkit-text-fill-color: var(--sl-text) !important; cursor: pointer; text-align: left;
+  font-size: .9rem !important; font-weight: 650 !important; transition: background-color .15s ease; user-select: none; }
+html:root body [data-testid="stPopoverBody"] .st-key-sl_top_ajustes .stButton > button[kind]:hover, html:root body .sl-menu-fila:hover { background: var(--sl-hover) !important; }
+html:root body [data-testid="stPopoverBody"] .st-key-sl_top_ajustes .stButton > button[kind] :is(p, span, div) { color: inherit !important; -webkit-text-fill-color: inherit !important; font-weight: 650 !important; font-size: .9rem !important; }
+html:root body [data-testid="stPopoverBody"] .st-key-sl_top_ajustes .stButton > button[kind] [data-testid="stIconMaterial"] { font-size: 1.3rem !important; }
+html:root body [data-testid="stPopoverBody"] .st-key-sl_top_ajustes .stButton > button[kind] > div { flex: 1 1 auto; min-width: 0; width: auto !important; justify-content: flex-start !important; }
+/* flecha › a la derecha de «Ajustes» */
+html:root body [data-testid="stPopoverBody"] .st-key-sl_top_ajustes .stButton > button[kind]::after { content: "" !important; display: block !important; position: static !important; inset: auto !important; opacity: 1 !important; transform: none !important; margin-left: auto; width: 16px; height: 16px; flex: none; background: var(--sl-muted);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat; }
+html:root body .sl-menu-fila:focus-visible { outline: 2px solid var(--sl-accent) !important; outline-offset: 1px; }
+html body .sl-menu-ico { display: grid; place-items: center; width: 20px; flex: none; }
+html body .sl-menu-txt { flex: 1; }
+/* interruptor: gris en claro, índigo → violeta en oscuro (el estado sale de <html data-sl-tema>) */
+html body .sl-sw { position: relative; flex: none; width: 42px; height: 24px; border-radius: 999px; background: var(--sl-border-strong); transition: background .2s ease; }
+html body .sl-sw i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform .22s cubic-bezier(.22, 1, .36, 1); }
+html[data-sl-tema="oscuro"] body .sl-sw { background: linear-gradient(135deg, #6366F1, #8B5CF6); }
+html[data-sl-tema="oscuro"] body .sl-sw i { transform: translateX(18px); }
+/* cabecera del panel de cuenta */
+html body .sl-cuenta-cab { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px 10px; margin-bottom: 4px; border-bottom: 1px solid var(--sl-border); }
+html body .sl-cuenta-cab b { font-size: .95rem; color: var(--sl-text); }
+html body .sl-cuenta-cab span { font-size: .78rem; color: var(--sl-muted); }
+
 @media (max-width: 768px) {
-  /* Fila 1: búsqueda + cuenta · Fila 2: selector de deporte a todo el ancho */
-  html body .stApp [class*="st-key-sl_topbar"] [data-testid="stHorizontalBlock"] { flex-wrap: wrap !important; row-gap: 8px !important; }
-  html body .stApp [class*="st-key-sl_topbar"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) {
-    order: 1; flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; }
-  html body .stApp [class*="st-key-sl_topbar"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(3) {
-    order: 2; flex: 0 0 auto !important; min-width: 56px !important; width: auto !important; }
-  html body .stApp [class*="st-key-sl_topbar"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(2) {
-    order: 3; flex: 1 1 100% !important; min-width: 0 !important; width: 100% !important; }
+  /* Fila 1: lupa, cuenta y menú (a la derecha) · Fila 2: selector de deporte a todo el ancho */
+  html body .stApp [class*="st-key-sl_topbar"] > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] { flex-wrap: wrap !important; row-gap: 8px !important; }
+  html body .stApp [class*="st-key-sl_topbar"] > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(2) {
+    order: 1; flex: 1 1 100% !important; min-width: 0 !important; width: 100% !important; }
+  html body .stApp [class*="st-key-sl_topbar"] > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) {
+    order: 2; flex: 1 1 100% !important; min-width: 0 !important; width: 100% !important; }
+  html body .stApp .st-key-sl_top_acc .st-key-sl_q:is(:focus-within, :has(input:not(:placeholder-shown))) { flex: 1 1 auto !important; width: auto !important; }
   html body .stApp [class*="st-key-sl_deporte"], html body .stApp [class*="st-key-sl_deporte"] > div { width: 100% !important; }
   html body .stApp [class*="st-key-sl_deporte"] [role="radiogroup"] { display: flex !important; width: 100% !important; }
   html body .stApp [class*="st-key-sl_deporte"] [role="radiogroup"] > button { flex: 1 1 0 !important; justify-content: center !important; }
-}
-
-/* ═════════ Botón «Iniciar sesión» (barra superior): cápsula con el degradado de la marca e ícono de usuario ═════════ */
-@keyframes sl-login-brillo { 0%, 72% { transform: translateX(-130%); } 100% { transform: translateX(230%); } }
-html body .stApp [data-testid="stMain"] [class*="st-key-sl_top_login"] .stButton button {
-  position: relative; overflow: hidden; display: inline-flex !important; align-items: center !important; justify-content: center !important;
-  gap: 8px !important; height: 40px !important; min-height: 40px !important; padding: 0 16px 0 6px !important; border-radius: 999px !important;
-  background: linear-gradient(135deg, #6366F1 0%, #7C3AED 55%, #A855F7 100%) !important; border: 1px solid rgba(255, 255, 255, .16) !important;
-  box-shadow: 0 10px 24px -12px rgba(99, 102, 241, .95), inset 0 1px 0 rgba(255, 255, 255, .3) !important;
-  color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; filter: none !important;
-  transition: transform .15s ease, box-shadow .2s ease, background-position .4s ease !important; }
-html body .stApp [data-testid="stMain"] [class*="st-key-sl_top_login"] .stButton button * {
-  color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; }
-html body .stApp [data-testid="stMain"] [class*="st-key-sl_top_login"] .stButton button [data-testid="stMarkdownContainer"] {
-  display: flex !important; align-items: center; line-height: 1 !important; }
-html body .stApp [data-testid="stMain"] [class*="st-key-sl_top_login"] .stButton button p {
-  display: block !important; margin: 0 !important; font-size: .84rem !important; font-weight: 700 !important; letter-spacing: .01em; line-height: 1 !important; white-space: nowrap; }
-/* ícono de usuario dentro de un círculo translúcido */
-html body .stApp [data-testid="stMain"] [class*="st-key-sl_top_login"] .stButton button::before {
-  content: ""; flex: 0 0 28px; width: 28px; height: 28px; border-radius: 50%;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4.5 20.5c.8-3.9 3.8-6 7.5-6s6.7 2.1 7.5 6'/%3E%3C/svg%3E") center / 15px no-repeat, rgba(255, 255, 255, .2);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28); }
-/* destello que cruza la cápsula cada pocos segundos */
-html body .stApp [data-testid="stMain"] [class*="st-key-sl_top_login"] .stButton button::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none; transform: translateX(-130%);
-  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .32) 50%, transparent 65%);
-  animation: sl-login-brillo 5.5s ease-in-out infinite; }
-html body .stApp [data-testid="stMain"] [class*="st-key-sl_top_login"] .stButton button:hover {
-  transform: translateY(-1px); background: linear-gradient(135deg, #5B5FF2 0%, #7C3AED 50%, #B56CF9 100%) !important;
-  border-color: rgba(255, 255, 255, .28) !important;
-  box-shadow: 0 14px 28px -12px rgba(124, 58, 237, 1), 0 0 0 4px rgba(139, 92, 246, .16), inset 0 1px 0 rgba(255, 255, 255, .35) !important; }
-html body .stApp [data-testid="stMain"] [class*="st-key-sl_top_login"] .stButton button:active { transform: scale(.97); }
-html body .stApp [data-testid="stMain"] [class*="st-key-sl_top_login"] .stButton button:focus-visible { outline: 2px solid #A5B4FC !important; outline-offset: 2px; }
-@media (max-width: 768px) {
-  html body .stApp [data-testid="stMain"] [class*="st-key-sl_top_login"] .stButton button { padding: 0 13px 0 5px !important; gap: 6px !important; }
-  html body .stApp [data-testid="stMain"] [class*="st-key-sl_top_login"] .stButton button p { font-size: .8rem !important; }
 }
 
 /* ═════════ Selector de deporte (barra superior): cápsula oscura con íconos y color propio por deporte ═════════ */
