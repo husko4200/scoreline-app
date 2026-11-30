@@ -284,8 +284,7 @@ html:root body .sl-free-msg { color: var(--sl-text-2) !important; }
 html:root body :is(.sl-free-msg b, .sl-free-msg strong) { color: #C7D2FE !important; }
 html:root body .sl-chip-blur-wrap { background: rgba(255, 255, 255, .04) !important; border-color: var(--sl-border) !important; }
 html:root body .sl-chip-blur-txt { color: var(--sl-text-2) !important; }
-html:root body .sl-skel-card { background: linear-gradient(90deg, rgba(255, 255, 255, .04) 25%, rgba(255, 255, 255, .09) 50%, rgba(255, 255, 255, .04) 75%) !important;
-  background-size: 200% 100% !important; }
+/* .sl-skel-card (esqueletos de Inicio): su versión oscura está en carga.py */
 
 /* ═════════ 7. Analizador (tarjeta de veredicto) ═════════ */
 html:root body :is(.vc, .az-linea) { background: var(--sl-surface) !important; border-color: var(--sl-border) !important; color: var(--sl-text-2) !important; }
