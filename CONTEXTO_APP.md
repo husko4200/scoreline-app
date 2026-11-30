@@ -80,6 +80,7 @@ La interfaz pasa por una cascada de capas especializadas para lograr un aspecto 
 - **`portada.py`**: Cuadrícula de tarjetas personalizadas en la página de inicio que muestra los equipos y jugadores favoritos del usuario, su forma reciente, bajas médicas y próximos compromisos.
 - **`favoritos.py`**: Favoritos de cada usuario (equipos y jugadores): en su cuenta (campo `favoritos`) o en su sesión si no inició sesión.
 - **`favoritos_datos.py`**: Descarga asíncrona y paralela de estadísticas recientes, lesiones y calendarios específicos para los favoritos seleccionados.
+- **`calendario.py`**: Sección «Calendario» del menú lateral. Partidos día por día (hora de Chile) con tira semanal: fútbol de las ligas más populares (Champions, Premier, LaLiga, Serie A, Bundesliga, Ligue 1, Europa League, Libertadores, Sudamericana, Liga Chilena, Argentina, Brasileirão, Liga MX, MLS y los torneos de selecciones cuando se juegan) con filtro por liga; solo NBA; tenis solo ATP y WTA (individuales). Lo que sigues en Favoritos aparece destacado con ★ y en «De tus favoritos»: equipos y, de cada futbolista, su club y su selección; de cada jugador NBA, su equipo; tenistas por nombre. Datos de ESPN (`dates=AAAAMM` por liga, agenda de cada equipo en todas sus competiciones).
 - **`alertas.py`**: Monitor en segundo plano que se ejecuta cada 60 s en el menú lateral. Detecta partidos próximos a empezar, cambios en el parte de lesionados y movimientos significativos en las líneas de cuotas.
 
 ### 4.4. Módulo NBA (Baloncesto)

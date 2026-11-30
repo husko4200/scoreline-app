@@ -34,6 +34,25 @@
         "true"
       ],
       "port": 8502
+    },
+    {
+      "name": "scoreline-8504",
+      "runtimeExecutable": ".venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "-m",
+        "streamlit",
+        "run",
+        "app.py",
+        "--server.port",
+        "8504",
+        "--server.headless",
+        "true",
+        "--server.fileWatcherType",
+        "poll",
+        "--server.runOnSave",
+        "true"
+      ],
+      "port": 8504
     }
   ]
 }
