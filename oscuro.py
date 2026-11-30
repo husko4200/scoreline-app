@@ -62,6 +62,7 @@ _CSS = """
   --sl-shadow: 0 1px 2px rgba(0, 0, 0, .35);
   --sl-ib-bg: rgba(255, 255, 255, .075); --sl-ib-bd: rgba(167, 139, 250, .26); --sl-ib-hover: rgba(255, 255, 255, .13); --sl-ib-solid: #1C1748;
   --sl-chart-ok: #16A34A; --sl-chart-no: #6366F1;   /* validados sobre la superficie oscura */
+  --sl-p-home: #6366F1; --sl-p-away: #EA580C; --sl-p-draw: rgba(255, 255, 255, .38);
   --sl-shadow-md: 0 24px 48px -28px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(255, 255, 255, .05);
   --sl-pop: #1C1848;
 }
@@ -224,8 +225,8 @@ html:root body .dp-tag-live { color: #FCA5A5 !important; }
 html:root body .potd-pick-msg { color: var(--sl-muted) !important; }
 html:root body .sl-prob-title { color: var(--sl-muted) !important; }
 html:root body .sl-prob-bar { background: rgba(255, 255, 255, .1) !important; }
-html:root body .sl-prob-away { background: rgba(255, 255, 255, .28) !important; }
-html:root body .sl-prob-draw { background: #A5B4FC !important; }
+html:root body .sl-prob-away { background: var(--sl-p-away) !important; }
+html:root body .sl-prob-draw { background: var(--sl-p-draw) !important; }
 html:root body :is(.sl-sec-title) { color: #FFFFFF !important; }
 html:root body :is(.sl-sec-sub, .sl-live-meta) { color: var(--sl-muted) !important; }
 html:root body .sl-live-pill { color: #FCA5A5 !important; background: var(--sl-live-soft) !important; }
@@ -248,7 +249,7 @@ html:root body .sl-pre-info { color: #C7D2FE !important; border-top-color: var(-
 html:root body :is(.sl-prob-wrap, .sl-mcard.is-in .sl-prob-wrap) { border-top-color: var(--sl-border) !important; }
 html:root body :is(.sl-prob-labels, .sl-mcard.is-in .sl-prob-labels) { color: var(--sl-text-2) !important; }
 html:root body .sl-mcard.is-in .sl-prob-bar { background: rgba(255, 255, 255, .1) !important; }
-html:root body .sl-mcard.is-in .sl-prob-home { background: var(--sl-accent) !important; }
+html:root body .sl-mcard.is-in .sl-prob-home { background: var(--sl-p-home) !important; }
 html:root body .sl-mstate.pre { background: var(--sl-accent-soft) !important; color: #C7D2FE !important; }
 html:root body .sl-mstate.post { background: rgba(255, 255, 255, .08) !important; color: var(--sl-muted) !important; }
 html:root body .sl-pcard { background: var(--sl-surface) !important; border-color: var(--sl-border) !important; }
@@ -400,13 +401,8 @@ html:root body .pp-pie { color: var(--sl-faint) !important; }
 html:root body .pp-sec { background: rgba(255, 255, 255, .04) !important; border-color: var(--sl-border) !important; }
 html:root body .pp-chip { background: rgba(255, 255, 255, .06) !important; border-color: var(--sl-border) !important; color: var(--sl-muted) !important; }
 
-/* Línea recomendada (centro del partido) */
-html:root body .ln { background: rgba(255, 255, 255, .04) !important; border-color: var(--sl-border) !important; }
-html:root body .ln-row { border-top-color: var(--sl-border) !important; }
-html:root body :is(.ln-h, .ln-k, .ln-d, .ln-c) { color: var(--sl-muted) !important; }
-html:root body .ln-pick b { color: #FFFFFF !important; }
-html:root body .ln-p { background: var(--sl-accent-soft) !important; color: #C7D2FE !important; }
-html:root body .ln-pie { color: var(--sl-faint) !important; }
+/* Línea recomendada (centro del partido): sus estilos usan las variables --sl-*, así que no necesita reglas aquí */
+html:root body .ln2-ct.es-mejor { border-color: var(--sl-win) !important; }
 
 /* ═════════ 11b. Centro del partido: estadísticas, alineaciones, H2H, tabla ═════════ */
 html:root body :is(.cp-st-l, .cp-st-r) { background: rgba(255, 255, 255, .1) !important; }

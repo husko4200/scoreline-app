@@ -365,9 +365,28 @@ def _spread_nombrado(m: dict) -> tuple[str, float] | None:
     return (lado, float(r.group(2))) if lado else None
 
 
-def lineas(m: dict, pron: dict) -> list[dict]:
+def _ofertas(casas: dict | None, fase: dict | None, casa_espn: str, mercado: str, linea: float | None = None) -> list:
+    """[(casa, cuota)] de la mejor a la peor: las de varias casas (cuotas_casas.py) más la de ESPN si publica esa misma
+    opción (y, en el total, la misma línea)."""
+    import cuotas_casas as cc
+    out = cc.ofertas((casas or {}).get("casas"), mercado, linea)
+    v = None
+    if fase and mercado in ("1", "X", "2"):
+        v = fase.get(mercado)
+    elif fase and mercado in ("over", "under") and linea is not None and fase.get("linea_ou") == linea:
+        v = fase.get(mercado)
+    if v and v > 1.005 and all(c != casa_espn for c, _ in out):
+        out.append((casa_espn, float(v)))
+    out.sort(key=lambda x: -x[1])
+    return out[:cc.MAX_CASAS]
+
+
+def lineas(m: dict, pron: dict, casas: dict | None = None) -> list[dict]:
     """Filas del bloque «Línea recomendada»: cada una con el mercado, la opción recomendada (la más probable según el
-    modelo), su probabilidad, la cuota de la casa si existe y el detalle de ambas opciones. Terminado: qué pasó."""
+    modelo), su probabilidad, las cuotas de las casas para esa opción («ofertas», de la mejor a la peor), una cuota
+    estimada si ninguna casa la publica y el detalle de ambas opciones. Terminado: qué pasó.
+
+    `casas`: cuotas de varias casas (cuotas_casas.del_partido); None = solo las de ESPN."""
     h, a = m["home"], m["away"]
     ab = {"1": (h.get("abrev") or h["nombre"][:3]).upper(), "X": "Empate", "2": (a.get("abrev") or a["nombre"][:3]).upper()}
     nom = {"1": h["nombre"], "X": "Empate", "2": a["nombre"]}
@@ -384,13 +403,15 @@ def lineas(m: dict, pron: dict) -> list[dict]:
             k = pron["fav"]
             pick = "Empate" if k == "X" else f"Ganó {nom[k]}"
             filas.append({"titulo": "Resultado", "pick": f"{pick} {int(gh)}-{int(ga)}", "prob": None, "cuota": "",
-                          "detalle": "Partido terminado."})
+                          "detalle": "Partido terminado.", "ofertas": [], "estimada": ""})
         else:
             cp = cuotas_panel(m, pron)
             k = pron["fav"]
             et = casa if cp["real"] else "cuota est."
+            ofs = _ofertas(casas, fase, casa, k)
             filas.append({"titulo": "Ganador · 1X2", "pick": "Empate" if k == "X" else f"Gana {nom[k]}", "prob": pron["p"][k],
                           "cuota": f"{et} {_fmt_cuota(cp['c'].get(k))}",
+                          "ofertas": ofs, "estimada": "" if ofs else _fmt_cuota(cp["c"].get(k)).replace("—", ""),
                           "detalle": " · ".join(f"{ab[x]} {pct(pron['p'][x])}" for x in "1X2")})
     else:
         sp = _spread_nombrado(m)
@@ -403,17 +424,20 @@ def lineas(m: dict, pron: dict) -> list[dict]:
                 cubre = margen_nom + v
                 txt = "push (justo en la línea)" if cubre == 0 else ("cubrió" if cubre > 0 else "no cubrió")
                 filas.append({"titulo": f"Hándicap · {ab[k_nom]} {v:+g}".replace(".", ","), "prob": None, "cuota": "",
-                              "pick": f"{ab[k_nom]} {txt}", "detalle": f"{ab[k_nom]} terminó con margen {margen_nom:+g}."})
+                              "pick": f"{ab[k_nom]} {txt}", "detalle": f"{ab[k_nom]} terminó con margen {margen_nom:+g}.",
+                              "ofertas": [], "estimada": ""})
             else:
                 media, sigma = pron["margen"]          # margen del LOCAL ~ Normal(media, sigma)
                 p_nom = (1 - _phi((-v - media) / sigma)) if lado == "home" else _phi((v - media) / sigma)
                 fav = "favorito" if v < 0 else "underdog"
                 if p_nom >= 0.5:
                     pick, prob = f"{ab[k_nom]} {_num_txt(v) if v < 0 else '+' + _num_txt(v)}", p_nom
+                    ofs = _ofertas(casas, None, casa, "spread" + k_nom, v)
                 else:
                     pick, prob = f"{ab[k_otro]} {'+' + _num_txt(-v) if v < 0 else _num_txt(-v)}", 1 - p_nom
-                filas.append({"titulo": "Hándicap de puntos", "pick": pick, "prob": prob, "cuota": "",
-                              "detalle": f"Línea de {casa}: {ab[k_nom]} {v:+g} ({fav})".replace(".", ",")})
+                    ofs = _ofertas(casas, None, casa, "spread" + k_otro, -v)
+                filas.append({"titulo": "Hándicap de puntos", "pick": pick, "prob": prob, "cuota": "", "ofertas": ofs,
+                              "estimada": "", "detalle": f"Línea de {casa}: {ab[k_nom]} {v:+g} ({fav})".replace(".", ",")})
 
     # Total (más / menos): en vivo, la línea que la casa ofrece ahora; si no, la previa
     linea_t = (fase or {}).get("linea_ou") or _num(m.get("linea_total"))
@@ -427,7 +451,7 @@ def lineas(m: dict, pron: dict) -> list[dict]:
             tot = int(gh + ga)
             lado = "Más" if tot > linea_t else ("Menos" if tot < linea_t else "Justo en")
             filas.append({"titulo": f"Total de {unidad} · línea {lt}", "prob": None, "cuota": "",
-                          "pick": f"Se dio {lado} de {lt}", "detalle": f"Terminó con {tot} {unidad}."})
+                          "pick": f"Se dio {lado} de {lt}", "detalle": f"Terminó con {tot} {unidad}.", "ofertas": [], "estimada": ""})
         else:
             pm = prob_mas_de(pron, linea_t)
             mas = pm >= 0.5
@@ -435,41 +459,113 @@ def lineas(m: dict, pron: dict) -> list[dict]:
             proy = "" if pron["futbol"] else f" · proyección {round(sum(pron['proy']))} pts"
             filas.append({"titulo": f"Total de {unidad} · línea {lt}", "pick": f"{'Más' if mas else 'Menos'} de {lt} {unidad}",
                           "prob": max(pm, 1 - pm), "cuota": f"{casa} {_fmt_cuota(c_real)}" if c_real else "",
+                          "ofertas": _ofertas(casas, fase, casa, "over" if mas else "under", linea_t), "estimada": "",
                           "detalle": f"Más de {lt}: {pct(pm)} · Menos de {lt}: {pct(1 - pm)}{proy}"})
     return filas
 
 
-def lineas_html(m: dict, pron: dict) -> str:
+def estado_html(m: dict, pron: dict) -> str:
+    """Rótulo de estado del bloque: «En vivo · 67'», «Antes del partido · Hoy 20:30» o «Final»."""
+    if pron["estado"] == "in":
+        if pron["futbol"]:
+            minuto = minuto_futbol(m.get("hora"))
+            txt = f"En vivo · {minuto}'" if minuto is not None else "En vivo"
+        else:
+            txt = f"En vivo · {m.get('hora')}" if m.get("hora") else "En vivo"
+        return f'<span class="ln2-estado is-vivo"><i></i>{_esc(txt)}</span>'
+    if pron["estado"] == "post":
+        return '<span class="ln2-estado is-final">Final</span>'
+    hora = str(m.get("hora") or "").strip()
+    return f'<span class="ln2-estado">Antes del partido{" · " + _esc(hora) if hora else ""}</span>'
+
+
+def _explicacion(m: dict, pron: dict) -> str:
+    if pron["estado"] == "post":
+        return "Cómo terminó cada línea."
+    if pron["estado"] == "in" and pron["futbol"]:
+        gh, ga = _num(m["home"].get("score")), _num(m["away"].get("score"))
+        marcador = f"{int(gh)}-{int(ga)}" if gh is not None and ga is not None else "actual"
+        if minuto_futbol(m.get("hora")) is None:
+            return f"Probabilidades recalculadas con el marcador {marcador} (minuto no informado: se supone el entretiempo)."
+        return f"Probabilidades recalculadas con el marcador {marcador} y el minuto de juego."
+    if pron["estado"] == "in":
+        return "Probabilidades recalculadas con el marcador y el tiempo que queda."
+    return "La opción más probable de cada mercado según el modelo ScoreLine, antes de que empiece."
+
+
+def lineas_html(m: dict, pron: dict, casas: dict | None = None) -> str:
     """Bloque «Línea recomendada» (centro del partido). '' si no hay ninguna línea publicada.
 
-    Sus estilos (CSS_LINEAS) van en un st.markdown APARTE: la app oculta los elementos que contienen <style>."""
-    filas = lineas(m, pron)
+    Cada mercado: la opción recomendada con su probabilidad (número y barra), el reparto de ambas opciones y las cuotas
+    de las casas para esa opción (la mejor primero; en vivo, las actuales). Sus estilos (CSS_LINEAS) van en un
+    st.markdown APARTE: la app oculta los elementos que contienen <style>."""
+    filas = lineas(m, pron, casas)
     if not filas:
         return ""
-    cuerpo = "".join(
-        f'<div class="ln-row"><div class="ln-k">{_esc(f["titulo"])}</div>'
-        f'<div class="ln-pick"><b>{_esc(f["pick"])}</b>'
-        + (f'<span class="ln-p">{pct(f["prob"])}</span>' if f["prob"] is not None else "")
-        + (f'<span class="ln-c">{_esc(f["cuota"])}</span>' if f["cuota"] else "")
-        + f'</div><div class="ln-d">{_esc(f["detalle"])}</div></div>'
-        for f in filas)
-    titulo = "Resultado frente a las líneas" if pron["estado"] == "post" else "Línea recomendada · más / menos"
-    return (f'<div class="ln"><div class="ln-h">{titulo}</div>{cuerpo}'
-            f'<div class="ln-pie">Recomendada = la opción más probable según el modelo ScoreLine. Estimaciones, no garantías.</div></div>')
+    en_vivo = pron["estado"] == "in"
+    cuerpo = []
+    for f in filas:
+        prob = (f'<div class="ln2-prob"><b>{pct(f["prob"])}</b><small>probabilidad</small></div>'
+                if f["prob"] is not None else "")
+        barra = (f'<div class="ln2-barra" role="img" aria-label="Probabilidad {pct(f["prob"])}">'
+                 f'<i style="width:{100 * f["prob"]:.1f}%"></i></div>' if f["prob"] is not None else "")
+        if pron["estado"] == "post":
+            cuotas = ""
+        elif f.get("ofertas"):
+            chips = "".join(f'<span class="ln2-ct{" es-mejor" if i == 0 else ""}"><em>{_esc(c)}</em><b>{_fmt_cuota(v)}</b></span>'
+                            for i, (c, v) in enumerate(f["ofertas"]))
+            cuotas = (f'<div class="ln2-cuotas"><span class="ln2-ct-t">{"Cuotas en vivo" if en_vivo else "Cuotas"}</span>'
+                      f'{chips}</div>')
+        elif f.get("estimada"):
+            cuotas = (f'<div class="ln2-cuotas is-vacio">Ninguna casa publica esta cuota{" en vivo" if en_vivo else ""} · '
+                      f'estimada <b>{_esc(f["estimada"])}</b></div>')
+        else:
+            cuotas = f'<div class="ln2-cuotas is-vacio">Ninguna casa publica esta cuota{" en vivo" if en_vivo else ""}.</div>'
+        cuerpo.append(f'<div class="ln2-fila"><div class="ln2-merc">{_esc(f["titulo"])}</div>'
+                      f'<div class="ln2-main"><div class="ln2-pick">{_esc(f["pick"])}</div>{prob}</div>{barra}'
+                      f'<div class="ln2-det">{_esc(f["detalle"])}</div>{cuotas}</div>')
+    titulo = "Resultado frente a las líneas" if pron["estado"] == "post" else "Línea recomendada"
+    fuentes = "las casas de apuestas" + (" (se actualizan cada minuto y medio)" if casas else "")
+    pie = ("Probabilidad: modelo ScoreLine. Cuotas: " + fuentes + ". La mejor cuota va primero. Estimaciones, no garantías · +18"
+           if pron["estado"] != "post" else "Modelo ScoreLine frente al resultado final.")
+    return (f'<div class="ln2"><div class="ln2-cab"><div><div class="ln2-tit">{titulo}</div>'
+            f'<div class="ln2-sub">{_esc(_explicacion(m, pron))}</div></div>{estado_html(m, pron)}</div>'
+            f'{"".join(cuerpo)}<div class="ln2-pie">{_esc(pie)}</div></div>')
 
 
 CSS_LINEAS = """<style>
-.ln { margin: 10px 0; padding: 12px 14px; border-radius: 12px; background: #F8FAFC; border: 1px solid #E2E8F0; }
-.ln-h { font-size: .7rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #64748B; margin-bottom: 4px; }
-.ln-row { padding: 8px 0; border-top: 1px dashed #E2E8F0; }
-.ln-row:first-of-type { border-top: 0; }
-.ln-k { font-size: .74rem; font-weight: 600; color: #64748B; }
-.ln-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 2px; }
-.ln-pick b { font-size: .95rem; font-weight: 700; color: #0F172A; }
-.ln-p { font-size: .72rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: #EEF2FF; color: #4338CA; font-variant-numeric: tabular-nums; }
-.ln-c { font-size: .74rem; color: #475569; }
-.ln-d { font-size: .76rem; color: #64748B; margin-top: 2px; font-variant-numeric: tabular-nums; }
-.ln-pie { font-size: .68rem; color: #94A3B8; margin-top: 6px; }
+.ln2 { margin: 12px 0; border-radius: 14px; background: var(--sl-surface, #FFFFFF); border: 1px solid var(--sl-border, #E4E4E7); overflow: hidden; }
+.ln2-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 18px 12px; border-bottom: 1px solid var(--sl-border, #E4E4E7); }
+.ln2-tit { font-size: 1rem; font-weight: 700; letter-spacing: -.01em; color: var(--sl-text, #18181B); }
+.ln2-sub { margin-top: 2px; font-size: .78rem; line-height: 1.4; color: var(--sl-muted, #71717A); }
+.ln2-estado { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: .72rem; font-weight: 700;
+  letter-spacing: .02em; white-space: nowrap; color: var(--sl-text-2, #3F3F46); background: var(--sl-hover, #F4F4F5); border: 1px solid var(--sl-border, #E4E4E7); }
+.ln2-estado.is-vivo { color: var(--sl-live, #DC2626); background: var(--sl-live-soft, #FEF2F2); border-color: transparent; }
+.ln2-estado.is-vivo i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: ln2-pulso 1.6s ease-in-out infinite; }
+.ln2-estado.is-final { color: var(--sl-muted, #71717A); }
+@keyframes ln2-pulso { 50% { opacity: .35; } }
+.ln2-fila { padding: 14px 18px; border-bottom: 1px solid var(--sl-border, #E4E4E7); }
+.ln2-merc { font-size: .7rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--sl-muted, #71717A); }
+.ln2-main { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 4px; }
+.ln2-pick { font-size: 1.08rem; font-weight: 700; letter-spacing: -.01em; color: var(--sl-text, #18181B); }
+.ln2-prob { flex: none; text-align: right; line-height: 1; }
+.ln2-prob b { display: block; font-size: 1.35rem; font-weight: 750; letter-spacing: -.02em; color: var(--sl-text, #18181B); font-variant-numeric: tabular-nums; }
+.ln2-prob small { font-size: .66rem; color: var(--sl-muted, #71717A); }
+.ln2-barra { height: 6px; margin-top: 10px; border-radius: 999px; background: var(--sl-hover, #F4F4F5); overflow: hidden; }
+.ln2-barra i { display: block; height: 100%; border-radius: 999px; background: var(--sl-accent, #4F46E5); }
+.ln2-det { margin-top: 8px; font-size: .78rem; color: var(--sl-muted, #71717A); font-variant-numeric: tabular-nums; }
+.ln2-cuotas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.ln2-ct-t { font-size: .7rem; font-weight: 600; color: var(--sl-muted, #71717A); margin-right: 2px; }
+.ln2-ct { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--sl-border, #E4E4E7);
+  background: var(--sl-surface-2, #FAFAFA); font-variant-numeric: tabular-nums; }
+.ln2-ct em { font-style: normal; font-size: .72rem; color: var(--sl-muted, #71717A); }
+.ln2-ct b { font-size: .86rem; font-weight: 700; color: var(--sl-text, #18181B); }
+.ln2-ct.es-mejor { border-color: var(--sl-win, #15803D); }
+.ln2-ct.es-mejor::before { content: "Mejor"; font-size: .62rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--sl-win, #15803D); }
+.ln2-cuotas.is-vacio { font-size: .76rem; color: var(--sl-muted, #71717A); }
+.ln2-cuotas.is-vacio b { color: var(--sl-text-2, #3F3F46); font-variant-numeric: tabular-nums; }
+.ln2-pie { padding: 10px 18px 12px; font-size: .7rem; line-height: 1.45; color: var(--sl-faint, #A1A1AA); }
+@media (prefers-reduced-motion: reduce) { .ln2-estado.is-vivo i { animation: none; } }
 </style>"""
 
 
@@ -479,17 +575,18 @@ def barra_html(m: dict, pron: dict) -> str:
     h_ab = _esc((m["home"].get("abrev") or m["home"]["nombre"][:3]).upper())
     a_ab = _esc((m["away"].get("abrev") or m["away"]["nombre"][:3]).upper())
     p = pron["p"]
+    # Cada tramo con su color (local índigo, empate gris, visita naranja) y un punto del mismo color junto a su rótulo.
+    # Los tramos de 0 % no se dibujan: dejaban una astilla de color en el borde.
+    def tramo(clase: str, prob: float) -> str:
+        return f'<div class="{clase}" style="width:{100 * prob:.1f}%"></div>' if prob >= 0.005 else ""
+    local = f'<span><i class="sl-prob-dot is-home"></i><small>{h_ab}</small> {pct(p["1"])}</span>'
+    visita = f'<span>{pct(p["2"])} <small>{a_ab}</small><i class="sl-prob-dot is-away"></i></span>'
     if pron["futbol"]:
-        etiquetas = (f'<span><small>{h_ab}</small> {pct(p["1"])}</span><span class="sl-prob-title">Empate {pct(p["X"])}</span>'
-                     f'<span>{pct(p["2"])} <small>{a_ab}</small></span>')
-        tramos = (f'<div class="sl-prob-home" style="width:{100 * p["1"]:.1f}%"></div>'
-                  f'<div class="sl-prob-draw" style="width:{100 * p["X"]:.1f}%"></div>'
-                  f'<div class="sl-prob-away" style="width:{100 * p["2"]:.1f}%"></div>')
+        etiquetas = f'{local}<span class="sl-prob-title"><i class="sl-prob-dot is-draw"></i>Empate {pct(p["X"])}</span>{visita}'
+        tramos = tramo("sl-prob-home", p["1"]) + tramo("sl-prob-draw", p["X"]) + tramo("sl-prob-away", p["2"])
     else:
-        etiquetas = (f'<span><small>{h_ab}</small> {pct(p["1"])}</span><span class="sl-prob-title">Prob. de victoria</span>'
-                     f'<span>{pct(p["2"])} <small>{a_ab}</small></span>')
-        tramos = (f'<div class="sl-prob-home" style="width:{100 * p["1"]:.1f}%"></div>'
-                  f'<div class="sl-prob-away" style="width:{100 * p["2"]:.1f}%"></div>')
+        etiquetas = f'{local}<span class="sl-prob-title">Prob. de victoria</span>{visita}'
+        tramos = tramo("sl-prob-home", p["1"]) + tramo("sl-prob-away", p["2"])
     return (f'<div class="sl-prob-wrap potd-prob"><div class="sl-prob-labels">{etiquetas}</div>'
             f'<div class="sl-prob-bar">{tramos}</div></div>')
 

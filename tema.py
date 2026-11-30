@@ -49,6 +49,8 @@ _CSS = """
   --sl-ib-bg: #FFFFFF; --sl-ib-bd: #E4E4E7; --sl-ib-hover: #F4F4F5; --sl-ib-solid: #FFFFFF;
   /* gráfico «Así acierta ScoreLine» (validado: daltonismo y contraste en claro) */
   --sl-chart-ok: #15803D; --sl-chart-no: #818CF8;
+  /* barra de probabilidad local / empate / visita (divergente: dos tonos + gris neutro al medio; validada) */
+  --sl-p-home: #4F46E5; --sl-p-away: #EA580C; --sl-p-draw: #A1A1AA;
   --sl-shadow-md: 0 4px 16px -4px rgba(9, 9, 11, .08), 0 1px 2px rgba(9, 9, 11, .04);
   --sl-font: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
@@ -478,9 +480,13 @@ html body .potd-prob { margin-top: 12px; }
 html body .sl-prob-labels { display: flex; justify-content: space-between; align-items: center; color: var(--sl-text) !important; font-size: .8rem !important; font-weight: 600 !important; font-variant-numeric: tabular-nums; }
 html body .sl-prob-labels .sl-prob-title { color: var(--sl-muted) !important; font-size: .7rem !important; font-weight: 500 !important; }
 html body .sl-prob-bar { display: flex; gap: 2px; height: 6px; border-radius: 999px; overflow: hidden; background: var(--sl-hover) !important; margin-top: 6px; }
-html body .sl-prob-home { background: var(--sl-accent) !important; }
-html body .sl-prob-away { background: var(--sl-border-strong) !important; }
-html body .sl-prob-draw { background: #A5B4FC !important; }   /* empate: tramo central del 1X2 */
+html body .sl-prob-home { background: var(--sl-p-home) !important; }
+html body .sl-prob-away { background: var(--sl-p-away) !important; }   /* antes gris: con 100 % de la visita la barra parecía vacía */
+html body .sl-prob-draw { background: var(--sl-p-draw) !important; }   /* empate: tramo central del 1X2 */
+html body .sl-prob-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
+html body .sl-prob-dot.is-home { background: var(--sl-p-home); }
+html body .sl-prob-dot.is-draw { background: var(--sl-p-draw); }
+html body .sl-prob-dot.is-away { background: var(--sl-p-away); margin: 0 0 0 5px; }
 /* Botones de voto del «Partido del día»: siempre en una fila (también en móvil). Solo el bloque que los contiene
    directamente: un selector de descendiente también atrapaba las tres columnas de la portada y no se apilaban. */
 html body .stApp [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] > [data-testid="stVerticalBlock"] > :is([class*="st-key-btn_potd_1"], [class*="st-key-btn_potd_x"], [class*="st-key-btn_potd_2"])) { flex-wrap: nowrap !important; gap: 8px !important; }
@@ -923,7 +929,7 @@ html body .potd-hero .potd-vs { width: 36px; height: 36px; border-radius: 50% !i
 html body .potd-hero .sl-prob-labels { font-size: 1rem !important; }
 html body .potd-hero .sl-prob-labels small { font-size: .68rem; font-weight: 600; color: var(--sl-muted); }
 html body .potd-hero .sl-prob-bar { height: 10px; margin-top: 8px; }
-html body .potd-hero .sl-prob-home { background: linear-gradient(90deg, #4F46E5, #7C3AED) !important; }
+html body .potd-hero .sl-prob-home { background: var(--sl-p-home) !important; }
 
 /* Fútbol: fotos con fondo (Wikipedia) en retrato redondo con aro del color del equipo */
 html body .sl-al-avatar-wrap.is-retrato::after { display: none; }

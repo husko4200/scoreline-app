@@ -180,3 +180,38 @@ def test_linea_nba_handicap_y_total():
 def test_linea_superada_en_vivo_pasa_a_la_siguiente():
     tot = pp.lineas(_m("in", "2", "1", "70'"), pp.calcular(_m("in", "2", "1", "70'")))[1]
     assert tot["titulo"] == "Total de goles · línea 3,5" and 0 < tot["prob"] < 1   # ya no «Más de 2,5 · 100 %»
+
+
+# ---------------------------------------------------------------- bloque «Línea recomendada»: estado y cuotas de las casas
+def test_bloque_dice_si_esta_en_vivo_y_muestra_las_cuotas_de_las_casas():
+    m = _m("in", "0", "2", "63'")
+    m["cuotas"] = {"casa": "DraftKings", "pre": None, "vivo": {"1": 9.0, "X": 5.0, "2": 1.30}}
+    casas = {"vivo": True, "casas": [{"casa": "Betano", "1": 8.5, "X": 5.2, "2": 1.33, "tot": {}, "spread": {}},
+                                     {"casa": "bet365", "1": 8.0, "X": 5.0, "2": 1.28, "tot": {}, "spread": {}}]}
+    r = pp.calcular(m)
+    ganador = pp.lineas(m, r, casas)[0]
+    assert ganador["pick"] == "Gana Man City"
+    assert ganador["ofertas"] == [("Betano", 1.33), ("DraftKings", 1.30), ("bet365", 1.28)]   # la mejor primero
+    html = pp.lineas_html(m, r, casas)
+    assert "En vivo · 63&#x27;" in html and "Cuotas en vivo" in html and "es-mejor" in html
+    assert html.index("Betano") < html.index("DraftKings") < html.index("bet365")
+
+
+def test_bloque_antes_del_partido_y_sin_cuotas_lo_dice():
+    m = _m()
+    html = pp.lineas_html(m, pp.calcular(m))
+    assert "Antes del partido · Hoy 17:00" in html
+    assert "Ninguna casa publica esta cuota" in html and "estimada" in html   # el ganador lleva la cuota estimada
+
+
+def test_bloque_terminado_sin_cuotas():
+    m = _m("post", "1", "5")
+    html = pp.lineas_html(m, pp.calcular(m))
+    assert "Final" in html and "Resultado frente a las líneas" in html and "Cuotas" not in html
+
+
+def test_barra_no_dibuja_tramos_de_cero_y_la_visita_tiene_su_color():
+    m = _m("post", "1", "5")
+    html = pp.barra_html(m, pp.calcular(m))
+    assert 'class="sl-prob-away" style="width:100.0%"' in html
+    assert "sl-prob-home" not in html.split("sl-prob-bar")[1] and "sl-prob-draw" not in html.split("sl-prob-bar")[1]
