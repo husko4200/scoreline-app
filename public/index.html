@@ -5,186 +5,95 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ScoreLine · Inteligencia Deportiva</title>
   <link rel="icon" type="image/png" href="/favicon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #09061C;
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #0D0A26;
+      font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
       color: #F8FAFC;
     }
 
-    /* Fondo tecnológico con orbes de aurora */
+    /* Pantalla de carga: el logo y una barra que se llena de verdad mientras la app carga detrás */
     .sl-loader {
       position: fixed;
       inset: 0;
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
-      text-align: center;
       padding: 24px;
-      background: radial-gradient(ellipse at 50% 25%, #1A134A 0%, #09061C 72%);
+      background:
+        radial-gradient(55% 60% at 50% 30%, rgba(99, 102, 241, .22) 0%, transparent 62%),
+        radial-gradient(45% 50% at 85% 100%, rgba(139, 92, 246, .18) 0%, transparent 65%),
+        linear-gradient(160deg, #15103F 0%, #0D0A26 100%);
       z-index: 3;
-      transition: opacity .5s cubic-bezier(.2, .8, .2, 1), visibility .5s ease;
+      transition: opacity .55s cubic-bezier(.2, .8, .2, 1), visibility .55s ease;
     }
     .sl-loader.is-ready {
       opacity: 0;
       visibility: hidden;
       pointer-events: none;
     }
-    .sl-grid {
-      position: absolute;
-      inset: 0;
-      background-image:
-        linear-gradient(rgba(139, 92, 246, .06) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(139, 92, 246, .06) 1px, transparent 1px);
-      background-size: 46px 46px;
-      mask-image: radial-gradient(circle at 50% 45%, #000 18%, transparent 72%);
-      -webkit-mask-image: radial-gradient(circle at 50% 45%, #000 18%, transparent 72%);
-      pointer-events: none;
-    }
-    .sl-orb {
-      position: absolute;
-      border-radius: 50%;
-      filter: blur(75px);
-      opacity: .42;
-      pointer-events: none;
-      animation: sl-orb-float 9s ease-in-out infinite alternate;
-    }
-    .sl-orb-1 {
-      width: 360px;
-      height: 360px;
-      top: -90px;
-      left: 18%;
-      background: radial-gradient(circle, #6366F1, transparent 70%);
-    }
-    .sl-orb-2 {
-      width: 300px;
-      height: 300px;
-      bottom: -80px;
-      right: 16%;
-      background: radial-gradient(circle, #2DD4BF, transparent 70%);
-      animation-delay: -4s;
-    }
-    @keyframes sl-orb-float {
-      from { transform: translate(0, 0) scale(1); }
-      to   { transform: translate(26px, -22px) scale(1.12); }
-    }
 
-    /* Tarjeta central limpia y flotante */
     .sl-stage {
-      position: relative;
-      z-index: 2;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 20px;
-      max-width: 420px;
-      width: 100%;
-      animation: sl-in .65s cubic-bezier(.2, .8, .2, 1) both;
+      gap: 30px;
+      width: min(300px, 76vw);
+      animation: sl-in .6s cubic-bezier(.2, .8, .2, 1) both;
     }
     @keyframes sl-in {
-      from { opacity: 0; transform: translateY(14px) scale(.97); }
+      from { opacity: 0; transform: translateY(10px); }
       to   { opacity: 1; transform: none; }
     }
+    .sl-loader.is-ready .sl-stage { transform: scale(1.02); transition: transform .55s cubic-bezier(.2, .8, .2, 1); }
 
-    /* Logo con halo luminoso */
-    .sl-logo-wrap {
-      position: relative;
-      display: grid;
-      place-items: center;
-      padding: 14px 24px;
-    }
-    .sl-logo-glow {
-      position: absolute;
-      inset: -12px -18px;
-      border-radius: 999px;
-      background: radial-gradient(ellipse, rgba(99, 102, 241, .34) 0%, rgba(45, 212, 191, .16) 45%, transparent 72%);
-      filter: blur(18px);
-      animation: sl-pulse-glow 3s ease-in-out infinite;
-      pointer-events: none;
-    }
-    @keyframes sl-pulse-glow {
-      0%, 100% { opacity: .65; transform: scale(.96); }
-      50%      { opacity: 1; transform: scale(1.06); }
-    }
     .sl-logo {
-      position: relative;
-      width: min(260px, 68vw);
+      width: 100%;
       height: auto;
       object-fit: contain;
-      filter: drop-shadow(0 10px 28px rgba(0, 0, 0, .55));
+      filter: drop-shadow(0 12px 30px rgba(0, 0, 0, .55));
     }
 
-    /* Pill de estado en vivo */
-    .sl-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 6px 14px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, .05);
-      border: 1px solid rgba(167, 139, 250, .24);
-      backdrop-filter: blur(10px);
-      font-size: .74rem;
-      font-weight: 600;
-      letter-spacing: .06em;
-      text-transform: uppercase;
-      color: #C4B5FD;
-    }
-    .sl-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: #2DD4BF;
-      box-shadow: 0 0 10px #2DD4BF;
-      animation: sl-blink 1.6s ease-in-out infinite;
-    }
-    @keyframes sl-blink {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50%      { opacity: .45; transform: scale(.8); }
-    }
-
-    /* Barra de progreso fluida */
-    .sl-bar-track {
-      width: min(260px, 72vw);
-      height: 4px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, .09);
-      overflow: hidden;
+    /* Barra de progreso: se llena de izquierda a derecha (el ancho lo mueve el script) */
+    .sl-bar {
       position: relative;
+      width: 100%;
+      height: 3px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .08);
+      overflow: visible;
     }
     .sl-bar-fill {
       position: absolute;
-      inset: 0;
-      width: 45%;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 0%;
       border-radius: 999px;
-      background: linear-gradient(90deg, #6366F1 0%, #5EEAD4 60%, #818CF8 100%);
-      box-shadow: 0 0 12px rgba(94, 234, 212, .55);
-      animation: sl-slide 1.5s cubic-bezier(.4, 0, .2, 1) infinite;
+      background: linear-gradient(90deg, #6366F1 0%, #8B5CF6 55%, #EC4899 100%);
+      box-shadow: 0 0 10px rgba(139, 92, 246, .55);
     }
-    @keyframes sl-slide {
-      0%   { transform: translateX(-110%); }
-      100% { transform: translateX(250%); }
+    /* punto brillante en la punta de la barra */
+    .sl-bar-fill::after {
+      content: "";
+      position: absolute;
+      right: -2px;
+      top: 50%;
+      width: 7px;
+      height: 7px;
+      margin-top: -3.5px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      box-shadow: 0 0 10px 3px rgba(236, 72, 153, .75), 0 0 3px #FFFFFF;
     }
+    .sl-bar.is-full .sl-bar-fill { transition: width .45s cubic-bezier(.2, .8, .2, 1); }
 
-    .sl-msg {
-      font-size: .88rem;
-      font-weight: 500;
-      color: #94A3B8;
-      min-height: 1.3em;
-      transition: opacity .25s ease;
-    }
-
-    /* Botón discreto de reintento local si demora más de 15 s (nunca redirige fuera) */
-    .sl-fallback-link {
-      margin-top: 6px;
+    /* Reintento manual: solo si de verdad falla (después de los reintentos automáticos) */
+    .sl-retry {
       font-family: inherit;
       font-size: .78rem;
       font-weight: 600;
@@ -192,20 +101,16 @@
       background: rgba(165, 180, 252, .08);
       border: 1px solid rgba(165, 180, 252, .25);
       border-radius: 999px;
-      padding: 6px 14px;
+      padding: 7px 16px;
       cursor: pointer;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity .4s ease, color .15s ease, background .15s ease;
+      display: none;
     }
-    .sl-fallback-link.is-visible {
-      opacity: .9;
-      pointer-events: auto;
-    }
-    .sl-fallback-link:hover {
-      opacity: 1;
-      color: #5EEAD4;
-      background: rgba(94, 234, 212, .12);
+    .sl-retry.is-visible { display: inline-block; }
+    .sl-retry:hover { color: #FFFFFF; background: rgba(165, 180, 252, .16); }
+
+    @media (prefers-reduced-motion: reduce) {
+      .sl-stage { animation: none; }
+      .sl-loader, .sl-bar.is-full .sl-bar-fill { transition-duration: .01ms; }
     }
 
     /* Streamlit Cloud rodea la app con 36 px propios: 2 px arriba y la barra «Built with Streamlit» (34 px) abajo.
@@ -220,40 +125,22 @@
       height: calc(100dvh + 36px);
       border: 0;
       z-index: 2;
-      background: #09061C;
+      background: #0D0A26;
     }
   </style>
 </head>
 <body>
   <div class="sl-loader" id="sl-loader">
-    <div class="sl-grid" aria-hidden="true"></div>
-    <div class="sl-orb sl-orb-1" aria-hidden="true"></div>
-    <div class="sl-orb sl-orb-2" aria-hidden="true"></div>
-
     <div class="sl-stage">
-      <div class="sl-logo-wrap">
-        <div class="sl-logo-glow" aria-hidden="true"></div>
-        <img class="sl-logo" src="/scoreline_logo.png" alt="ScoreLine">
+      <img class="sl-logo" src="/scoreline_logo.png" alt="ScoreLine">
+      <div class="sl-bar" id="sl-bar" role="progressbar" aria-label="Cargando ScoreLine" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="sl-bar-fill" id="sl-bar-fill"></div>
       </div>
-
-      <div class="sl-pill">
-        <span class="sl-dot" aria-hidden="true"></span>
-        <span>Inteligencia Deportiva</span>
-      </div>
-
-      <div class="sl-bar-track" aria-hidden="true">
-        <div class="sl-bar-fill"></div>
-      </div>
-
-      <p class="sl-msg" id="sl-msg">Conectando con marcadores en vivo…</p>
-
-      <button type="button" class="sl-fallback-link" id="sl-retry">
-        ¿Tarda demasiado? Reintentar conexión
-      </button>
+      <button type="button" class="sl-retry" id="sl-retry">Reintentar</button>
     </div>
   </div>
 
-  <iframe id="sl-app" title="ScoreLine Analytics" allow="microphone; clipboard-write"></iframe>
+  <iframe id="sl-app" title="ScoreLine" allow="microphone; clipboard-write"></iframe>
 
   <script>
     var STREAMLIT_APP_URL = "https://scoreline.streamlit.app";
@@ -261,94 +148,74 @@
     (function () {
       var frame = document.getElementById("sl-app");
       var loader = document.getElementById("sl-loader");
-      var msg = document.getElementById("sl-msg");
+      var bar = document.getElementById("sl-bar");
+      var fill = document.getElementById("sl-bar-fill");
       var retryBtn = document.getElementById("sl-retry");
       var listo = false;
       var intentos = 0;
-      var MAX_INTENTOS = 6;   // reintentos automáticos antes de mostrar el botón manual
+      var MAX_INTENTOS = 6;   // reintentos automáticos (uno cada 20 s) antes de mostrar el botón manual
 
-      // Mensajes rotativos mientras carga / despierta
-      var pasos = [
-        "Conectando con marcadores en vivo…",
-        "Sincronizando probabilidades y rachas…",
-        "Preparando tu panel de análisis…",
-        "Despertando el servidor… un momento…",
-        "Cargando datos en tiempo real…",
-        "Ya casi está listo…"
-      ];
-      var idx = 0;
-      var msgTimer = setInterval(function () {
-        idx = (idx + 1) % pasos.length;
-        msg.style.opacity = "0";
-        setTimeout(function () {
-          msg.textContent = pasos[idx];
-          msg.style.opacity = "1";
-        }, 200);
-      }, 3500);
+      // ── Progreso: rápido al principio y cada vez más lento, sin detenerse ni llegar al final hasta que la app
+      //    esté lista. 1 − e^(−t/τ) llega al 63 % de su recorrido en τ segundos; el tope es 96 %.
+      var inicio = performance.now();
+      var actual = 0;
+      function objetivo(seg) {
+        return 96 * (1 - Math.exp(-seg / 4.5));
+      }
+      function pintar(p) {
+        actual = p;
+        fill.style.width = p.toFixed(2) + "%";
+        bar.setAttribute("aria-valuenow", String(Math.round(p)));
+      }
+      function avanzar(ahora) {
+        if (listo) return;
+        var p = objetivo((ahora - inicio) / 1000);
+        if (p > actual) pintar(p);   // nunca retrocede (ni al reintentar)
+        requestAnimationFrame(avanzar);
+      }
+      requestAnimationFrame(avanzar);
 
       var base = (STREAMLIT_APP_URL || "").replace(/\/+$/, "");
-      if (!base || base.indexOf("TU-APP") !== -1) {
-        clearInterval(msgTimer);
-        frame.style.display = "none";
-        msg.textContent = "Falta configurar STREAMLIT_APP_URL en public/index.html.";
-        return;
+      function cargar(extra) {
+        frame.src = base + "/?embed=true" + (extra || "") + "&_t=" + Date.now();
       }
-
-      function cargar() {
-        frame.src = base + "/?embed=true&_t=" + Date.now();
-      }
-
       cargar();
 
-      function ocultarLoader() {
+      // ── Lista: la barra completa el 100 %, y recién ahí se desvanece la pantalla y aparece la app
+      function terminar() {
         if (listo) return;
         listo = true;
-        clearInterval(msgTimer);
         clearInterval(wakeTimer);
-        setTimeout(function () {
-          loader.classList.add("is-ready");
-        }, 350);
+        bar.classList.add("is-full");
+        pintar(100);
+        setTimeout(function () { loader.classList.add("is-ready"); }, 520);
       }
 
       frame.addEventListener("load", function () {
-        // El iframe cargó — esperamos 3 s para que Streamlit renderice antes de quitar el loader.
-        // Si sigue mostrando la pantalla de "sleeping", el wakeTimer lo reintentará solo.
-        setTimeout(ocultarLoader, 3000);
+        // El marco cargó: Streamlit necesita unos segundos para dibujar la app antes de mostrarla.
+        // Si estaba dormida, el wakeTimer la vuelve a pedir sola.
+        setTimeout(terminar, 3000);
       });
 
-      // Botón manual de reintento
       retryBtn.addEventListener("click", function () {
         retryBtn.classList.remove("is-visible");
         intentos = 0;
         listo = false;
-        msg.style.opacity = "0";
-        setTimeout(function () { msg.textContent = "Reconectando…"; msg.style.opacity = "1"; }, 200);
+        bar.classList.remove("is-full");
+        inicio = performance.now();
+        pintar(0);   // el bucle de avanzar() sigue vivo (listo nunca pasó a true): no se arranca otro
         cargar();
       });
 
-      // Si tarda más de 20 s en mostrar algo, reintentamos automáticamente hasta MAX_INTENTOS veces.
-      // Después de eso mostramos el botón manual.
+      // Si en 20 s no se mostró nada, se vuelve a pedir la app (despierta a Streamlit Cloud si estaba dormida)
       var wakeTimer = setInterval(function () {
         if (listo) { clearInterval(wakeTimer); return; }
         intentos++;
         if (intentos <= MAX_INTENTOS) {
-          msg.style.opacity = "0";
-          setTimeout(function () {
-            msg.textContent = intentos <= 2
-              ? "Despertando ScoreLine… (puede tardar ~30 s)"
-              : "Todavía cargando… intento " + intentos + " de " + MAX_INTENTOS;
-            msg.style.opacity = "1";
-          }, 200);
-          // Forzar recarga del iframe para despertar la app
-          frame.src = base + "/?embed=true&_wake=" + intentos + "&_t=" + Date.now();
+          cargar("&_wake=" + intentos);
         } else {
           clearInterval(wakeTimer);
           retryBtn.classList.add("is-visible");
-          msg.style.opacity = "0";
-          setTimeout(function () {
-            msg.textContent = "El servidor tardó más de lo normal.";
-            msg.style.opacity = "1";
-          }, 200);
         }
       }, 20000);
     })();
