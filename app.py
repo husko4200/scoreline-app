@@ -351,9 +351,9 @@ def _nombre_corto(nombre, largo=14):
 
 
 def _barra_superior(seccion_actual):
-    """Selector de deporte a la izquierda y, a la derecha, tres botones cuadrados:
-    lupa (se despliega en el buscador al tocarla), cuenta («Conectar» o el nombre del usuario) y menú ☰
-    (Ajustes y el interruptor de modo oscuro)."""
+    """Selector de deporte a la izquierda y, a la derecha, botones cuadrados:
+    lupa (se despliega en el buscador al tocarla), campana de notificaciones (alertas.py), cuenta («Conectar» o el
+    nombre del usuario) y menú ☰ (Ajustes y el interruptor de modo oscuro)."""
     with st.container(key="sl_topbar"):
         c_dep, c_acc = st.columns([1, 1.4], vertical_alignment="center")
         c_dep.segmented_control("Deporte", DEPORTES, key="sl_deporte", label_visibility="collapsed",
@@ -363,6 +363,7 @@ def _barra_superior(seccion_actual):
             # Buscador plegado: solo se ve la lupa; al tocarla se abre a la izquierda (CSS en tema.py).
             st.text_input("Buscar", key="sl_q", placeholder="Buscar equipo, liga o jugador", label_visibility="collapsed",
                           on_change=_buscar, icon=":material/search:")
+            alertas.boton_barra()   # campana: avisos de favoritos (gratis) y su vigilancia cada 60 s
             if auth.esta_autenticado():
                 usr = auth.usuario_actual() or {}
                 nombre = str(usr.get("nombre") or "Cuenta")
@@ -469,7 +470,6 @@ try:
     _, _partidos_ticker = inicio._resumen_dia()
 except Exception:  # noqa: BLE001
     _partidos_ticker = []
-alertas.panel()   # alertas de favoritos: se vigilan cada 60 s en todas las secciones
 # La cuenta y el llamado a Pro viven en la barra superior: el menú solo navega.
 if auth.es_admin():
     if st.sidebar.button(

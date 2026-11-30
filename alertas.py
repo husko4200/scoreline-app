@@ -1,7 +1,7 @@
 """Alertas de tus favoritos: partido por empezar, cambio de estado de lesión y movimiento de línea.
 
-Uso (en app.py, dentro del menú lateral):
-    alertas.panel()
+Uso (en app.py, en la barra superior junto a la lupa; gratis para todos los usuarios):
+    alertas.boton_barra()
 
 Cómo funciona
   · Un fragmento revisa los favoritos cada 60 s en TODAS las secciones (no hace falta estar en Inicio).
@@ -282,34 +282,58 @@ def revisar(cfg, ahora=None) -> list[dict]:
 
 
 # ---------------------------------------------------------------- entrega al navegador
+# Punto rojo en la campana cuando llegan avisos nuevos: se marca en <html data-sl-notif-nuevas> (React nunca toca ese
+# atributo, así que sobrevive a las recargas) y se borra al abrir la campana. El script vive en la página, no en el
+# iframe del componente, para seguir funcionando cuando el iframe desaparece.
+_JS_PUNTO = (
+    "(function(){var D=document;D.documentElement.setAttribute('data-sl-notif-nuevas','1');"
+    "if(window.__slNotifClic)return;window.__slNotifClic=1;"
+    "D.addEventListener('click',function(e){if(e.target&&e.target.closest&&e.target.closest('.st-key-sl_top_notif button'))"
+    "D.documentElement.removeAttribute('data-sl-notif-nuevas');},true);})();"
+)
+
+
 def _enviar(avisos):
-    """Pasa los avisos a movimiento.py (ya instalado en la página). Reintenta unos segundos si aún no está listo."""
+    """Pasa los avisos a movimiento.py (ya instalado en la página) y enciende el punto de la campana.
+    Reintenta unos segundos si movimiento.py aún no está listo."""
     if not avisos:
         return
     carga = json.dumps(avisos, ensure_ascii=True).replace("</", "<\\/")
+    punto = json.dumps(_JS_PUNTO)
     components.html(
-        "<script>(function(){var A=" + carga + ",n=0;(function t(){var p=window.parent&&window.parent.__pl;"
+        "<script>(function(){var P=window.parent;try{var s=P.document.createElement('script');s.textContent=" + punto + ";"
+        "P.document.head.appendChild(s);s.remove();}catch(e){}"
+        "var A=" + carga + ",n=0;(function t(){var p=P&&P.__pl;"
         "if(p&&p.alertas){p.alertas(A);return}if(n++<25)setTimeout(t,400)})()})()</script>", height=0)
 
 
+# Botón para pedir permiso de notificaciones del sistema. Va en un iframe (components.html) porque el permiso hay que
+# pedirlo dentro del mismo clic. Toma los colores de la página para verse igual en claro y en oscuro.
 _BOTON_NOTIF = """
-<style>body{margin:0;font-family:Inter,system-ui,sans-serif}
-button{width:100%;padding:.5rem .7rem;border-radius:10px;border:1px solid #D9DFEA;background:#fff;color:#0F172A;font-weight:600;font-size:.85rem;cursor:pointer}
-button:hover{border-color:#4F46E5;color:#3730A3}</style>
-<button id="b" type="button">🔔 Activar avisos del navegador</button>
+<style>html,body{margin:0;background:transparent;font-family:Inter,system-ui,sans-serif}
+button{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:40px;padding:0 12px;border-radius:10px;
+  border:1px solid var(--bd,#E4E4E7);background:var(--bg,#fff);color:var(--tx,#18181B);font:600 .84rem Inter,system-ui,sans-serif;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--ac,#4F46E5)}
+button:disabled{cursor:default;opacity:.85}</style>
+<button id="b" type="button">Activar avisos del navegador</button>
 <script>
 (function(){var P=window.parent,b=document.getElementById('b');
+try{var app=P.document.querySelector('.stApp')||P.document.documentElement,cs=P.getComputedStyle(app),r=document.documentElement.style;
+  [['--bd','--sl-ib-bd'],['--bg','--sl-ib-bg'],['--tx','--sl-text'],['--ac','--sl-accent']].forEach(function(x){
+    var v=cs.getPropertyValue(x[1]).trim();if(v)r.setProperty(x[0],v);});}catch(e){}
 function pintar(){var N=P&&P.Notification;
-  if(!N){b.textContent='🔕 Este navegador no admite notificaciones';b.disabled=true;return}
-  if(N.permission==='granted'){b.textContent='✅ Avisos del navegador activados';}
-  else if(N.permission==='denied'){b.textContent='🚫 Bloqueados: actívalos en el candado de la barra de direcciones';b.disabled=true;}
-  else{b.textContent='🔔 Activar avisos del navegador';}}
+  if(!N){b.textContent='Este navegador no admite notificaciones';b.disabled=true;return}
+  if(N.permission==='granted'){b.textContent='\\u2713 Avisos del navegador activados';b.disabled=true;}
+  else if(N.permission==='denied'){b.textContent='Avisos bloqueados en este navegador';b.disabled=true;}
+  else{b.textContent='Activar avisos del navegador';}}
 b.onclick=function(){var N=P.Notification;if(!N)return;
   (N.requestPermission()||Promise.resolve()).then(function(){pintar();
-    if(N.permission==='granted'&&P.__pl&&P.__pl.alertas){P.__pl.alertas([{id:'prueba:'+Date.now(),emoji:'🔔',titulo:'Avisos activados',texto:'Así te llegarán las alertas de tus favoritos.',tipo:'prueba'}])}});};
+    if(N.permission==='granted'&&P.__pl&&P.__pl.alertas){P.__pl.alertas([{id:'prueba:'+Date.now(),emoji:'\\uD83D\\uDD14',titulo:'Avisos activados',texto:'As\\u00ed te llegar\\u00e1n las alertas de tus favoritos.',tipo:'prueba'}])}});};
 pintar();})();
 </script>
 """
+
+_MINUTOS = [10, 15, 30, 45, 60]
 
 
 def _guardar_config():
@@ -325,6 +349,7 @@ def _probar():
 
 @st.fragment(run_every=60)
 def _vigilar():
+    """Revisa los favoritos cada 60 s (también con la campana cerrada) y dibuja la lista de avisos de la campana."""
     cfg = cargar_config()
     hist = st.session_state.setdefault("al_hist", [])
     nuevos = []
@@ -340,7 +365,7 @@ def _vigilar():
     if (cfg["partido"] or cfg["lesion"] or cfg["linea"]) and favoritos.hay_favoritos() and not primera:
         try:
             nuevos += revisar(cfg)
-        except Exception:  # noqa: BLE001 - una falla de red no debe romper el menú
+        except Exception:  # noqa: BLE001 - una falla de red no debe romper la barra
             pass
     if nuevos:
         _enviar(nuevos)
@@ -348,14 +373,13 @@ def _vigilar():
         hist[:0] = [{**a, "hora": hora} for a in nuevos]
         del hist[MAX_HISTORIAL:]
     if hist:
-        st.caption("Últimos avisos")
-        for a in hist[:6]:
-            st.markdown(f'<div style="font-size:.8rem;line-height:1.35;margin:.15rem 0">{a["emoji"]} <b>{a["hora"]}</b> · {_esc(a["texto"])}</div>',
-                        unsafe_allow_html=True)
-    elif favoritos.hay_favoritos():
-        st.caption("Vigilando tus favoritos… aquí aparecerán los avisos.")
+        filas = "".join(f'<div class="sl-notif-item"><span class="sl-notif-emo">{_esc(a.get("emoji", "🔔"))}</span>'
+                        f'<div><p>{_esc(a["texto"])}</p><small>{_esc(a["hora"])}</small></div></div>' for a in hist[:6])
+        st.markdown(f'<div class="sl-notif-lista">{filas}</div>', unsafe_allow_html=True)
     else:
-        st.caption("Agrega favoritos en Inicio para recibir avisos.")
+        txt = ("Vigilando tus favoritos. Aquí aparecerán los avisos." if favoritos.hay_favoritos()
+               else "Marca equipos o jugadores con ★ para recibir avisos de sus partidos, lesiones y líneas.")
+        st.markdown(f'<div class="sl-notif-vacio"><span>🔔</span><p>{_esc(txt)}</p></div>', unsafe_allow_html=True)
 
 
 def _esc(t):
@@ -363,28 +387,28 @@ def _esc(t):
     return escape(str(t))
 
 
-def panel():
-    """Panel «🔔 Alertas» del menú lateral + vigilancia en segundo plano (solo ScoreLine Pro)."""
-    import planes
-    if not planes.es_pro():
-        with st.sidebar.expander("Notificaciones (Pro)", expanded=False):
-            st.caption("Las alertas y notificaciones en vivo de tus favoritos son exclusivas de ScoreLine Pro.")
-            if st.button("Desbloquear notificaciones", key="al_unlock_pro", use_container_width=True):
-                planes.modal_pro("Activa ScoreLine Pro para recibir alertas de partidos, lesiones y líneas.")
-        return
+def boton_barra():
+    """Campana de la barra superior (gratis para todos): avisos recientes, qué avisar y permiso del navegador.
+    Lleva dentro la vigilancia de favoritos, que corre cada 60 s en todas las secciones."""
     cfg = cargar_config()
-    with st.sidebar.expander("Alertas de favoritos", expanded=False):
-        st.toggle("Partido por empezar", cfg["partido"], key="al_partido", on_change=_guardar_config)
-        opciones_mins = [10, 15, 30, 45, 60]
-        idx = opciones_mins.index(cfg["minutos"]) if cfg["minutos"] in opciones_mins else 1
-        mins = st.selectbox("Avisar con … min de anticipación", opciones_mins, index=idx,
-                            format_func=lambda m: f"{m} minutos", key="al_minutos_sel")
-        st.toggle("Cambio de estado de lesión", cfg["lesion"], key="al_lesion", on_change=_guardar_config)
-        st.toggle("Movimiento de la línea", cfg["linea"], key="al_linea", on_change=_guardar_config)
-        if st.button("Guardar preferencias", use_container_width=True, key="al_guardar_btn", type="primary"):
-            st.session_state["al_minutos"] = mins
-            cfg["minutos"] = mins
-            _escribir_json(ARCHIVO_CONFIG, cfg)
-            st.success("Preferencias guardadas")
-        st.button("Probar un aviso", on_click=_probar, use_container_width=True, key="al_probar")
+    with st.popover("Notificaciones", icon=":material/notifications:", key="sl_top_notif",
+                    help="Avisos de tus favoritos"):
+        st.markdown('<div class="sl-notif-cab"><b>Notificaciones</b><span>Avisos de tus equipos y jugadores favoritos</span></div>',
+                    unsafe_allow_html=True)
         _vigilar()
+        st.markdown('<div class="sl-notif-sub">Avísame cuando</div>', unsafe_allow_html=True)
+        st.toggle("Un partido esté por empezar", cfg["partido"], key="al_partido", on_change=_guardar_config)
+        if "al_minutos" not in st.session_state:
+            st.session_state["al_minutos"] = cfg["minutos"] if cfg["minutos"] in _MINUTOS else 30
+        st.selectbox("Anticipación", _MINUTOS, key="al_minutos", format_func=lambda m: f"{m} minutos antes",
+                     on_change=_guardar_config, label_visibility="collapsed",
+                     disabled=not st.session_state.get("al_partido", cfg["partido"]))
+        st.toggle("Cambie el estado de una lesión", cfg["lesion"], key="al_lesion", on_change=_guardar_config)
+        st.toggle("Se mueva la línea", cfg["linea"], key="al_linea", on_change=_guardar_config)
+        components.html(_BOTON_NOTIF, height=44)
+        st.button("Probar un aviso", on_click=_probar, use_container_width=True, key="al_probar", icon=":material/campaign:")
+
+
+def panel():
+    """Nombre antiguo: las notificaciones ya no van en el menú lateral sino en la campana de la barra superior."""
+    boton_barra()

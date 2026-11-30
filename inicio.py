@@ -290,7 +290,7 @@ def _resumen_dia_red():
 
 
 def _abrir_alertas_js():
-    """Dispara scroll y apertura del expander de alertas en el sidebar al pulsar 'Ver alertas'."""
+    """Abre la campana de notificaciones de la barra superior al pulsar 'Ver alertas'."""
     if st.session_state.pop("_sl_ver_alertas", False):
         components.html(
             """<script>
@@ -298,18 +298,9 @@ def _abrir_alertas_js():
   try {
     var P = window.parent;
     var doc = P.document;
-    var sb = doc.querySelector('[data-testid="stSidebar"]');
-    if (sb && sb.getAttribute('aria-expanded') === 'false') {
-      var expandBtn = doc.querySelector('[data-testid="stExpandSidebarButton"], button[aria-label="Expand sidebar"]');
-      if (expandBtn) expandBtn.click();
-    }
     setTimeout(function() {
-      var exp = doc.querySelector('[data-testid="stSidebar"] [data-testid="stExpander"]');
-      if (exp) {
-        var sum = exp.querySelector('summary');
-        if (sum && !exp.querySelector('details[open]')) sum.click();
-        exp.scrollIntoView({behavior: 'smooth', block: 'center'});
-      }
+      var bell = doc.querySelector('.st-key-sl_top_notif button[aria-expanded="false"]');
+      if (bell) { bell.scrollIntoView({behavior: 'smooth', block: 'center'}); bell.click(); }
     }, 150);
   } catch(e) {}
 })();
