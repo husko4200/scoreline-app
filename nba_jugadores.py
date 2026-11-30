@@ -7,8 +7,6 @@ Cómo usarlo desde otro archivo:
     nba_jugadores.render()
 """
 import html
-import json
-import os
 import re
 import zlib
 from concurrent.futures import ThreadPoolExecutor
@@ -1223,35 +1221,17 @@ def _buscador_rapido(por_id, elegidos, nombre, idx=None):
 
 # ---------------------------------------------------------------------------
 # Favoritos: mini carpeta de jugadores guardados para ponerlos rápido en el buscador
+# (los de cada usuario, en su cuenta o en su sesión: favoritos.py)
 # ---------------------------------------------------------------------------
-ARCHIVO_FAVORITOS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "favoritos_jugadores.json")
-
-
-def _leer_favoritos():
-    """Ids (como texto) guardados en el archivo; lista vacía si no existe o no se puede leer."""
-    try:
-        with open(ARCHIVO_FAVORITOS, encoding="utf-8") as f:
-            datos = json.load(f)
-        return [str(i) for i in datos] if isinstance(datos, list) else []
-    except (OSError, ValueError):
-        return []
-
-
 def _favoritos_actuales():
-    if "jug_favoritos" not in st.session_state:
-        st.session_state["jug_favoritos"] = _leer_favoritos()
-    return list(st.session_state["jug_favoritos"])
+    import favoritos
+    return favoritos.jugadores()
 
 
 def _guardar_favoritos(ids):
-    """Guarda en la sesión y en el archivo (si el archivo no se puede escribir, igual quedan durante la sesión)."""
-    st.session_state["jug_favoritos"] = list(ids)
-    try:
-        with open(ARCHIVO_FAVORITOS, "w", encoding="utf-8") as f:
-            json.dump(list(ids), f, ensure_ascii=False)
-        st.session_state.pop("jug_fav_error", None)
-    except OSError:
-        st.session_state["jug_fav_error"] = True
+    """Guarda los jugadores favoritos de este usuario (si la cuenta falla, quedan en la sesión y se avisa)."""
+    import favoritos
+    favoritos.guardar_jugadores(ids)
 
 
 def _orden_favoritos(por_id):
@@ -1400,7 +1380,7 @@ def _carpeta_favoritos_interna(por_id, elegidos):
                            placeholder="Elige los que quieras quitar...")
             c4.button("🗑 Quitar", key="jug_fav_quitar_btn", on_click=_fav_quitar, use_container_width=True)
         if st.session_state.get("jug_fav_error"):
-            st.caption("⚠️ No se pudo escribir el archivo de favoritos: durarán solo mientras esta sesión esté abierta.")
+            st.caption("⚠️ No se pudieron guardar tus favoritos en tu cuenta: durarán solo mientras esta sesión esté abierta.")
 
 
 # ---------------------------------------------------------------------------
