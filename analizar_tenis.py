@@ -8,6 +8,7 @@ cuotas de tenis, así que se informa la cuota mínima desde la que la apuesta se
 from __future__ import annotations
 
 import datetime as _dt
+import re
 import unicodedata
 
 import streamlit as st
@@ -16,32 +17,65 @@ import analizar_comun as ac
 
 CIRCUITOS = ["ATP", "WTA"]
 SUPERFICIES = {"": "Todas", "Dura": "Dura", "Arcilla": "Arcilla", "Césped": "Césped"}
-# clave → etiqueta, tipo (sino = sí/no; num = más/menos de una línea; hand = hándicap), dato de _metricas, sentido,
-#          línea por defecto, unidad (para las frases)
+# Los mercados que ofrecen las casas para un partido de tenis. clave → etiqueta, tipo (sino = sí/no; num = más/menos de
+# una línea; hand = hándicap), dato de la fila (tennis_lineas._metricas o metricas_extra), sentido, línea por defecto,
+# unidad (para las frases), y «corto»: lo que se lee en la cápsula del grupo cuando está elegido («1.er set · gana»).
 MERCADOS = {
     "gana":       {"etiqueta": "Gana el partido", "tipo": "sino", "dato": "gana", "unidad": "victorias seguidas"},
     "pierde":     {"etiqueta": "Pierde el partido", "tipo": "sino", "dato": "pierde", "unidad": "derrotas seguidas"},
-    "gana_1s":    {"etiqueta": "Gana el 1.er set", "tipo": "sino", "dato": "gana_1s", "unidad": "partidos seguidos ganando el 1.er set"},
-    "gana_algun": {"etiqueta": "Gana al menos un set", "tipo": "sino", "dato": "gana_algun",
+    "hc_games":   {"etiqueta": "Hándicap de games", "tipo": "hand", "dato": "gm", "linea": -3.5, "unidad": "games"},
+    "gana_1s":    {"etiqueta": "Gana el 1.er set", "tipo": "sino", "dato": "gana_1s", "corto": "gana",
+                   "unidad": "partidos seguidos ganando el 1.er set"},
+    "pierde_1s":  {"etiqueta": "Pierde el 1.er set", "tipo": "sino", "dato": "pierde_1s", "corto": "pierde",
+                   "unidad": "partidos seguidos perdiendo el 1.er set"},
+    "gana_2s":    {"etiqueta": "Gana el 2.º set", "tipo": "sino", "dato": "gana_2s", "corto": "gana",
+                   "unidad": "partidos seguidos ganando el 2.º set"},
+    "pierde_2s":  {"etiqueta": "Pierde el 2.º set", "tipo": "sino", "dato": "pierde_2s", "corto": "pierde",
+                   "unidad": "partidos seguidos perdiendo el 2.º set"},
+    "gana_1s_partido": {"etiqueta": "Gana el 1.er set y el partido", "tipo": "sino", "dato": "gana_1s_partido",
+                        "corto": "gana los dos", "unidad": "partidos seguidos ganando el 1.er set y el partido"},
+    "remonta":    {"etiqueta": "Pierde el 1.er set y gana el partido", "tipo": "sino", "dato": "remonta", "corto": "remontada",
+                   "unidad": "remontadas seguidas"},
+    "sin_ceder":  {"etiqueta": "Gana sin ceder sets (−1,5 sets)", "tipo": "sino", "dato": "sin_ceder", "corto": "−1,5",
+                   "unidad": "victorias seguidas sin ceder sets"},
+    "gana_algun": {"etiqueta": "Gana al menos un set (+1,5 sets)", "tipo": "sino", "dato": "gana_algun", "corto": "+1,5",
                    "unidad": "partidos seguidos ganando al menos un set"},
-    "sin_ceder":  {"etiqueta": "Gana sin ceder sets", "tipo": "sino", "dato": "sin_ceder", "unidad": "victorias seguidas sin ceder sets"},
-    "decisivo":   {"etiqueta": "Va a set decisivo", "tipo": "sino", "dato": "decisivo", "unidad": "partidos seguidos a set decisivo"},
-    "hay_tb":     {"etiqueta": "Hay tie-break", "tipo": "sino", "dato": "hay_tb", "unidad": "partidos seguidos con tie-break"},
+    "decisivo":   {"etiqueta": "Va a set decisivo", "tipo": "sino", "dato": "decisivo", "corto": "con set decisivo",
+                   "unidad": "partidos seguidos a set decisivo"},
+    "no_decisivo": {"etiqueta": "Se define sin set decisivo", "tipo": "sino", "dato": "no_decisivo", "corto": "sin set decisivo",
+                    "unidad": "partidos seguidos sin set decisivo"},
     "gtot_mas":   {"etiqueta": "Más games en el partido", "tipo": "num", "dato": "gtot", "sentido": "mas", "linea": 22.5,
-                   "unidad": "games en el partido"},
+                   "unidad": "games en el partido", "corto": "más"},
     "gtot_menos": {"etiqueta": "Menos games en el partido", "tipo": "num", "dato": "gtot", "sentido": "menos", "linea": 21.5,
-                   "unidad": "games en el partido"},
+                   "unidad": "games en el partido", "corto": "menos"},
     "gw_mas":     {"etiqueta": "Más games del jugador", "tipo": "num", "dato": "gw", "sentido": "mas", "linea": 12.5,
-                   "unidad": "games ganados"},
+                   "unidad": "games ganados", "corto": "más"},
     "gw_menos":   {"etiqueta": "Menos games del jugador", "tipo": "num", "dato": "gw", "sentido": "menos", "linea": 10.5,
-                   "unidad": "games ganados"},
-    "hc_games":   {"etiqueta": "Cubre el hándicap de games", "tipo": "hand", "dato": "gm", "linea": -3.5, "unidad": "games"},
+                   "unidad": "games ganados", "corto": "menos"},
     "g1_mas":     {"etiqueta": "Más games en el 1.er set", "tipo": "num", "dato": "g1tot", "sentido": "mas", "linea": 9.5,
-                   "unidad": "games en el 1.er set"},
+                   "unidad": "games en el 1.er set", "corto": "más"},
     "g1_menos":   {"etiqueta": "Menos games en el 1.er set", "tipo": "num", "dato": "g1tot", "sentido": "menos", "linea": 9.5,
-                   "unidad": "games en el 1.er set"},
+                   "unidad": "games en el 1.er set", "corto": "menos"},
+    "hay_tb":     {"etiqueta": "Hay tie-break en el partido", "tipo": "sino", "dato": "hay_tb", "corto": "hay",
+                   "unidad": "partidos seguidos con tie-break"},
+    "no_tb":      {"etiqueta": "No hay tie-break", "tipo": "sino", "dato": "no_tb", "corto": "no hay",
+                   "unidad": "partidos seguidos sin tie-break"},
+    "tb_1s":      {"etiqueta": "Hay tie-break en el 1.er set", "tipo": "sino", "dato": "tb_1s", "corto": "en el 1.er set",
+                   "unidad": "partidos seguidos con tie-break en el 1.er set"},
+    "impar":      {"etiqueta": "Total de games impar", "tipo": "sino", "dato": "impar", "corto": "impar",
+                   "unidad": "partidos seguidos con un total de games impar"},
+    "par":        {"etiqueta": "Total de games par", "tipo": "sino", "dato": "par", "corto": "par",
+                   "unidad": "partidos seguidos con un total de games par"},
 }
-PARTIDOS_OPCIONES = [5, 8, 10]
+# En el menú, igual que en fútbol y NBA: ganador, perdedor y hándicap sueltos; el resto agrupado con su mini menú.
+SUELTOS = ("gana", "pierde", "hc_games")
+GRUPOS = {"1.er set": ("gana_1s", "pierde_1s"), "2.º set": ("gana_2s", "pierde_2s"),
+          "1.er set y partido": ("gana_1s_partido", "remonta"), "Hándicap de sets": ("sin_ceder", "gana_algun"),
+          "Total de sets": ("decisivo", "no_decisivo"), "Total de games": ("gtot_mas", "gtot_menos"),
+          "Games del jugador": ("gw_mas", "gw_menos"), "Games del 1.er set": ("g1_mas", "g1_menos"),
+          "Tie-break": ("hay_tb", "no_tb", "tb_1s"), "Games par o impar": ("impar", "par")}
+PARTIDOS_OPCIONES = [5, 10, 15, 20, 25]
+PARTIDOS_DEFECTO = 10
 MIN_PARTIDOS = 4
 RANKING_MAX = 150      # solo tenistas activos del top 150
 DIAS_ACTIVO = 45
@@ -94,6 +128,29 @@ def mismo_jugador(a: str, b: str) -> bool:
     return bool(apellido_comun) and na[0][0] == nb[0][0]
 
 
+def metricas_extra(f: dict) -> dict:
+    """Lo que falta para los mercados nuevos, desde el marcador («6-4 3-6 7-6», games del jugador primero): 1.er set
+    perdido, 2.º set, tie-break en el 1.er set, sin set decisivo, sin tie-break y total de games par o impar."""
+    sets = [tuple(int(x) for x in s.split("-")) for s in str(f.get("marcador") or "").split()
+            if re.fullmatch(r"\d+-\d+", s)]
+    sn = lambda c: 1.0 if c else -1.0   # noqa: E731  (+1 se cumplió, −1 no: lo mismo que _metricas)
+    out = {}
+    if sets:
+        a1, b1 = sets[0]
+        out.update(pierde_1s=sn(b1 > a1), tb_1s=sn({a1, b1} == {6, 7}))
+    if len(sets) >= 2:
+        a2, b2 = sets[1]
+        out.update(gana_2s=sn(a2 > b2), pierde_2s=sn(b2 > a2))
+    if f.get("decisivo") is not None:
+        out["no_decisivo"] = -float(f["decisivo"])
+    if f.get("hay_tb") is not None:
+        out["no_tb"] = -float(f["hay_tb"])
+    if f.get("gtot") is not None:
+        out["impar"] = sn(int(f["gtot"]) % 2 == 1)
+        out["par"] = -out["impar"]
+    return out
+
+
 # ================================================================ datos
 @st.cache_data(ttl=1800, show_spinner=False)
 def tenistas(tour: str, superficie: str = "") -> dict[str, dict]:
@@ -121,6 +178,7 @@ def tenistas(tour: str, superficie: str = "") -> dict[str, dict]:
         filas = tl._serie(g.tail(30))
         for f in filas:
             f["fecha_txt"] = f"{f['fecha']:%d/%m}"
+            f.update(metricas_extra(f))
         out[str(nombre)] = {"rank": rank, "filas": filas}
     return out
 
@@ -163,8 +221,13 @@ def texto_apuesta(mercado: str, nombre: str, linea: float | None) -> str:
         quien = f" de {nombre}" if mk["dato"] == "gw" else ""
         return f"{'Más' if mk['sentido'] == 'mas' else 'Menos'} de {ac.n(linea)} {mk['unidad']}{quien}"
     return {"gana": f"Gana {nombre}", "pierde": f"Pierde {nombre}", "gana_1s": f"{nombre} gana el 1.er set",
-            "gana_algun": f"{nombre} gana al menos un set", "sin_ceder": f"{nombre} gana sin ceder sets",
-            "decisivo": "El partido va a set decisivo", "hay_tb": "Hay al menos un tie-break"}[mercado]
+            "pierde_1s": f"{nombre} pierde el 1.er set", "gana_2s": f"{nombre} gana el 2.º set",
+            "pierde_2s": f"{nombre} pierde el 2.º set", "gana_1s_partido": f"{nombre} gana el 1.er set y el partido",
+            "remonta": f"{nombre} pierde el 1.er set y gana el partido",
+            "gana_algun": f"{nombre} gana al menos un set (+1,5 sets)", "sin_ceder": f"{nombre} gana sin ceder sets (−1,5 sets)",
+            "decisivo": "El partido va a set decisivo", "no_decisivo": "El partido se define sin set decisivo",
+            "hay_tb": "Hay al menos un tie-break", "no_tb": "No hay tie-break", "tb_1s": "Hay tie-break en el 1.er set",
+            "impar": "Total de games impar", "par": "Total de games par"}[mercado]
 
 
 def apuesta(mejor: dict, proximos: list[dict], mercado: str, linea: float | None) -> dict:
@@ -200,6 +263,9 @@ def _frase(mercado: str, linea) -> str:
     return f"partidos seguidos con {'más' if mk['sentido'] == 'mas' else 'menos'} de {ac.n(linea)} {mk['unidad']}"
 
 
+_K_TIPO = "aten_tipo"
+
+
 @st.dialog("Analizar rachas de tenis", width="large")
 def dialogo() -> None:
     """Menú del botón «Analizar rachas»: circuito, superficie, línea y partidos a revisar."""
@@ -211,9 +277,14 @@ def dialogo() -> None:
     tour = c1.segmented_control("Circuito", CIRCUITOS, default=previo.get("tour", "ATP"), key="aten_tour") or "ATP"
     sup = c2.selectbox("Superficie", list(SUPERFICIES), format_func=SUPERFICIES.get,
                        index=list(SUPERFICIES).index(previo.get("sup", "")), key="aten_sup")
-    defecto = previo.get("mercado") if previo.get("mercado") in MERCADOS else "gana"
-    mercado = st.pills("¿Qué racha buscas?", list(MERCADOS), format_func=lambda k: MERCADOS[k]["etiqueta"],
-                       selection_mode="single", default=defecto, key="aten_mercado") or "gana"
+    if st.session_state.get(_K_TIPO) not in MERCADOS:
+        st.session_state[_K_TIPO] = previo.get("mercado") if previo.get("mercado") in MERCADOS else "gana"
+    mercado = st.session_state[_K_TIPO]
+    import analizar_futbol as af
+    st.markdown(f"<style>{af.css_menu('aten')}</style>", unsafe_allow_html=True)
+    ac.selector("aten", _K_TIPO, [(c, MERCADOS[c]["etiqueta"]) for c in SUELTOS],
+                [(g, [(c, MERCADOS[c]["etiqueta"]) for c in cs]) for g, cs in GRUPOS.items()], mercado,
+                lambda c: MERCADOS[c].get("corto", ""), titulo="¿Qué racha buscas?")
     mk = MERCADOS[mercado]
     linea = None
     if mk["tipo"] == "hand":
@@ -223,8 +294,9 @@ def dialogo() -> None:
     elif mk["tipo"] == "num":
         linea = st.number_input(f"Línea ({mk['unidad']})", min_value=0.5, max_value=65.5, value=mk["linea"], step=1.0,
                                 format="%.1f", key=f"aten_linea_{mercado}")
-    n = st.segmented_control("Partidos a revisar", PARTIDOS_OPCIONES, default=previo.get("n", 8), key="aten_n",
-                             format_func=lambda x: f"Últimos {x}") or 8
+    previo_n = previo.get("n") if previo.get("n") in PARTIDOS_OPCIONES else PARTIDOS_DEFECTO
+    n = st.segmented_control("Partidos a revisar", PARTIDOS_OPCIONES, default=previo_n, key="aten_n",
+                             format_func=lambda x: f"Últimos {x}") or previo_n
     if st.button("🔍 Buscar la mejor racha", type="primary", use_container_width=True, key="aten_buscar"):
         st.session_state["aten_busqueda"] = {"tour": tour, "sup": sup, "mercado": mercado,
                                              "linea": float(linea) if linea is not None else None, "n": int(n)}
@@ -254,7 +326,7 @@ def resultados(params: dict) -> None:
     mejor = top[0]
     sup_txt = f" · {SUPERFICIES[params['sup']].lower()}" if params.get("sup") else ""
     rank = f" · n.º {mejor['rank']}" if mejor.get("rank") else ""
-    stats = ("Ganó " + f"{sum(1 for f in mejor['rows'] if f.get('gana'))} de {mejor['n']}" if mk["tipo"] == "sino"
+    stats = ("Ganó " + f"{sum(1 for f in mejor['rows'] if (f.get('gana') or 0) > 0)} de {mejor['n']}" if mk["tipo"] == "sino"
              else (f"Diferencia media {signo(round(mejor['prom'], 1))} games" if mk["tipo"] == "hand"
                    else f"Promedio {ac.n(mejor['prom'])} {mk['unidad']}"))
     st.markdown(ac.tarjeta(f"{mk['etiqueta']} · {params['tour']}{sup_txt}", fotos.get(mejor["nombre"], ""),

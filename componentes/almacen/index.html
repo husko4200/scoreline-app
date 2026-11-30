@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><title>ScoreLine · almacén</title></head>
+<body>
+<!--
+  Componente invisible de sesiones.py: guarda en el navegador (localStorage, con copia en cookie) el token de sesión,
+  el id del navegador y las preguntas gratis usadas de ScoreLine AI, y le devuelve a Python lo que hay guardado.
+
+  Por qué localStorage y no solo cookies: la app publicada va dentro de un marco (la web .web.app muestra
+  scoreline.streamlit.app). Ahí las cookies son «de terceros»: muchos navegadores no las guardan o no las mandan al
+  servidor, y la sesión se perdía al recargar. localStorage dentro del marco sí se conserva, y el valor le llega a
+  Python por el canal del componente (no depende de que la cookie viaje con la conexión).
+
+  Protocolo de componentes de Streamlit (el mismo de streamlit-component-lib), sin dependencias:
+    · el marco avisa «streamlit:componentReady» y pide alto 0;
+    · en cada «streamlit:render» aplica args.guardar ({clave: valor} guarda, {clave: null} borra) y, si lo guardado
+      cambió desde el último envío, lo manda con «streamlit:setComponentValue».
+-->
+<script>
+(function () {
+  var CLAVES = ["sl_sesion", "sl_disp", "sl_ai_uso"];
+  var COOKIE_SEG = { sl_sesion: 30 * 86400, sl_disp: 2 * 365 * 86400 };   // también van en cookie (respaldo)
+  var ultimo = null;
+
+  function enviar(tipo, datos) {
+    var msg = { isStreamlitMessage: true, type: tipo };
+    for (var k in datos) msg[k] = datos[k];
+    window.parent.postMessage(msg, "*");
+  }
+
+  function almacen() {
+    try { var s = window.localStorage; s.getItem("sl_prueba"); return s; } catch (e) { return null; }
+  }
+
+  function leerCookie(nombre) {
+    var m = document.cookie.match(new RegExp("(?:^|; )" + nombre + "=([^;]*)"));
+    return m ? decodeURIComponent(m[1]) : null;
+  }
+
+  function escribirCookie(nombre, valor) {
+    var extra = location.protocol === "https:" ? "; SameSite=None; Secure; Partitioned" : "; SameSite=Lax";
+    document.cookie = nombre + "=" + (valor === null ? "; max-age=0" : encodeURIComponent(valor) + "; max-age=" + COOKIE_SEG[nombre])
+      + "; path=/" + extra;
+  }
+
+  function aplicar(guardar) {
+    var s = almacen();
+    Object.keys(guardar || {}).forEach(function (k) {
+      if (CLAVES.indexOf(k) < 0) return;
+      var v = guardar[k] === null ? null : String(guardar[k]);
+      try { if (s) { if (v === null) s.removeItem(k); else s.setItem(k, v); } } catch (e) {}
+      if (k in COOKIE_SEG) { try { escribirCookie(k, v); } catch (e) {} }
+    });
+  }
+
+  function leer() {
+    var s = almacen(), out = {};
+    CLAVES.forEach(function (k) {
+      var v = null;
+      try { v = s ? s.getItem(k) : null; } catch (e) {}
+      if (v === null && k in COOKIE_SEG) { try { v = leerCookie(k); } catch (e) {} }
+      out[k] = v;
+    });
+    return out;
+  }
+
+  window.addEventListener("message", function (ev) {
+    if (ev.source !== window.parent) return;
+    var d = ev.data || {};
+    if (d.type !== "streamlit:render") return;
+    aplicar((d.args || {}).guardar);
+    var valor = leer(), txt = JSON.stringify(valor);
+    if (txt !== ultimo) {
+      ultimo = txt;
+      enviar("streamlit:setComponentValue", { value: valor, dataType: "json" });
+    }
+  });
+
+  enviar("streamlit:componentReady", { apiVersion: 1 });
+  enviar("streamlit:setFrameHeight", { height: 0 });
+})();
+</script>
+</body>
+</html>

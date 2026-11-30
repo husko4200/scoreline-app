@@ -57,3 +57,21 @@ def test_funciones_pro_y_placeholder_pago(monkeypatch):
     assert len(planes.FUNCIONES_PRO) >= 5
     url = planes.iniciar_pago("cliente@test.com")
     assert "cliente@test.com" in url
+
+
+def test_tiempo_restante_de_la_suscripcion():
+    from datetime import date
+    hoy = date(2026, 11, 30)
+    assert planes.tiempo_restante("2026-11-30", hoy) == "Vence hoy"           # el último día todavía es Pro
+    assert planes.tiempo_restante("2026-12-01", hoy) == "Te queda 1 día"
+    assert planes.tiempo_restante("2026-12-12", hoy) == "Te quedan 12 días"
+    assert planes.tiempo_restante("2027-02-04", hoy) == "Te quedan 2 meses y 5 días"
+    assert planes.tiempo_restante("2027-11-30", hoy) == "Te queda 1 año"
+    assert planes.tiempo_restante("2028-02-15", hoy) == "Te quedan 1 año, 2 meses y 16 días"
+    assert planes.tiempo_restante("2026-11-29", hoy) is None                 # ya venció
+    assert planes.tiempo_restante(None, hoy) is None                         # sin vencimiento
+    assert planes.tiempo_restante("no-es-fecha", hoy) is None
+    assert planes.fecha_vence_txt("2027-02-04", hoy) == "Vence el 4 de febrero de 2027"
+    assert planes.fecha_vence_txt("2026-11-30", hoy) == "Vence el 30 de noviembre de 2026"
+    assert planes.fecha_vence_txt("2026-11-29", hoy) == "Venció el 29 de noviembre de 2026"
+    assert planes.fecha_vence_txt(None, hoy) is None

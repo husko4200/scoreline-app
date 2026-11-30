@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from html import escape as _esc
 
+import streamlit as st
+
 import analizar_futbol as af
 
 CSS = af.CSS + """<style>
@@ -95,11 +97,15 @@ def bloque_apuesta(ap: dict, nota_base: str = "") -> str:
 
 
 def tarjeta(kick: str, img: str, nombre: str, frase: str, mejor: dict, stats_txt: str, fichas_html: str,
-            apuesta_html: str, foto: bool = False, extra: str = "") -> str:
-    """La tarjeta de la mejor racha (mismo diseño que la de fútbol)."""
-    return (f'<div class="af-best"><div class="af-kick">🔥 Mejor racha · {_esc(kick)}</div>'
+            apuesta_html: str, foto: bool = False, extra: str = "", prefijo: str = "🔥 Mejor racha",
+            numero: str | None = None, linea: str | None = None) -> str:
+    """La tarjeta de la mejor racha (mismo diseño que la de fútbol). `numero` y `linea` reemplazan la racha como cifra
+    grande y como frase bajo el nombre (la NBA destaca el % de aciertos con la línea de la casa)."""
+    numero = str(mejor["racha"]) if numero is None else numero
+    linea = f'{mejor["racha"]} {frase}' if linea is None else linea
+    return (f'<div class="af-best"><div class="af-kick">{_esc(prefijo)} · {_esc(kick)}</div>'
             f'<div class="af-hd">{_avatar(img, nombre, True, foto)}<div class="af-id"><b>{_esc(nombre)}</b>'
-            f'<span>{mejor["racha"]} {_esc(frase)}</span></div><div class="af-num"><strong>{mejor["racha"]}</strong></div></div>'
+            f'<span>{_esc(linea)}</span></div><div class="af-num"><strong>{_esc(numero)}</strong></div></div>'
             f'<div class="af-stats">Cumplió <b>{mejor["hits"]} de {mejor["n"]}</b> · {_esc(stats_txt)}</div>'
             f'<div class="af-fichas">{fichas_html}</div>{apuesta_html}{extra}</div>')
 
@@ -121,3 +127,29 @@ def tabla(filas: list[dict], etiqueta: str, col_prom: str, foto: bool = False) -
 PIE = ('<div class="af-pie">Prob. ScoreLine: veces que se cumplió en los partidos recientes, ajustada hacia la probabilidad '
        'de la casa sin su margen cuando hay cuota. Valor esperado = probabilidad × cuota − 1: si es positivo, la cuota paga '
        'más de lo que debería. Las rachas describen lo que ya pasó y no garantizan el próximo resultado. +18</div>')
+
+
+# ================================================================ selector «¿Qué … buscas?» (NBA y tenis)
+def _elegir(estado: str, valor_: str) -> None:
+    st.session_state[estado] = valor_
+
+
+def selector(prefijo: str, estado: str, sueltos: list[tuple[str, str]], grupos: list[tuple[str, list[tuple[str, str]]]],
+              actual: str, sufijo, titulo: str = "¿Qué mercado buscas?") -> None:
+    """Opciones en cápsula y, para las que tienen «más / menos», un mini menú al pasar el mouse (o tocarlas): el mismo
+    diseño de fútbol (analizar_futbol.css_menu)."""
+    st.markdown(f'<div class="af-lbl">{_esc(titulo)}</div>', unsafe_allow_html=True)
+    with st.container(key=f"{prefijo}_tipos", horizontal=True, gap="small"):
+        for clave, texto in sueltos:
+            st.button(texto, key=f"{prefijo}_t_{clave}", type="primary" if actual == clave else "secondary",
+                      on_click=_elegir, args=(estado, clave))
+        for i, (nombre, opciones) in enumerate(grupos):
+            elegido = actual in {c for c, _ in opciones}
+            etiqueta = nombre + (f" · {sufijo(actual)}" if elegido else "")
+            with st.container(key=f"{prefijo}_grp_{i}{'_on' if elegido else ''}"):
+                st.markdown(f'<span class="af-chip" tabindex="0" role="button" aria-haspopup="menu">{_esc(etiqueta)}'
+                            '<i aria-hidden="true"></i></span>', unsafe_allow_html=True)
+                with st.container(key=f"{prefijo}_menu_{i}"):
+                    for clave, texto in opciones:
+                        st.button(texto, key=f"{prefijo}_t_{clave.replace(':', '_')}", use_container_width=True,
+                                  type="primary" if actual == clave else "secondary", on_click=_elegir, args=(estado, clave))

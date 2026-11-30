@@ -34,3 +34,22 @@ def test_al_salir_de_la_portada_siempre_abre_inicio():
         pf.aplicar(pf.normalizar(["NBA"], objetivo))
         assert pf.st.session_state["seccion"] == "🏠 Inicio"
         assert pf.st.session_state["sl_deporte"] == "NBA"
+
+
+def test_modo_oscuro_por_defecto_y_guardado_en_la_cuenta(monkeypatch):
+    import auth
+    import modo_tema
+    cuentas = {"ana@test.com": {"email": "ana@test.com", "password_hash": "x"}}
+    monkeypatch.setattr(auth, "_obtener_usuario", lambda email: cuentas.get(email))
+    monkeypatch.setattr(auth, "_guardar_usuario", lambda email, datos: cuentas.__setitem__(email, dict(datos)) or True)
+    pf.st.session_state.pop(pf._K_TEMA, None)
+    monkeypatch.setattr(pf, "_email", lambda: None)
+    assert pf.tema() is None and pf.guardar_tema("claro") is False          # sin sesión: lo recuerda el navegador
+    monkeypatch.setattr(pf, "_email", lambda: "ana@test.com")
+    assert pf.tema() is None                                                  # nunca eligió: oscuro por defecto
+    assert modo_tema.DEFECTO == "oscuro" and pf.TEMA_DEFECTO == "oscuro"
+    assert pf.guardar_tema("claro") is True and cuentas["ana@test.com"]["tema"] == "claro"
+    pf.st.session_state.pop(pf._K_TEMA, None)                                 # otra sesión: se lee de la cuenta
+    assert pf.tema() == "claro"
+    assert pf.guardar_tema("azul") is False and cuentas["ana@test.com"]["tema"] == "claro"
+    pf.st.session_state.pop(pf._K_TEMA, None)

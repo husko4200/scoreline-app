@@ -15,9 +15,11 @@ from html import escape as _esc
 import json
 import os
 import threading
+from datetime import date, datetime
 from typing import Any
 
 import streamlit as st
+from dateutil.relativedelta import relativedelta
 
 import auth
 
@@ -209,6 +211,40 @@ def obtener_plan(uid: str | None = None) -> str:
 def es_pro(uid: str | None = None) -> bool:
     """True solo si el usuario tiene plan 'pro' activo en servidor."""
     return obtener_plan(uid) == "pro"
+
+
+_MESES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
+          "noviembre", "diciembre")
+
+
+def _fecha_vence(vence) -> date | None:
+    """`vence` (AAAA-MM-DD, el último día con Pro, como lo guarda auth.py) como fecha; None si falta o no se lee."""
+    try:
+        return datetime.strptime(str(vence), "%Y-%m-%d").date() if vence else None
+    except ValueError:
+        return None
+
+
+def tiempo_restante(vence, hoy: date | None = None) -> str | None:
+    """«Te quedan 2 meses y 5 días» hasta el vencimiento; «Vence hoy» el último día. None sin fecha o si ya venció."""
+    fin, hoy = _fecha_vence(vence), hoy or date.today()
+    if fin is None or fin < hoy:
+        return None
+    if fin == hoy:
+        return "Vence hoy"
+    r = relativedelta(fin, hoy)
+    partes = [f"{n} {uno if n == 1 else varios}"
+              for n, uno, varios in ((r.years, "año", "años"), (r.months, "mes", "meses"), (r.days, "día", "días")) if n]
+    texto = partes[0] if len(partes) == 1 else ", ".join(partes[:-1]) + " y " + partes[-1]
+    return f"Te {'queda' if len(partes) == 1 and texto.startswith('1 ') else 'quedan'} {texto}"
+
+
+def fecha_vence_txt(vence, hoy: date | None = None) -> str | None:
+    """«Vence el 5 de febrero de 2027» («Venció el …» si ya pasó); None si no hay fecha."""
+    fin = _fecha_vence(vence)
+    if fin is None:
+        return None
+    return f"{'Venció' if fin < (hoy or date.today()) else 'Vence'} el {fin.day} de {_MESES[fin.month - 1]} de {fin.year}"
 
 
 def actualizar_plan_servidor(uid: str, plan: str) -> None:

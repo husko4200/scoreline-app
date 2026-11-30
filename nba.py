@@ -815,20 +815,6 @@ def _detalle(j: dict, con_cabecera: bool = True):
             )
 
 
-def _avisar_marcadores(juegos):
-    """Marca (invisible) el marcador de cada partido en vivo; movimiento.py detecta el cambio y celebra con sonido y confeti."""
-    from html import escape
-    marcas = []
-    for j in juegos:
-        if j["estado"] != "in":
-            continue
-        nombre = escape(f"{j['visita']['nombre']} @ {j['local']['nombre']}", quote=True)
-        marca = escape(f"{int(j['visita']['puntos'])} - {int(j['local']['puntos'])}")
-        marcas.append(f'<span class="pl-hook" data-pl-score data-pl-id="nba:{escape(j["id"], quote=True)}" data-pl-nombre="{nombre}">{marca}</span>')
-    if marcas:
-        st.markdown("".join(marcas), unsafe_allow_html=True)
-
-
 def elegir_destacado(juegos: list[dict]) -> dict | None:
     """El partido en vivo; si no hay, el próximo por jugar; si todos terminaron, el último en terminar."""
     vivos = [j for j in juegos if j.get("estado") == "in"]
@@ -901,103 +887,6 @@ def _tarjeta_destacada_html(juegos: list[dict], j: dict | None = None) -> str:
             f'<div class="sl-vh-top"><span class="sl-vh-kicker"><i></i>{_e(kicker)}</span><span class="sl-vh-liga">NBA</span></div>'
             f'<div class="sl-vh-grid">{_equipo(V, "Visita", lider_v)}<div class="sl-vh-centro">{centro}</div>'
             f'{_equipo(L, "Local", lider_l)}</div>{prob}</div>')
-
-
-def live_panel():
-    hoy = pd.Timestamp.now(tz="America/New_York").date()
-    try:
-        juegos = scoreboard(hoy.strftime("%Y%m%d"))
-    except Exception as e:  # noqa: BLE001
-        st.error(f"No se pudo leer el marcador de ESPN: {e}")
-        return
-    if not juegos:
-        st.info("No hay partidos de la NBA programados para hoy.")
-        return
-    filas = []
-    for j in juegos:
-        a = analisis_vivo(j)
-        filas.append({"Estado": {"in": "🔴 En vivo", "post": "Final", "pre": "Por jugar"}.get(j["estado"], j["estado"]),
-                      "Detalle": j["detalle"], "Visita": j["visita"]["nombre"], "Pts V": j["visita"]["puntos"],
-                      "Local": j["local"]["nombre"], "Pts L": j["local"]["puntos"],
-                      "Línea": j["linea_txt"] or "", "Total línea": j["linea_total"],
-                      "Proy. total": a.get("proy_total") if j["estado"] == "in" else None,
-                      "Gana local %": round(a["prob_local"] * 100) if j["estado"] == "in" else None})
-    vivo = sum(j["estado"] == "in" for j in juegos)
-    fin = sum(j["estado"] == "post" for j in juegos)
-    por_jugar = len(juegos) - vivo - fin
-    hora_act = pd.Timestamp.now(tz=ZONA).strftime("%H:%M:%S")
-    st.markdown(
-        f'<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;'
-        f'background:#FFFFFF;border:1px solid #E2E8F0;border-radius:12px;padding:8px 14px;margin:4px 0 10px;">'
-        f'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.8rem;font-weight:700;">'
-        f'<span style="background:#FFF1F2;color:#E11D48;border:1px solid #FECDD3;padding:2px 9px;border-radius:999px;">🔴 {vivo} en vivo</span>'
-        f'<span style="background:#EEF2FF;color:#4338CA;border:1px solid #C7D2FE;padding:2px 9px;border-radius:999px;">⏳ {por_jugar} por jugar</span>'
-        f'<span style="background:#F1F5F9;color:#475569;border:1px solid #E2E8F0;padding:2px 9px;border-radius:999px;">✅ {fin} finalizados</span>'
-        f'</div>'
-        f'<span style="font-size:.76rem;color:#64748B;font-family:var(--pl-font-mono);">Actualizado {hora_act}</span>'
-        f'</div>',
-        unsafe_allow_html=True,
-    )
-    # Panel del partido: selector + tarjeta con escudos grandes + análisis detallado, todo junto arriba
-    destacado = elegir_destacado(juegos)
-    with st.container(key="nba_panel_partido"):   # una sola tarjeta: selector, enfrentamiento y análisis
-        idx = st.selectbox(
-            "Elige un partido para analizarlo", range(len(juegos)), key="nba_live_sel", label_visibility="collapsed",
-            index=next((i for i, x in enumerate(juegos) if x is destacado), 0),
-            format_func=lambda i: (
-                f"🔴 {juegos[i]['visita']['nombre']} @ {juegos[i]['local']['nombre']} · {juegos[i]['detalle']}"
-                if juegos[i]["estado"] == "in" else
-                f"{'✅' if juegos[i]['estado'] == 'post' else '⏳'} {juegos[i]['visita']['nombre']} @ "
-                f"{juegos[i]['local']['nombre']} · {filas[i]['Estado']}"),
-        )
-        elegido = juegos[idx]
-        st.markdown(_tarjeta_destacada_html(juegos, elegido), unsafe_allow_html=True)
-        _detalle(elegido, con_cabecera=False)
-
-    # Tarjetas visuales con escudos de los equipos (dashboard más atractivo)
-    from html import escape as _esc
-    import favoritos_datos as _fd
-    for i in range(0, len(juegos), 3):
-        fila_j = juegos[i:i + 3]
-        cols_j = st.columns(len(fila_j) if len(fila_j) < 3 else 3, gap="small")
-        for col, j in zip(cols_j, fila_j):
-            st_cls = j["estado"] if j["estado"] in ("in", "pre", "post") else "pre"
-            v_ab = (j["visita"].get("abrev") or "").upper()
-            l_ab = (j["local"].get("abrev") or "").upper()
-            v_logo = _fd.escudo(v_ab)
-            l_logo = _fd.escudo(l_ab)
-            v_sc = f"{j['visita']['puntos']:.0f}" if st_cls in ("in", "post") else "-"
-            l_sc = f"{j['local']['puntos']:.0f}" if st_cls in ("in", "post") else "-"
-            sc_cls = "sl-mscore-big" if st_cls in ("in", "post") else "sl-mscore-big muted"
-            if st_cls == "in":
-                est_lbl = f"EN VIVO · {j['detalle']}"
-            elif st_cls == "post":
-                est_lbl = "FINALIZADO"
-            else:
-                hora_loc, _ = _fd.cuando(j.get("fecha"))
-                est_lbl = hora_loc.capitalize() if hora_loc else j["detalle"]
-            linea_info = j.get("linea_txt") or "Sin línea"
-            if j.get("linea_total"):
-                linea_info += f" · Total {j['linea_total']}"
-            col.markdown(
-                f'<div class="sl-mcard is-{st_cls}">'
-                f'<div>'
-                f'<div class="sl-mtop"><span>NBA</span><span class="sl-mstate {st_cls}">{_esc(est_lbl)}</span></div>'
-                f'<div class="sl-mrow"><div class="sl-mteam"><img class="sl-mlogo" src="{_esc(v_logo)}" alt=""><span class="sl-mname">{_esc(j["visita"]["nombre"])}</span></div><span class="{sc_cls}">{_esc(v_sc)}</span></div>'
-                f'<div class="sl-mrow"><div class="sl-mteam"><img class="sl-mlogo" src="{_esc(l_logo)}" alt=""><span class="sl-mname">{_esc(j["local"]["nombre"])}</span></div><span class="{sc_cls}">{_esc(l_sc)}</span></div>'
-                f'</div>'
-                f'<div class="sl-pre-info"><span>{_esc(linea_info)}</span></div>'
-                f'</div>',
-                unsafe_allow_html=True,
-            )
-
-    df_vivo = pd.DataFrame(filas).dropna(axis=1, how="all")
-    if "Línea" in df_vivo.columns:
-        df_vivo["Línea"] = df_vivo["Línea"].replace("", "Sin línea")
-    with st.expander("📋 Ver tabla completa de marcadores y líneas", expanded=False):
-        st.dataframe(df_vivo, hide_index=True, use_container_width=True)
-    _avisar_marcadores(juegos)   # movimiento.py: fanfarria, confeti y aviso cuando cambia un marcador
-    # (el análisis detallado ya no va aquí abajo: vive en el «Centro del partido» de arriba)
 
 
 # ================================================================ H2H

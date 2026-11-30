@@ -1480,6 +1480,8 @@ def render(liga, comparativa, jugador=False):
         )
         mercado = "Total de goles del partido (más/menos)"
         ventana = 5
+        # El autoanálisis (más abajo) revisa solo lo incluido en el plan gratuito, no todos los mercados de Pro.
+        grupos_f = {g: {mercado: ms[mercado]} for g, ms in MERCADOS_F.items() if mercado in ms}
         planes.bloque_pro(
             "Todos los mercados de fútbol y ventanas de 10 a 25 partidos",
             "Resultado, tiempos, tiros, córners, disciplina y enfrentamientos directos están disponibles en ScoreLine Pro.",

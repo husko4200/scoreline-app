@@ -75,7 +75,7 @@ def cuenta_nueva(email: str, nombre: str) -> dict:
 
 def sincronizar() -> bool:
     """Si la persona entró con Google y aún no hay sesión de ScoreLine, la abre (creando la cuenta si hace falta).
-    Va al principio de app.py, antes de sesiones.restaurar() y de decidir si se muestra la portada."""
+    Va al principio de app.py, justo después de sesiones.restaurar() y antes de decidir si se muestra la portada."""
     import auth
     if auth.esta_autenticado():
         return False
@@ -94,6 +94,11 @@ def sincronizar() -> bool:
     if not auth.abrir_sesion_guardada(ident["email"]):
         return _rechazar("No pudimos abrir tu sesión. Inténtalo de nuevo en un momento.")
     st.session_state.pop(_K_RECHAZO, None)
+    try:   # token propio en el navegador: al recargar vuelve a entrar aunque la cookie de Google no llegue (marco .web.app)
+        import sesiones
+        sesiones.al_iniciar(ident["email"])
+    except Exception:  # noqa: BLE001
+        pass
     return True
 
 

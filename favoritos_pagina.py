@@ -1,5 +1,6 @@
 """Página «Favoritos»: eliges el deporte, buscas y marcas con la estrella. Al lado, lo que sigues, ordenado por deporte.
 
+  · Todos (la primera pestaña): un solo buscador para fútbol, NBA y tenis; los resultados salen agrupados por deporte.
   · Fútbol: equipos de las ligas del analizador (escudos de ESPN) y, al escribir, cualquier equipo o jugador de ESPN.
   · NBA: los 30 equipos y los jugadores de la vista Jugadores, más los que encuentre la búsqueda de ESPN.
   · Tenis: tenistas activos del top 150 de ATP y WTA, más los que encuentre la búsqueda de ESPN (fotos de
@@ -26,11 +27,15 @@ import streamlit as st
 import favoritos
 import favoritos_datos as fd
 
+TODOS = "Todos"
 DEPORTES = ["Fútbol", "NBA", "Tenis"]
+PESTANAS = [TODOS, *DEPORTES]   # «Todos» a la izquierda: busca en los tres deportes a la vez
+POR_DEPORTE = 5                 # en «Todos»: cuántos resultados o sugerencias de cada deporte
 GRUPOS = [("Fútbol", ("futbol", "futbol_jug")), ("NBA", ("equipos", "jugadores")), ("Tenis", ("tenis",))]
 MAX_RESULTADOS = 10
 VERSION_CATALOGO = 3   # súbela si cambia cómo se arma un catálogo: así la caché no devuelve el formato viejo
-_PLACEHOLDER = {"Fútbol": "Busca un equipo o jugador de fútbol", "NBA": "Busca un equipo o jugador de la NBA",
+_PLACEHOLDER = {TODOS: "Busca un equipo, jugador o tenista de fútbol, NBA o tenis",
+                "Fútbol": "Busca un equipo o jugador de fútbol", "NBA": "Busca un equipo o jugador de la NBA",
                 "Tenis": "Busca un tenista de la ATP o la WTA"}
 _VACIO_GRUPO = {"Fútbol": "Aún no sigues equipos ni jugadores de fútbol.", "NBA": "Aún no sigues equipos ni jugadores de la NBA.",
                 "Tenis": "Aún no sigues tenistas."}
@@ -338,25 +343,65 @@ def _fila(it: dict, lugar: str) -> None:
                   on_click=_alternar, args=(it,))
 
 
+def _buscar_en(dep: str, items: list[dict], q: str, n: int = MAX_RESULTADOS) -> list[dict]:
+    """Lo del catálogo del deporte y, desde MIN_LETRAS_ESPN letras, lo que suma la búsqueda de ESPN."""
+    encontrados = buscar(items, q, n)
+    if len(_norm(q)) >= MIN_LETRAS_ESPN:
+        try:
+            remotos = desde_espn(dep, _espn_buscar(_norm(q)))
+        except Exception:  # noqa: BLE001
+            remotos = []
+        encontrados = combinar(dep, encontrados, remotos, items, n)
+    return encontrados
+
+
+_NOTA_SIN_LISTA = '<p class="fv-nota">No pudimos cargar la lista ahora mismo. Inténtalo de nuevo en un momento.</p>'
+
+
+def _resultados_todos(q: str) -> None:
+    """«Todos»: busca (o sugiere) en fútbol, NBA y tenis a la vez y muestra cada deporte con su rótulo."""
+    catalogos = {}
+    with st.spinner("Cargando…"):
+        for dep in DEPORTES:   # si un deporte falla, los otros se muestran igual
+            try:
+                catalogos[dep] = _catalogo(dep)
+            except Exception:  # noqa: BLE001
+                pass
+    if not catalogos:
+        st.markdown(_NOTA_SIN_LISTA, unsafe_allow_html=True)
+        return
+    hoy = [] if q.strip() else _nombres_hoy()
+    grupos = [(dep, lista) for dep, items in catalogos.items()
+              for lista in [_buscar_en(dep, items, q, POR_DEPORTE) if q.strip() else sugerencias(dep, items, hoy, POR_DEPORTE)]
+              if lista]
+    if q.strip():
+        titulo = f"Resultados para «{_esc(q.strip())}»" if grupos else f"Sin resultados para «{_esc(q.strip())}»"
+    else:
+        titulo = "Sugerencias de fútbol, NBA y tenis"
+    st.markdown(f'<div class="fv-rotulo">{titulo}</div>', unsafe_allow_html=True)
+    for dep, lista in grupos:
+        st.markdown(f'<div class="fv-grupo"><span>{dep}</span><i>{len(lista)}</i></div>', unsafe_allow_html=True)
+        for it in _con_fotos(lista):
+            _fila(it, "r")
+    if q.strip() and not grupos:
+        st.markdown('<p class="fv-nota">Prueba con otra parte del nombre, sin tildes da igual.</p>', unsafe_allow_html=True)
+
+
 def _resultados(dep: str) -> None:
     q = st.text_input("Buscar", key="fv_q", placeholder=_PLACEHOLDER[dep], label_visibility="collapsed",
                       icon=":material/search:", live=True)
     with st.container(key="fv_resultados"):
+        if dep == TODOS:
+            _resultados_todos(q)
+            return
         try:
             with st.spinner("Cargando…"):
                 items = _catalogo(dep)
         except Exception:  # noqa: BLE001
-            st.markdown('<p class="fv-nota">No pudimos cargar la lista ahora mismo. Inténtalo de nuevo en un momento.</p>',
-                        unsafe_allow_html=True)
+            st.markdown(_NOTA_SIN_LISTA, unsafe_allow_html=True)
             return
         if q.strip():
-            encontrados = buscar(items, q)
-            if len(_norm(q)) >= MIN_LETRAS_ESPN:
-                try:
-                    remotos = desde_espn(dep, _espn_buscar(_norm(q)))
-                except Exception:  # noqa: BLE001
-                    remotos = []
-                encontrados = combinar(dep, encontrados, remotos, items)
+            encontrados = _buscar_en(dep, items, q)
             titulo = f"Resultados para «{_esc(q.strip())}»" if encontrados else f"Sin resultados para «{_esc(q.strip())}»"
         else:
             encontrados = sugerencias(dep, items, _nombres_hoy())
@@ -392,10 +437,9 @@ def _contenido() -> None:
     aviso = st.session_state.pop("fv_aviso", None)
     if aviso:
         st.toast(aviso[0], icon=aviso[1])
-    if st.session_state.get("fv_dep") not in DEPORTES:
-        global_ = st.session_state.get("sl_deporte")
-        st.session_state["fv_dep"] = global_ if global_ in DEPORTES else "Fútbol"
-    dep = st.segmented_control("Deporte", DEPORTES, key="fv_dep", label_visibility="collapsed") or "Fútbol"
+    if st.session_state.get("fv_dep") not in PESTANAS:
+        st.session_state["fv_dep"] = TODOS   # se abre en «Todos»; el Calendario puede pedir un deporte (app.py)
+    dep = st.segmented_control("Deporte", PESTANAS, key="fv_dep", label_visibility="collapsed") or TODOS
     izq, der = st.columns([1.55, 1], gap="large")
     with izq:
         _resultados(dep)

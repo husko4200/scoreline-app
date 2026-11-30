@@ -1,578 +1,203 @@
-"""Rachas activas: el botón «🔥 Rachas» de la barra superior analiza solo el deporte elegido y muestra las más llamativas.
+"""Página «Rachas»: el analizador de rachas y, debajo, la tabla de líderes y rachas de la temporada (lideres.py).
 
-  · NBA     → jugadores: N partidos seguidos con 30+ puntos, 10+ rebotes, 8+ asistencias, 4+ triples o doble-doble.
-              Se revisan los líderes de la liga (ESPN) y su registro partido a partido de la temporada.
-  · Fútbol  → equipos: victorias seguidas, invicto, vallas invictas, goles, +2,5, ambos anotan, rachas negativas.
-              Se leen los resultados de ESPN de las ligas principales y sus copas/torneos internacionales (últimos 120 días).
-  · Tenis   → jugadores: victorias seguidas, victorias sin ceder sets y derrotas seguidas (ATP y WTA).
+Tocas «Analizar», eliges el deporte (Fútbol, NBA o Tenis) y se abre el menú de ese deporte para elegir qué racha buscar
+(analizar_futbol.py, analizar_nba.py y analizar_tenis.py: qué se mide, la línea y cuántos partidos). Debajo queda el
+resultado del último análisis: quién lleva la racha más larga y si la cuota de su próximo partido la paga bien.
 
-Solo cuentan rachas ACTIVAS (que llegan hasta el último partido). Cada racha recibe un puntaje de «qué tan llamativa es»
-(largo × exigencia de la marca) y se muestran las mejores, con una frase de análisis y el detalle partido a partido.
+Inicio puede abrir el analizador de un deporte directamente (st.session_state["rch_abrir_analizador"] = deporte).
+Estilos en CSS (abajo): usan las variables del tema (--sl-*), así sirven en el modo claro y en el oscuro.
 """
 from __future__ import annotations
 
-import datetime as _dt
-from concurrent.futures import ThreadPoolExecutor
 from html import escape as _esc
 
 import streamlit as st
 
+# deporte: (clave, qué se puede medir)
+DEPORTES = {
+    "Fútbol": ("futbol", "Ganar, goles, tarjetas, córners y tiros en las ligas principales"),
+    "NBA": ("nba", "Equipos y jugadores: puntos, rebotes, asistencias, triples y hándicap"),
+    "Tenis": ("tenis", "ATP y WTA: ganar, sets, tie-breaks y games según la superficie"),
+}
+_ICONO = {   # los mismos dibujos de las pestañas de deporte
+    "Fútbol": '<circle cx="12" cy="12" r="9"/><path d="M12 7.5l3.8 2.8-1.4 4.4H9.6l-1.4-4.4z"/>'
+              '<path d="M12 3v4.5M15.8 10.3l4.4-1.6M14.4 14.7l2.7 3.9M9.6 14.7l-2.7 3.9M8.2 10.3L3.8 8.7"/>',
+    "NBA": '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.7 5.7c3.4 3.4 3.4 9.2 0 12.6M18.3 5.7c-3.4 3.4-3.4 9.2 0 12.6"/>',
+    "Tenis": '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6a9 9 0 0 1 0 12.8M18.4 5.6a9 9 0 0 0 0 12.8"/>',
+}
+# La tira del encabezado dibuja qué es una racha: partidos que cumplieron (si) o no (no) y, al final, la seguidilla
+# actual (racha), que se enciende de izquierda a derecha al abrir la página. Es un dibujo, no datos.
+_TIRA = "si no si si no si no no si no " + "racha " * 9
 
-# ================================================================ lógica pura
-def racha_actual(oks: list[bool]) -> int:
-    """Cuántos True seguidos hay al final de la lista (orden: del más antiguo al más reciente)."""
+_K_ELEGIR = "rch_elegir"   # el selector de deporte está abierto
+_K_ULTIMO = "rch_ultimo"   # deporte del último análisis (su resultado va debajo)
+_K_VISTO = "rch_visto"     # la búsqueda que había al elegir el deporte: si cambia, hubo un análisis nuevo
+
+
+def _analizador(dep: str):
+    """(módulo del analizador, clave de st.session_state donde deja su búsqueda)."""
+    if dep == "Fútbol":
+        import analizar_futbol as m
+        return m, "af_busqueda"
+    if dep == "NBA":
+        import analizar_nba as m
+        return m, "anba_busqueda"
+    import analizar_tenis as m
+    return m, "aten_busqueda"
+
+
+def _firma(dep: str) -> str:
+    _, clave = _analizador(dep)
+    return f"{dep}|{st.session_state.get(clave)!r}"
+
+
+def _icono(dep: str, tam: int = 22) -> str:
+    return (f'<svg viewBox="0 0 24 24" width="{tam}" height="{tam}" fill="none" stroke="currentColor" stroke-width="1.8" '
+            f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{_ICONO[dep]}</svg>')
+
+
+def encabezado_html() -> str:
     n = 0
-    for ok in reversed(oks):
-        if not ok:
-            break
-        n += 1
-    return n
+    barras = []
+    for tipo in _TIRA.split():
+        if tipo == "racha":
+            barras.append(f'<i class="racha" style="--n:{n}"></i>')
+            n += 1
+        else:
+            barras.append(f'<i class="{tipo}"></i>')
+    return ('<div class="rch-hero"><div class="rch-hero-tit" role="heading" aria-level="2">Analizador de rachas</div>'
+            '<p>Elige un deporte y qué quieres medir. Revisamos los últimos partidos de cada equipo o jugador, te mostramos '
+            'quién lleva la racha más larga y la comparamos con la cuota de su próximo partido.</p>'
+            f'<div class="rch-tira" aria-hidden="true">{"".join(barras)}</div></div>')
 
 
-def racha_maxima(oks: list[bool]) -> int:
-    mejor = n = 0
-    for ok in oks:
-        n = n + 1 if ok else 0
-        mejor = max(mejor, n)
-    return mejor
+def ficha_html(dep: str) -> str:
+    return (f'<div class="rch-ficha"><span class="rch-ficha-ico">{_icono(dep)}</span><b>{_esc(dep)}</b>'
+            f'<span class="rch-ficha-txt">{_esc(DEPORTES[dep][1])}</span></div>')
 
 
-def _fmt(v: float) -> str:
-    return f"{v:.0f}" if float(v).is_integer() else f"{v:.1f}".replace(".", ",")
+def _abrir_selector() -> None:
+    st.session_state[_K_ELEGIR] = True
 
 
-# ---------------------------------------------------------------- NBA
-NBA_MARCAS = {   # estadística: (umbrales de menor a mayor, nombre, referencia «normal» de un titular)
-    "PTS": ([20, 25, 30, 35, 40], "puntos", 20.0),
-    "REB": ([8, 10, 12, 15], "rebotes", 8.0),
-    "AST": ([6, 8, 10, 12], "asistencias", 6.0),
-    "3PM": ([3, 4, 5, 6], "triples", 3.0),
-}
-NBA_MIN = 3
-
-
-def rachas_jugador_nba(jug: dict, juegos: list[dict]) -> list[dict]:
-    """Rachas activas de un jugador. `juegos` del más antiguo al más reciente, con PTS/REB/AST/3PM/MIN/rival/fecha."""
-    juegos = [g for g in juegos if (g.get("MIN") or 0) > 0]
-    if len(juegos) < NBA_MIN:
-        return []
-    out = []
-    for col, (umbrales, nombre, ref) in NBA_MARCAS.items():
-        vals = [float(g.get(col) or 0) for g in juegos]
-        mejor = None
-        for u in umbrales:
-            oks = [v >= u for v in vals]
-            largo = racha_actual(oks)
-            minimo = NBA_MIN + (1 if u == umbrales[0] else 0)   # la marca más baja exige una racha más larga
-            if largo < minimo:
-                continue
-            puntaje = largo * (u / ref) ** 1.6
-            if mejor is None or puntaje > mejor[0]:
-                mejor = (puntaje, u, largo, oks)
-        if mejor:
-            puntaje, u, largo, oks = mejor
-            tramo = vals[-largo:]
-            out.append(_racha_nba(jug, juegos, col, f"{u}+ {nombre}", u, largo, oks, vals, puntaje,
-                                  f"{jug['nombre']} lleva {largo} partidos seguidos con {u} o más {nombre}; "
-                                  f"en ese tramo promedia {_fmt(round(sum(tramo) / largo, 1))}."))
-    dd = [sum(float(g.get(c) or 0) >= 10 for c in ("PTS", "REB", "AST")) >= 2 for g in juegos]
-    largo = racha_actual(dd)
-    if largo >= NBA_MIN + 1:
-        vals = [float(g.get("PTS") or 0) for g in juegos]
-        out.append(_racha_nba(jug, juegos, "DD", "doble-doble", None, largo, dd, vals, largo * 1.5,
-                              f"{jug['nombre']} encadena {largo} dobles-dobles seguidos."))
-    return out
-
-
-def _racha_nba(jug, juegos, col, titulo, umbral, largo, oks, vals, puntaje, texto):
-    record = largo >= racha_maxima(oks)
-    if record and len(juegos) > largo:
-        texto += " Es su mejor racha de la temporada."
-    serie = []
-    n = len(juegos)
-    for i, (g, ok, v) in enumerate(list(zip(juegos, oks, vals))[-12:], start=max(0, n - 12)):
-        serie.append({"valor": v, "ok": ok, "en_racha": i >= n - largo,
-                      "tip": f"{g.get('fecha', '')} · {g.get('sede', '') == 'Visita' and '@' or 'vs'} {g.get('rival', '')}: "
-                             f"{_fmt(v)} {col if col != 'DD' else 'pts'}"})
-    return {"deporte": "NBA", "tipo": "positiva", "cat": col, "sujeto": jug["nombre"], "sub": jug.get("equipo", ""),
-            "img": jug.get("foto", ""), "largo": largo, "titulo": titulo, "unidad": "partidos seguidos",
-            "umbral": umbral, "texto": texto, "serie": serie, "record": record, "puntaje": puntaje, "vista": "barras"}
-
-
-# ---------------------------------------------------------------- fútbol
-FUTBOL_TIPOS = [   # clave, unidad, condición(gf, gc), mínimo, peso, categoría
-    ("G", "victorias seguidas", lambda f, c: f > c, 3, 1.35, "racha"),
-    ("INV", "partidos sin perder", lambda f, c: f >= c, 6, 0.75, "racha"),
-    ("VALLA", "vallas invictas seguidas", lambda f, c: c == 0, 3, 1.15, "racha"),
-    ("GOL", "partidos seguidos marcando", lambda f, c: f >= 1, 8, 0.45, "racha"),
-    ("OVER", "partidos seguidos con +2,5 goles", lambda f, c: f + c >= 3, 4, 0.75, "goles"),
-    ("BTTS", "partidos seguidos con gol de ambos", lambda f, c: f > 0 and c > 0, 4, 0.75, "goles"),
-    ("UNDER", "partidos seguidos con −2,5 goles", lambda f, c: f + c <= 2, 5, 0.6, "goles"),
-    ("P", "derrotas seguidas", lambda f, c: f < c, 3, 1.15, "caida"),
-    ("SING", "partidos sin ganar", lambda f, c: f <= c, 5, 0.7, "caida"),
-    ("SECO", "partidos seguidos sin marcar", lambda f, c: f == 0, 3, 1.0, "caida"),
-]
-_CONTIENE = {"INV": "G", "SING": "P"}   # «sin perder» solo se muestra si es más larga que «victorias» (y lo mismo al revés)
-
-
-def rachas_equipo(eq: dict, partidos: list[dict]) -> list[dict]:
-    """Rachas activas de un equipo. `partidos` del más antiguo al más reciente con gf, gc, rival, fecha, comp."""
-    if len(partidos) < 3:
-        return []
-    largos, out = {}, []
-    for clave, unidad, cond, minimo, peso, cat in FUTBOL_TIPOS:
-        oks = [cond(p["gf"], p["gc"]) for p in partidos]
-        largo = racha_actual(oks)
-        largos[clave] = largo
-        if largo < minimo or largo <= largos.get(_CONTIENE.get(clave, ""), -1):
-            continue
-        out.append({"clave": clave, "unidad": unidad, "largo": largo, "oks": oks, "peso": peso, "cat": cat})
-    res = []
-    for r in sorted(out, key=lambda r: -r["largo"] * r["peso"])[:2]:   # máximo dos por equipo: la ficha no se repite
-        serie = []
-        n = len(partidos)
-        for i, p in list(enumerate(partidos))[-10:]:
-            letra = "G" if p["gf"] > p["gc"] else ("E" if p["gf"] == p["gc"] else "P")
-            serie.append({"letra": letra, "ok": r["oks"][i], "en_racha": i >= n - r["largo"],
-                          "tip": f"{p['fecha']} · {_fmt(p['gf'])}-{_fmt(p['gc'])} {'vs' if p.get('local') else '@'} "
-                                 f"{p['rival']} ({p.get('comp', '')})"})
-        ult = partidos[-1]
-        texto = (f"{eq['nombre']} suma {r['largo']} {r['unidad']}. Último partido: {_fmt(ult['gf'])}-{_fmt(ult['gc'])} "
-                 f"{'ante' if ult.get('local') else 'en casa de'} {ult['rival']}.")
-        record = r["largo"] >= racha_maxima(r["oks"]) and len(partidos) > r["largo"]
-        if record:
-            texto += " Es su racha más larga de los últimos meses."
-        res.append({"deporte": "Fútbol", "tipo": "negativa" if r["cat"] == "caida" else "positiva", "cat": r["cat"],
-                    "sujeto": eq["nombre"], "sub": eq.get("liga", ""), "img": eq.get("logo", ""), "largo": r["largo"],
-                    "titulo": r["unidad"].replace(" seguidas", "").replace(" seguidos", ""), "unidad": r["unidad"],
-                    "texto": texto, "serie": serie, "record": record, "puntaje": r["largo"] * r["peso"], "vista": "fichas"})
-    return res
-
-
-# ---------------------------------------------------------------- tenis
-def rachas_tenista(nombre: str, partidos: list[dict], rank=None) -> list[dict]:
-    """Rachas activas de un tenista. `partidos` del más antiguo al más reciente con gana, rival, torneo, ronda, sets."""
-    if len(partidos) < 4:
-        return []
-    tipos = [
-        ("W", "victorias seguidas", [p["gana"] for p in partidos], 4, 1.0, "racha"),
-        ("W0", "victorias seguidas sin ceder un set",
-         [p["gana"] and all(a > b for a, b in p.get("sets") or []) for p in partidos], 4, 1.25, "racha"),
-        ("L", "derrotas seguidas", [not p["gana"] for p in partidos], 4, 0.8, "caida"),
-    ]
-    bonus = 1 + max(0, 100 - (rank or 100)) / 120   # el n.° 1 pesa más que el n.° 90
-    out = []
-    largo_w = racha_actual(tipos[0][2])
-    for clave, unidad, oks, minimo, peso, cat in tipos:
-        largo = racha_actual(oks)
-        if largo < minimo or (clave == "W" and racha_actual(tipos[1][2]) >= largo):
-            continue
-        if clave == "W0" and largo < largo_w and largo < 6:
-            continue   # si ya hay una racha de victorias más larga, la «sin ceder sets» solo vale si es notable
-        n = len(partidos)
-        serie = [{"letra": "G" if p["gana"] else "P", "ok": oks[i], "en_racha": i >= n - largo,
-                  "tip": f"{p['fecha']} · {'venció a' if p['gana'] else 'perdió con'} {p['rival']} · {p['torneo']} ({p['ronda']})"}
-                 for i, p in list(enumerate(partidos))[-10:]]
-        ult = partidos[-1]
-        texto = (f"{nombre} {'ganó' if cat == 'racha' else 'perdió'} sus últimos {largo} partidos"
-                 f"{' sin ceder un set' if clave == 'W0' else ''}. Último: "
-                 f"{'venció a' if ult['gana'] else 'cayó ante'} {ult['rival']} en {ult['torneo']} ({ult['ronda']}).")
-        record = largo >= racha_maxima(oks) and len(partidos) > largo
-        if record and cat == "racha":
-            texto += " Es su mejor racha del período analizado."
-        out.append({"deporte": "Tenis", "tipo": "negativa" if cat == "caida" else "positiva", "cat": cat,
-                    "sujeto": nombre, "sub": f"#{int(rank)} del ranking" if rank else "", "img": "", "largo": largo,
-                    "titulo": unidad.replace(" seguidas", ""), "unidad": unidad, "texto": texto, "serie": serie,
-                    "record": record, "puntaje": largo * peso * bonus, "vista": "fichas"})
-    return out
-
-
-def mejores(rachas: list[dict], n: int = 12, por_sujeto: int = 2) -> list[dict]:
-    """Las `n` más llamativas, con a lo más `por_sujeto` de un mismo jugador/equipo (variedad)."""
-    cuenta, out = {}, []
-    for r in sorted(rachas, key=lambda r: (-r["puntaje"], -r["largo"], r["sujeto"])):
-        if cuenta.get(r["sujeto"], 0) >= por_sujeto:
-            continue
-        cuenta[r["sujeto"]] = cuenta.get(r["sujeto"], 0) + 1
-        out.append(r)
-        if len(out) >= n:
-            break
-    return out
-
-
-# ================================================================ datos (caché compartida: 30 min)
-_NBA_LIDERES = "https://site.web.api.espn.com/apis/site/v3/sports/basketball/nba/leaders?limit=25"
-_CATS_NBA = ("pointsPerGame", "reboundsPerGame", "assistsPerGame", "3PointsMadePerGame")
-# Si ESPN no entrega los líderes (pasa a veces con el servidor recién encendido), se revisan estas estrellas
-_NBA_RESPALDO = [("1966", "LeBron James", "LAL"), ("3112335", "Nikola Jokic", "DEN"), ("4278073", "Shai Gilgeous-Alexander", "OKC"),
-                 ("3945274", "Luka Doncic", "LAL"), ("4065648", "Jayson Tatum", "BOS"), ("3975", "Stephen Curry", "GS"),
-                 ("3032977", "Giannis Antetokounmpo", "MIL"), ("5104157", "Victor Wembanyama", "SA"),
-                 ("3136195", "Karl-Anthony Towns", "NY"), ("4222252", "Isaiah Hartenstein", "OKC")]
-
-
-@st.cache_data(ttl=1800, show_spinner=False)
-def rachas_nba() -> list[dict]:
-    import nba
-    import nba_h2h_jugadores as h
-    from common import get_json
-    try:
-        js = get_json(_NBA_LIDERES, timeout=12)
-    except Exception:  # noqa: BLE001
-        js = {}
-    jugadores = {}
-    for cat in (js.get("leaders") or {}).get("categories") or []:
-        if cat.get("name") not in _CATS_NBA:
-            continue
-        for l in cat.get("leaders") or []:
-            a = l.get("athlete") or {}
-            if a.get("id") and a["id"] not in jugadores:
-                jugadores[a["id"]] = {"id": a["id"], "nombre": a.get("displayName") or "?",
-                                      "equipo": (l.get("team") or {}).get("abbreviation") or "",
-                                      "foto": (a.get("headshot") or {}).get("href")
-                                      or f"https://a.espncdn.com/i/headshots/nba/players/full/{a['id']}.png"}
-    if not jugadores:
-        jugadores = {pid: {"id": pid, "nombre": nom, "equipo": eq,
-                           "foto": f"https://a.espncdn.com/i/headshots/nba/players/full/{pid}.png"}
-                     for pid, nom, eq in _NBA_RESPALDO}
-    temporada = nba.temporada_actual()
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        logs = list(pool.map(lambda j: h._partidos(j["id"], temporada), jugadores.values()))
-    out = []
-    for jug, juegos in zip(jugadores.values(), logs):
-        try:   # un jugador con datos raros no tumba el análisis de los demás
-            juegos = sorted((g for g in juegos or [] if g.get("fecha")), key=lambda g: g["fecha"])
-            out += rachas_jugador_nba(jug, juegos)
-        except Exception:  # noqa: BLE001
-            continue
-    if not any(logs):
-        raise RuntimeError("ESPN no entregó partidos de la NBA")   # no se guarda en caché un vacío por falla
-    return out
-
-
-FUTBOL_LIGAS = {"eng.1": "Premier League", "esp.1": "LaLiga", "ger.1": "Bundesliga", "ita.1": "Serie A",
-                "fra.1": "Ligue 1", "chi.1": "Liga Chilena", "arg.1": "Liga Argentina", "bra.1": "Brasileirão"}
-
-
-@st.cache_data(ttl=1800, show_spinner=False)
-def rachas_futbol() -> list[dict]:
-    import football_recientes as fr
-    hoy = _dt.date.today()
-    desde = hoy - _dt.timedelta(days=120)
-    slugs = list(dict.fromkeys(s for liga in FUTBOL_LIGAS for s in fr.competiciones(liga) if s != "club.friendly"))
-    tareas = [(s, mes) for s in slugs for mes in fr.meses(desde, hoy)]   # ESPN se consulta por mes
-    with ThreadPoolExecutor(max_workers=12) as pool:
-        listas = list(pool.map(lambda t: (t[0], fr._eventos(*t)), tareas))
-    equipos, partidos, vistos = {}, {}, set()
-    for slug, eventos in listas:
-        for e in eventos:
-            if slug in FUTBOL_LIGAS:   # la liga local define a qué liga pertenece cada equipo
-                for t in (e["local"], e["visita"]):
-                    equipos.setdefault(t["id"], {"id": t["id"], "nombre": t["nombre"], "liga": FUTBOL_LIGAS[slug],
-                                                 "logo": f"https://a.espncdn.com/i/teamlogos/soccer/500/{t['id']}.png"})
-            if e["id"] in vistos or str(e.get("fecha") or "")[:10] < desde.isoformat():
-                continue
-            vistos.add(e["id"])
-            fecha = str(e.get("fecha") or "")[:10]
-            for yo, rival, gf, gc, local in ((e["local"], e["visita"], e["gl"], e["gv"], True),
-                                             (e["visita"], e["local"], e["gv"], e["gl"], False)):
-                partidos.setdefault(yo["id"], []).append({"fecha": fecha, "gf": gf, "gc": gc, "rival": rival["nombre"],
-                                                          "local": local, "comp": _nombre_comp(slug)})
-    limite = (hoy - _dt.timedelta(days=30)).isoformat()
-    out = []
-    for tid, eq in equipos.items():
-        ps = sorted(partidos.get(tid, []), key=lambda p: p["fecha"])
-        if len(ps) >= 5 and ps[-1]["fecha"] >= limite:   # equipos con actividad reciente
-            out += rachas_equipo(eq, ps)
-    if not vistos:
-        raise RuntimeError("ESPN no entregó resultados de fútbol")
-    return out
-
-
-def _nombre_comp(slug: str) -> str:
-    if slug in FUTBOL_LIGAS:
-        return FUTBOL_LIGAS[slug]
-    return {"uefa.champions": "Champions", "uefa.europa": "Europa League", "uefa.europa.conf": "Conference",
-            "conmebol.libertadores": "Libertadores", "conmebol.sudamericana": "Sudamericana"}.get(slug, "Copa")
-
-
-@st.cache_data(ttl=1800, show_spinner=False)
-def rachas_tenis(tour: str) -> list[dict]:
-    import tennis_lineas as tl
-    rows = tl._partidos(tour, _dt.date.today().year)
-    if rows is None or rows.empty:
-        return []
-    ultima = rows["Date"].max()
-    rows = rows[rows["Date"] >= ultima - _dt.timedelta(days=365)]
-    out = []
-    for nombre, g in rows.groupby("Jugador"):
-        g = g.sort_values("Date")
-        if (ultima - g["Date"].iloc[-1]).days > 45 or len(g) < 4:   # solo jugadores en actividad
-            continue
-        rank = g["Rank"].iloc[-1]
-        rank = None if rank != rank or rank is None else float(rank)   # NaN → None
-        if rank is not None and rank > 150:
-            continue
-        ps = [{"fecha": f"{r.Date:%d/%m}", "gana": bool(r.Gana), "rival": str(r.Rival), "torneo": str(r.Torneo),
-               "ronda": str(r.Ronda), "sets": list(r.Sets) if isinstance(r.Sets, (list, tuple)) else []}
-              for r in g.tail(40).itertuples()]
-        out += rachas_tenista(str(nombre), ps, rank)
-    return out
-
-
-# ================================================================ vista
-_ICONO = {"positiva": "🔥", "negativa": "🧊"}
-
-
-def _avatar(r: dict) -> str:
-    ini = "".join(p[0] for p in r["sujeto"].replace(".", " ").split()[:2]).upper()
-    if r.get("img"):
-        cls = "is-escudo" if r["deporte"] == "Fútbol" else "is-foto"
-        return (f'<span class="rch-av {cls}"><img src="{_esc(r["img"], quote=True)}" alt="" loading="lazy" '
-                f'onerror="this.remove()"><b>{_esc(ini)}</b></span>')
-    return f'<span class="rch-av"><b>{_esc(ini)}</b></span>'
-
-
-def _detalle(r: dict) -> str:
-    if r["vista"] == "barras":
-        vals = [s["valor"] for s in r["serie"]] or [1]
-        tope = max(vals + [float(r.get("umbral") or 0) * 1.15, 1])
-        linea = (f'<i class="rch-ln" style="bottom:{100 * float(r["umbral"]) / tope:.0f}%"></i>' if r.get("umbral") else "")
-        barras = "".join(
-            f'<span class="rch-b{" is-on" if s["en_racha"] else ""}" title="{_esc(s["tip"], quote=True)}">'
-            f'<em>{_fmt(s["valor"])}</em><i style="height:{max(6, 100 * s["valor"] / tope):.0f}%"></i></span>'
-            for s in r["serie"])
-        return f'<div class="rch-barras">{linea}{barras}</div>'
-    fichas = "".join(
-        f'<span class="rch-f l-{s["letra"]}{" is-on" if s["en_racha"] else ""}" title="{_esc(s["tip"], quote=True)}">'
-        f'{s["letra"]}</span>' for s in r["serie"])
-    return f'<div class="rch-fichas">{fichas}<small>más reciente →</small></div>'
-
-
-def tarjeta_html(r: dict) -> str:
-    record = ""
-    if r.get("record"):   # la racha más larga del período: «mejor» si es buena, «peor» si es mala
-        record = ('<span class="rch-rec is-mala">Peor racha</span>' if r["tipo"] == "negativa"
-                  else '<span class="rch-rec">★ Mejor racha</span>')
-    if r["deporte"] == "NBA":   # «30+ puntos  partidos seguidos»
-        titulo = f'<div class="rch-tit">{_esc(r["titulo"])}<span>partidos seguidos</span>{record}</div>'
-    else:                       # «Victorias seguidas»
-        titulo = f'<div class="rch-tit">{_esc(r["unidad"][:1].upper() + r["unidad"][1:])}{record}</div>'
-    return (
-        f'<article class="rch-card is-{r["tipo"]}">'
-        f'<div class="rch-hd">{_avatar(r)}<div class="rch-id"><b>{_esc(r["sujeto"])}</b><span>{_esc(r["sub"])}</span></div>'
-        f'<div class="rch-num"><strong>{r["largo"]}</strong><span>{_ICONO[r["tipo"]]}</span></div></div>'
-        f'{titulo}{_detalle(r)}<div class="rch-txt">{_esc(r["texto"])}</div></article>'
-    )
-
-
-_FILTROS = {
-    "NBA": {"Todas": None, "Puntos": "PTS", "Rebotes": "REB", "Asistencias": "AST", "Triples": "3PM", "Doble-doble": "DD"},
-    "Fútbol": {"En racha": "racha", "Goles": "goles", "En caída": "caida"},
-    "Tenis": {"En racha": "racha", "En caída": "caida"},
-}
-
-
-def deporte_corto(deporte: str) -> str:
-    """«🏀 NBA» / «⚽ Fútbol» / «Tenis»… → «NBA» / «Fútbol» / «Tenis»."""
-    d = str(deporte or "")
-    return "Fútbol" if "tbol" in d else ("Tenis" if "enis" in d else "NBA")
-
-
-@st.dialog("Rachas activas", width="large")
-def abrir(deporte: str) -> None:
-    panel(deporte, "rch")
-
-
-def panel(deporte: str, prefijo: str = "rch") -> None:
-    """Rachas activas del deporte (las mismas del botón «🔥 Rachas»); `prefijo` separa las claves de los controles
-    cuando el panel aparece en más de un lugar."""
-    st.markdown(CSS, unsafe_allow_html=True)
-    dep = deporte_corto(deporte)
-    fuente = {"NBA": "Líderes de la NBA · registro partido a partido de la temporada",
-              "Fútbol": "Ligas principales y sus copas · últimos 120 días",
-              "Tenis": "Circuito ATP/WTA · último año"}[dep]
-    st.markdown(f'<div class="rch-head"><span class="rch-pill">{_esc(dep)}</span><div class="rch-intro">'
-                '<b>Rachas que siguen vivas:</b> quién lleva varios partidos seguidos cumpliendo algo (ganar, 30+ puntos, '
-                'valla invicta, +2,5 goles…). Se calculan solo con partidos <b>ya jugados</b>: un partido de hoy cuenta '
-                f'cuando termina. Sirven para ver quién llega en forma, no son un pronóstico. <small>{_esc(fuente)}</small>'
-                '</div></div>', unsafe_allow_html=True)
-    tour = None
-    if dep == "Tenis":
-        c1, c2 = st.columns([1, 3])
-        tour = c1.segmented_control("Circuito", ["ATP", "WTA"], default="ATP", key=f"{prefijo}_tour",
-                                    label_visibility="collapsed")
-    else:
-        c2 = st.container()
-    opciones = list(_FILTROS[dep])
-    filtro = c2.segmented_control("Filtro", opciones, default=opciones[0], key=f"{prefijo}_f_{dep}",
-                                  label_visibility="collapsed") or opciones[0]
-    calcular = (rachas_nba if dep == "NBA" else rachas_futbol if dep == "Fútbol"
-                else (lambda: rachas_tenis(tour or "ATP")))
-    todas = None
-    with st.spinner("Analizando rachas…"):
-        for _ in range(2):   # un reintento automático: la primera consulta con el servidor recién encendido a veces falla
-            try:
-                todas = calcular()
-                break
-            except Exception:  # noqa: BLE001
-                continue
-    if todas is None:
-        st.warning("No pudimos leer los datos ahora mismo.")
-        st.button("Reintentar", key=f"{prefijo}_reintentar")   # al pulsarlo el panel se vuelve a calcular
-        return
-    clave = _FILTROS[dep][filtro]
-    lista = [r for r in todas if clave is None or r["cat"] == clave]
-    lista = mejores(lista, 12, 1)   # una tarjeta por jugador/equipo; sus otras rachas aparecen al filtrar
-    if dep == "Tenis":   # fotos de Wikipedia solo para los que se muestran (copias: la caché no se modifica)
-        lista = [dict(r, img=url) for r, url in zip(lista, _fotos_tenis([r["sujeto"] for r in lista]))]
-    if not lista:
-        st.info("No hay rachas destacadas de este tipo ahora mismo.")
-        return
-    st.markdown('<div class="rch-grid">' + "".join(tarjeta_html(r) for r in lista) + "</div>", unsafe_allow_html=True)
-    st.markdown('<div class="rch-pie">Las rachas describen lo que ya pasó; no garantizan el próximo resultado. +18</div>',
-                unsafe_allow_html=True)
-
-
-SECCION_DEPORTES = {"Fútbol": "Fútbol", "NBA": "NBA", "Tenis": "Tenis"}   # el ícono lo pone tema.py (como en Favoritos)
+def _cerrar_selector() -> None:
+    st.session_state[_K_ELEGIR] = False
 
 
 def pagina() -> None:
-    """Sección «Rachas» del menú (reemplaza al Analizador): Fútbol, con el botón «Analizar» que busca la mejor racha de
-    una liga y la compara con la cuota de la casa, y las rachas activas de Fútbol, NBA y Tenis."""
+    """Sección «Rachas» del menú."""
     import analizar_futbol as af
-    st.markdown(CSS + af.CSS, unsafe_allow_html=True)
     import tema
+    st.markdown(CSS + af.CSS, unsafe_allow_html=True)   # af.CSS: menús y resultados de los tres analizadores
     st.markdown(tema.cabecera_html("Rachas", "Quién llega en racha y si la cuota de la casa la paga bien."),
                 unsafe_allow_html=True)
-    if st.session_state.get("rch_pag_dep") not in SECCION_DEPORTES:
-        st.session_state["rch_pag_dep"] = "Fútbol"
-    dep = st.segmented_control("Deporte", list(SECCION_DEPORTES), format_func=SECCION_DEPORTES.get, key="rch_pag_dep",
-                               label_visibility="collapsed") or "Fútbol"
-    abrir = st.session_state.pop("rch_abrir_analizador", None) == dep   # pedido desde las tarjetas de Inicio
-    if dep == "Fútbol":
-        st.markdown('<div class="af-hero"><div class="af-hero-ico">🔍</div><div><b>Analizador de rachas</b><span>Busca el equipo '
-                    'con la mejor racha de lo que elijas (ganar, perder, tarjetas, córners, tiros, fueras de juego, faltas, '
-                    'atajadas, saques de puerta) y mira la cuota de la casa para su próximo partido y si es rentable.'
-                    '</span></div></div>', unsafe_allow_html=True)
-        if st.button("🔍 Analizar", type="primary", use_container_width=True, key="af_abrir") or abrir:
-            af.dialogo()
-        busqueda = st.session_state.get("af_busqueda")
+
+    ultimo = st.session_state.get(_K_ULTIMO)
+    if ultimo in DEPORTES and st.session_state.get(_K_VISTO) != _firma(ultimo):   # terminó un análisis: se ve abajo
+        st.session_state[_K_VISTO] = _firma(ultimo)
+        st.session_state[_K_ELEGIR] = False
+    pedido = st.session_state.pop("rch_abrir_analizador", None)   # las tarjetas de Inicio abren un deporte directo
+    if pedido in DEPORTES:
+        st.session_state[_K_ELEGIR] = True
+
+    elegido = None
+    with st.container(key="rch_hero"):
+        st.markdown(encabezado_html(), unsafe_allow_html=True)
+        if not st.session_state.get(_K_ELEGIR):
+            st.button("Analizar", key="rch_analizar", type="primary", icon=":material/search:", on_click=_abrir_selector)
+        else:
+            with st.container(key="rch_selector"):
+                with st.container(key="rch_selector_cab", horizontal=True, vertical_alignment="center"):
+                    st.markdown('<p class="rch-pregunta">¿Qué deporte quieres analizar?</p>', unsafe_allow_html=True)
+                    st.button("Volver", key="rch_volver", type="tertiary", on_click=_cerrar_selector)
+                for col, dep in zip(st.columns(len(DEPORTES), gap="small"), DEPORTES):
+                    slug = DEPORTES[dep][0]
+                    with col, st.container(key=f"rch_dep_{slug}"):
+                        st.markdown(ficha_html(dep), unsafe_allow_html=True)
+                        if st.button(f"Analizar {dep}", key=f"rch_elegir_{slug}"):
+                            elegido = dep
+    elegido = elegido or (pedido if pedido in DEPORTES else None)
+    if elegido:
+        st.session_state[_K_ULTIMO] = ultimo = elegido
+        st.session_state[_K_VISTO] = _firma(elegido)
+        _analizador(elegido)[0].dialogo()
+
+    if ultimo in DEPORTES:
+        modulo, clave = _analizador(ultimo)
+        busqueda = st.session_state.get(clave)
         if busqueda:
-            af.resultados(busqueda)
-        st.markdown('<div class="af-sub">Rachas activas · ligas principales y sus copas</div>', unsafe_allow_html=True)
-    elif dep == "NBA":
-        if st.session_state.get("rch_nba_analizar"):
-            _analizador_nba()
-            return
-        import analizar_nba as anba
-        st.markdown('<div class="af-hero"><div class="af-hero-ico">🔍</div><div><b>Analizador de rachas</b><span>Busca el '
-                    'equipo o el jugador con la mejor racha de la línea que elijas (ganar, hándicap, más o menos puntos, '
-                    '1.ª mitad, triples; puntos, rebotes, asistencias o P+R+A de jugadores) y mira la cuota de la casa para su '
-                    'próximo partido y si es rentable.</span></div></div>', unsafe_allow_html=True)
-        if st.button("🔍 Analizar rachas", type="primary", use_container_width=True, key="anba_abrir") or abrir:
-            anba.dialogo()
-        if st.session_state.get("anba_busqueda"):
-            anba.resultados(st.session_state["anba_busqueda"])
-        st.markdown('<div class="af-hero"><div class="af-hero-ico">🏀</div><div><b>Analizador de partidos</b><span>Los partidos '
-                    'de hoy y mañana con su pronóstico, las líneas recomendadas (hándicap, total y jugadores), las casas de '
-                    'apuestas frente al modelo, ritmo, fatiga, cara a cara y el historial de cuánto acierta.</span></div></div>',
-                    unsafe_allow_html=True)
-        if st.button("🔍 Analizar partidos", use_container_width=True, key="rch_nba_abrir"):
-            st.session_state["rch_nba_analizar"] = True
-            st.rerun()
-        st.markdown('<div class="af-sub">Rachas activas · líderes de la NBA</div>', unsafe_allow_html=True)
-    elif dep == "Tenis":
-        import analizar_tenis as aten
-        st.markdown('<div class="af-hero"><div class="af-hero-ico">🔍</div><div><b>Analizador de rachas</b><span>Busca el '
-                    'tenista con la mejor racha de la línea que elijas (gana, 1.er set, set decisivo, tie-break, más o menos '
-                    'games del partido o del jugador, hándicap de games) en ATP o WTA y por superficie, y su próximo partido '
-                    'con la cuota desde la que conviene.</span></div></div>', unsafe_allow_html=True)
-        if st.button("🔍 Analizar rachas", type="primary", use_container_width=True, key="aten_abrir") or abrir:
-            aten.dialogo()
-        if st.session_state.get("aten_busqueda"):
-            aten.resultados(st.session_state["aten_busqueda"])
-        st.markdown('<div class="af-sub">Rachas activas · ATP y WTA</div>', unsafe_allow_html=True)
-    panel(dep, "rpag")
-
-
-def _cerrar_analizador_nba() -> None:
-    st.session_state["rch_nba_analizar"] = False
-
-
-def _analizador_nba() -> None:
-    """Rachas › NBA › Analizar: la pantalla de análisis de próximos partidos (nba_analisis.py) a todo el ancho."""
-    import nba_analisis
-    st.button("← Volver a las rachas", key="rch_nba_volver", on_click=_cerrar_analizador_nba)
-    try:
-        nba_analisis.proximos()
-    except Exception:  # noqa: BLE001
-        import logging
-        logging.getLogger(__name__).exception("analizador NBA")
-        st.warning("El analizador NBA no pudo cargar los datos ahora mismo. Intenta de nuevo en un momento.")
-
-
-def _fotos_tenis(nombres: list[str]) -> list[str]:
-    try:
-        import tennis_lineas as tl
-        fotos = tl.foto_tenistas(nombres)
-    except Exception:  # noqa: BLE001
-        fotos = {}
-    return [fotos.get(n, "") for n in nombres]
+            st.markdown(f'<div class="rch-res-tit" role="heading" aria-level="2">{_icono(ultimo, 20)}'
+                        f'<span>Tu análisis de {_esc("la NBA" if ultimo == "NBA" else ultimo.lower())}</span></div>',
+                        unsafe_allow_html=True)
+            modulo.resultados(busqueda)
+    import lideres
+    lideres.render()   # líderes de cada estadística y rachas de los equipos (lideres.py)
+    st.markdown('<p class="rch-pie">Las rachas cuentan lo que ya pasó; no garantizan el próximo resultado.</p>',
+                unsafe_allow_html=True)
 
 
 CSS = """
 <style>
-.rch-head { display: flex; align-items: flex-start; gap: 10px; margin: -6px 0 10px; }
-.rch-intro { margin: 0; color: #52525B; font-size: .86rem !important; line-height: 1.4; }
-.rch-head small { display: block; color: #A1A1AA; font-size: .74rem; margin-top: 2px; }
-.rch-pill { flex: none; padding: 4px 10px; border-radius: 999px; font-size: .72rem; font-weight: 800; letter-spacing: .04em;
-  color: #fff; background: linear-gradient(135deg, #FB923C, #EA580C); }
-.rch-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 4px; }
-.rch-card { position: relative; background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 14px; padding: 14px 14px 12px;
-  box-shadow: 0 1px 2px rgba(9, 9, 11, .04); overflow: hidden; }
-.rch-card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px;
-  background: linear-gradient(90deg, #F97316, #EF4444); }
-.rch-card.is-negativa::before { background: linear-gradient(90deg, #38BDF8, #6366F1); }
-.rch-hd { display: flex; align-items: center; gap: 10px; min-height: 46px; }
-.rch-av { position: relative; flex: none; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; display: grid;
-  place-items: center; background: #F4F4F5; color: #52525B; font-size: .8rem; }
-.rch-av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; z-index: 1; }
-.rch-av.is-escudo { border-radius: 10px; background: #FFFFFF; }
-.rch-av.is-escudo img { object-fit: contain; padding: 3px; }
-.rch-id { min-width: 0; flex: 1; }
-.rch-id b { display: block; color: #18181B; font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rch-id span { color: #71717A; font-size: .76rem; }
-.rch-num { display: flex; align-items: center; gap: 2px; }
-.rch-num strong { font-size: 2.1rem; line-height: 1; font-weight: 800; letter-spacing: -.03em;
-  background: linear-gradient(160deg, #F97316, #DC2626); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.rch-card.is-negativa .rch-num strong { background-image: linear-gradient(160deg, #38BDF8, #4F46E5); }
-.rch-num span { font-size: 1.15rem; }
-.rch-tit { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin: 10px 0 8px; color: #18181B;
-  font-weight: 800; font-size: 1rem; }
-.rch-tit span { color: #52525B; font-weight: 500; font-size: .84rem; }
-.rch-rec { margin-left: auto; padding: 2px 8px; border-radius: 999px; background: #FEF3C7; color: #92400E;
-  font-size: .68rem !important; font-weight: 700 !important; }
-.rch-rec.is-mala { background: #E0E7FF; color: #3730A3; }
-.rch-barras { position: relative; display: flex; align-items: flex-end; gap: 4px; height: 76px; padding-top: 14px; }
-.rch-b { position: relative; flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
-.rch-b i { display: block; border-radius: 4px 4px 2px 2px; background: #E4E4E7; }
-.rch-b.is-on i { background: linear-gradient(180deg, #FB923C, #EA580C); }
-.rch-b em { position: absolute; left: 0; right: 0; top: -2px; text-align: center; font-style: normal; font-size: .6rem;
-  color: #A1A1AA; font-weight: 600; }
-.rch-b.is-on em { color: #C2410C; }
-.rch-ln { position: absolute; left: 0; right: 0; border-top: 1.5px dashed #F97316; opacity: .55; z-index: 1; }
-.rch-fichas { display: flex; align-items: center; gap: 4px 5px; flex-wrap: wrap; }
-.rch-f { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; font-size: .72rem; font-weight: 800;
-  color: #FFFFFF; opacity: .35; }
-.rch-f.is-on { opacity: 1; box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 3.5px #F97316; }
-.rch-card.is-negativa .rch-f.is-on { box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 3.5px #6366F1; }
-.rch-f.l-G { background: #16A34A; } .rch-f.l-E { background: #A1A1AA; } .rch-f.l-P { background: #DC2626; }
-.rch-fichas small { flex-basis: 100%; text-align: right; color: #A1A1AA; font-size: .66rem; margin-top: 2px; }
-.rch-txt { margin: 10px 0 0; color: #3F3F46; font-size: .82rem !important; line-height: 1.45; }
-.rch-pie { margin: 12px 0 0; color: #A1A1AA; font-size: .72rem; text-align: center; }
+/* Rachas: una tarjeta con el analizador; al tocar «Analizar» aparecen tres fichas, una por deporte */
+html body .stApp .st-key-rch_hero { background: var(--sl-surface); border: 1px solid var(--sl-border); border-radius: 16px;
+  padding: 26px 28px 24px !important; gap: 20px !important; }
+html body .stApp .st-key-rch_hero [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
+html body .rch-hero-tit { font-family: 'Archivo', var(--sl-font); font-stretch: 118%; font-weight: 700;
+  font-size: clamp(1.35rem, 1.05rem + .9vw, 1.8rem); line-height: 1.1; letter-spacing: -.025em; color: var(--sl-text); }
+html body .rch-hero p { max-width: 62ch; margin: 10px 0 0; font-size: .96rem; line-height: 1.55; color: var(--sl-muted); }
+
+/* la tira: cada barra es un partido; la seguidilla del final se enciende una sola vez */
+html body .rch-tira { display: flex; align-items: stretch; gap: 6px; height: 40px; max-width: 340px; margin-top: 22px; }
+html body .rch-tira i { flex: 1 1 0; min-width: 4px; border-radius: 3px; background: var(--sl-border); }
+html body .rch-tira i.si { background: color-mix(in srgb, var(--sl-accent) 32%, transparent); }
+html body .rch-tira i.racha { background: var(--sl-accent); transform-origin: bottom;
+  animation: rch-enciende .42s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--n) * 75ms + 250ms); }
+@keyframes rch-enciende { from { background: var(--sl-border); transform: scaleY(.5); } to { transform: none; } }
+
+/* «Analizar»: del ancho de su texto, alineado a la izquierda */
+html body .stApp .st-key-rch_analizar .stButton > button { width: auto !important; min-height: 44px !important; padding: 0 22px !important;
+  border-radius: 10px !important; font-weight: 600 !important; }
+
+/* selector de deporte */
+html body .stApp .st-key-rch_selector { gap: 12px !important; animation: rch-aparece .24s ease-out both; }
+@keyframes rch-aparece { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+html body .stApp .st-key-rch_selector_cab { justify-content: space-between !important; flex-wrap: nowrap !important; }
+html body .rch-pregunta { margin: 0 !important; font-size: .98rem; font-weight: 600; color: var(--sl-text); }
+html body .stApp .st-key-rch_volver .stButton > button { min-height: 32px !important; padding: 0 6px !important; color: var(--sl-muted) !important;
+  font-weight: 500 !important; }
+html body .stApp .st-key-rch_volver .stButton > button:hover { color: var(--sl-text) !important; }
+
+/* cada ficha es un botón entero: el botón real va encima, transparente (su nombre lo leen los lectores de pantalla) */
+html body .stApp [class*="st-key-rch_dep_"] { position: relative; gap: 0 !important; height: 100%; container-type: inline-size; }
+html body .stApp [class*="st-key-rch_elegir_"] { position: absolute !important; inset: 0; z-index: 2; width: auto !important; margin: 0 !important; }
+html body .stApp [class*="st-key-rch_elegir_"] :is(.stButton, .stButton > button) { width: 100% !important; height: 100% !important; }
+html body .stApp [class*="st-key-rch_elegir_"] .stButton > button { opacity: 0 !important; cursor: pointer; border-radius: 12px !important; }
+html body .rch-ficha { display: grid; grid-template-columns: auto 1fr; align-content: start; column-gap: 14px; row-gap: 4px; height: 100%;
+  min-height: 112px; padding: 16px 18px 18px; border: 1px solid var(--sl-border); border-radius: 12px; background: var(--sl-surface);
+  transition: border-color .15s ease, background-color .15s ease; }
+html body .rch-ficha-ico { grid-row: 1 / span 2; width: 42px; height: 42px; border-radius: 11px; display: grid; place-items: center;
+  color: var(--sl-accent); background: var(--sl-accent-soft); transition: transform .2s cubic-bezier(.2, .7, .2, 1); }
+html body .rch-ficha b { align-self: end; font-family: 'Archivo', var(--sl-font); font-stretch: 112%; font-size: 1.12rem; font-weight: 700;
+  letter-spacing: -.015em; color: var(--sl-text); }
+html body .rch-ficha-txt { font-size: .84rem; line-height: 1.42; color: var(--sl-muted); }
+html body .stApp [class*="st-key-rch_dep_"]:has(button:hover) .rch-ficha { border-color: var(--sl-accent); background: var(--sl-hover); }
+html body .stApp [class*="st-key-rch_dep_"]:has(button:hover) .rch-ficha-ico { transform: scale(1.06); }
+html body .stApp [class*="st-key-rch_dep_"]:has(button:focus-visible) .rch-ficha { outline: 2px solid var(--sl-accent); outline-offset: 2px; }
+html body .stApp [class*="st-key-rch_dep_"]:has(button:active) .rch-ficha { background: var(--sl-accent-soft); }
+
+/* resultado del último análisis */
+html body .rch-res-tit { display: flex; align-items: center; gap: 10px; margin: 26px 0 4px; color: var(--sl-text);
+  font-family: 'Archivo', var(--sl-font); font-stretch: 112%; font-size: 1.15rem; font-weight: 700; letter-spacing: -.015em; }
+html body .rch-res-tit svg { color: var(--sl-accent); }
+html body .rch-pie { margin: 18px 0 0 !important; font-size: .76rem; color: var(--sl-muted); }
+
+/* lado a lado las fichas tienen la misma altura; apiladas (pantalla angosta) cada una mide lo que su texto */
+@container (min-width: 420px) { html body .rch-ficha { min-height: 0; } }
 @media (max-width: 640px) {
-  .rch-grid { grid-template-columns: 1fr; }
-  .rch-num strong { font-size: 1.8rem; }
+  html body .stApp .st-key-rch_hero { padding: 20px 18px 18px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body .rch-tira i.racha, html body .stApp .st-key-rch_selector { animation: none !important; }
 }
 </style>
 """

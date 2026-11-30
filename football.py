@@ -15,6 +15,7 @@ import streamlit as st
 import confederaciones
 import pulido
 import selecciones
+from secciones import EST_GRUPO, EST_JUGADORES
 from common import (COLOR_A, COLOR_B, COLOR_NEG, COLOR_NEUTRO, COLOR_POS, ZONA, get_bytes, get_json,
                     num, racha_resultado)
 
@@ -37,18 +38,10 @@ BASE_URL = "https://www.football-data.co.uk/mmz4281/{season}/{league}.csv"
 URL_NEW = "https://www.football-data.co.uk/new/{code}.csv"
 NUM = ["FTHG", "FTAG", "HTHG", "HTAG", "HS", "AS", "HST", "AST", "HC", "AC", "HF", "AF", "HY", "AY", "HR", "AR"]
 
-# Códigos de liga de ESPN para el marcador en vivo
-LIGAS_VIVO = {
-    "Primera División de Chile": "chi.1", "Premier League": "eng.1", "La Liga": "esp.1",
-    "Bundesliga": "ger.1", "Serie A": "ita.1", "Ligue 1": "fra.1", "Champions League": "uefa.champions",
-    "Copa Libertadores": "conmebol.libertadores", "Copa Sudamericana": "conmebol.sudamericana",
-    "MLS": "usa.1", "Liga Argentina": "arg.1", "Brasileirão": "bra.1",
-    "Mundial (selecciones)": "fifa.world", "Amistosos de selecciones": "fifa.friendly",
-}
 ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer/{liga}/scoreboard"
 
 # Etiquetas de las vistas (un solo lugar para editar nombres)
-G_EQUIPOS = "🛡️ Equipos"
+G_EQUIPOS, G_JUGADORES = "🛡️ Equipos", "👤 Jugadores"   # los elige el submenú «Estadísticas» del menú lateral (app.py)
 LINEAS, PROXIMOS, JUGADOR = "🎯 Líneas", "📅 Próximos", "🧍 Jugador"
 
 Liga = namedtuple("Liga", "df t rat hist codigo")  # partidos, partidos por equipo, Elo, historial de Elo, código de liga
@@ -262,60 +255,11 @@ def marcador_en_vivo(liga: str) -> list[dict]:
     return out
 
 
-def _avisar_marcadores(liga_n, partidos, filas):
-    """Marca (invisible) el marcador de cada partido en vivo; movimiento.py detecta el cambio y celebra el gol.
-    El id lleva liga y equipos para que no se confunda un partido con otro."""
-    from html import escape
-    marcas = []
-    for p, fila in zip(partidos, filas):
-        if p["estado"] != "in":
-            continue
-        ident = escape(f"{liga_n}|{p['local']}|{p['visita']}", quote=True)
-        nombre = escape(f"{p['local']} vs {p['visita']}", quote=True)
-        marcas.append(f'<span class="pl-hook" data-pl-score data-pl-id="{ident}" data-pl-nombre="{nombre}">{escape(fila["Marcador"])}</span>')
-    if marcas:
-        st.markdown("".join(marcas), unsafe_allow_html=True)
-
-
-def live_panel():
-    liga_n = st.selectbox("Liga", list(LIGAS_VIVO), key="f_live_liga")
-    try:
-        partidos = marcador_en_vivo(LIGAS_VIVO[liga_n])
-    except Exception as e:  # noqa: BLE001
-        st.error(f"No se pudo leer el marcador de ESPN: {e}")
-        return
-    if not partidos:
-        st.info("No hay partidos de esta liga hoy.")
-        return
-    orden = {"in": 0, "pre": 1, "post": 2}
-    partidos = sorted(partidos, key=lambda p: orden.get(p["estado"], 3))
-    filas = []
-    for p in partidos:
-        det = p["minuto"] if p["estado"] == "in" else p["detalle"]
-        if p["estado"] == "pre" and p["fecha"]:
-            try:
-                det = pd.to_datetime(p["fecha"], utc=True).tz_convert(ZONA).strftime("%d/%m %H:%M")
-            except Exception:  # noqa: BLE001
-                pass
-        marc = f"{p['gl']:.0f} - {p['gv']:.0f}" if p["gl"] is not None and p["gv"] is not None else "-"
-        filas.append({"Estado": {"in": "🔴 En vivo", "post": "Final", "pre": "Por jugar"}.get(p["estado"], p["estado"]),
-                      "Detalle": det, "Local": p["local"], "Marcador": marc, "Visita": p["visita"]})
-    vivo = sum(p["estado"] == "in" for p in partidos)
-    st.caption(f"{vivo} en vivo · {len(partidos)} partidos · actualizado {pd.Timestamp.now(tz=ZONA).strftime('%H:%M:%S')}")
-    st.dataframe(pd.DataFrame(filas), hide_index=True, use_container_width=True)
-    _avisar_marcadores(liga_n, partidos, filas)   # movimiento.py: fanfarria, confeti y aviso cuando cambia un marcador
-    con_ev = [i for i, p in enumerate(partidos) if p["eventos"]]
-    if con_ev:
-        i = st.selectbox("Ver goles y tarjetas", con_ev, key="f_live_ev",
-                         format_func=lambda i: f"{partidos[i]['local']} {filas[i]['Marcador']} {partidos[i]['visita']}")
-        for minuto, tx, quien, lado in partidos[i]["eventos"]:
-            st.write(f"`{minuto}` {tx} — {quien} ({'local' if lado == 'L' else 'visita' if lado == 'V' else ''})")
-
-
 # ================================================================ página
 # Un solo lugar para añadir, quitar o reordenar vistas: grupo -> {etiqueta: función(liga)}.
 VISTAS = {
-    G_EQUIPOS: {LINEAS: vista_lineas, PROXIMOS: vista_proximos, JUGADOR: vista_jugador},
+    G_EQUIPOS: {LINEAS: vista_lineas, PROXIMOS: vista_proximos},
+    G_JUGADORES: {JUGADOR: vista_jugador},
 }
 GRUPOS = {grupo: list(vistas) for grupo, vistas in VISTAS.items()}
 
@@ -450,16 +394,16 @@ def render():
     football_lineas.fondo_futbol()   # fondo de cancha animado y botones sólidos
     pulido.cabecera("Fútbol", "Ligas y selecciones")
     if st.session_state.pop("f_ir_a_lineas", False):   # lo pone el botón «Analizar» de Próximos
-        st.session_state["f_grupo"] = G_EQUIPOS
-        st.session_state[f"f_vista_{G_EQUIPOS}"] = LINEAS
-    # Con un solo grupo no hace falta el selector; si vuelves a añadir otro, aparece solo.
-    if len(VISTAS) > 1:
-        grupo = st.radio("Grupo", list(VISTAS), horizontal=True, label_visibility="collapsed", key="f_grupo")
-    else:
-        grupo = next(iter(VISTAS))
+        st.session_state[f"f_vista_{G_EQUIPOS}"] = LINEAS   # el grupo (Equipos) ya lo fijó app.py antes del menú
+    # El grupo (Equipos o Jugadores) se elige en el submenú «Estadísticas» del menú lateral (app.py).
+    grupo = G_JUGADORES if st.session_state.get(EST_GRUPO) == EST_JUGADORES else G_EQUIPOS
     if st.session_state.get(f"f_vista_{grupo}") not in VISTAS[grupo]:   # p. ej. quedó guardada una vista que ya no existe
         st.session_state.pop(f"f_vista_{grupo}", None)
-    nombre = st.radio("Vista", list(VISTAS[grupo]), horizontal=True, label_visibility="collapsed", key=f"f_vista_{grupo}")
+    if len(VISTAS[grupo]) > 1:   # con una sola vista no hace falta el selector
+        nombre = st.radio("Vista", list(VISTAS[grupo]), horizontal=True, label_visibility="collapsed",
+                          key=f"f_vista_{grupo}")
+    else:
+        nombre = next(iter(VISTAS[grupo]))
     st.divider()
     if nombre == JUGADOR:   # el buscador de jugadores no usa la liga ni las temporadas
         VISTAS[grupo][nombre](None)

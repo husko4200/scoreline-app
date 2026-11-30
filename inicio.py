@@ -23,13 +23,12 @@ import favoritos
 import favoritos_datos as fd
 import football
 import nba
-import nba_panel
 import planes
 import preferencias
 import pronostico_partido
 import pronosticos
 from common import _session
-from secciones import DIAGNOSTICO, FUTBOL, NBA, VIVO
+from secciones import DIAGNOSTICO, EST_GRUPO, EST_JUGADORES, FUTBOL, NBA, VIVO
 
 TENIS = "🎾 Tenis"
 
@@ -398,7 +397,7 @@ def _render_jugadores_destacados(filtro_texto=""):
         unsafe_allow_html=True,
     )
     if c_btn.button("Ver todos →", key="btn_ir_jugadores_nba", use_container_width=True):
-        st.session_state["nba_grupo"] = nba_panel.G_JUGADORES
+        st.session_state[EST_GRUPO] = EST_JUGADORES   # NBA › Jugadores (submenú «Estadísticas»)
         _ir(NBA)
         st.rerun()
 
@@ -1310,8 +1309,6 @@ def _svg_dep(dep: str, tam: int = 22) -> str:
 def _abrir_analizador(dep: str) -> None:
     """Va a Rachas con el deporte elegido y abre su analizador (rachas.pagina lo lee de «rch_abrir_analizador»)."""
     st.session_state["seccion"] = _SEC_RACHAS
-    st.session_state["rch_pag_dep"] = dep
-    st.session_state["rch_nba_analizar"] = False
     st.session_state["rch_abrir_analizador"] = dep
 
 
