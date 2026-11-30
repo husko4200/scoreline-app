@@ -1,6 +1,8 @@
 """Estilos del panel de ScoreLine AI.
 
 Un solo diseño para todos los planes: cristal oscuro desenfocado con detalles dorados.
+El panel es una columna de tres partes: cabecera y pie fijos (sin fondo propio: se ven sobre el mismo cristal) y, en medio,
+el cuerpo, que es lo único que se desplaza. Tipografía: Plus Jakarta Sans.
 El plan se distingue en los detalles: Pro lleva la etiqueta dorada con corona; el plan gratis lleva la etiqueta
 «Gratis», el contador de preguntas, el botón «✦ Pro» y la sugerencia marcada «PRO».
 (Las reglas %P% definen la base y las %PRO% el tema oscuro; ambas apuntan a todos los paneles.)
@@ -12,6 +14,7 @@ _PRO = _P   # el tema oscuro y dorado, antes solo Pro, ahora es el de todos
 
 CSS = """
 <style>
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 /* ═════════ Panel: posición y variables (tema gratis) ═════════ */
 @keyframes slc-in { from { opacity: 0; transform: translateY(16px) scale(.97); } to { opacity: 1; transform: none; } }
 @keyframes slc-sheet { from { opacity: 0; transform: translateY(100%); } to { opacity: 1; transform: none; } }
@@ -32,14 +35,29 @@ CSS = """
   --gold-ink: #241A06; --gold-line: rgba(231, 190, 98, .55);
   position: fixed !important; right: 18px !important; bottom: 84px !important; z-index: 1000001 !important;
   width: 404px !important; max-width: calc(100vw - 24px) !important; max-height: min(660px, calc(100vh - 104px)) !important;
-  overflow-y: auto !important; overflow-x: hidden !important; scrollbar-width: none;
-  padding: 12px 12px 10px !important; border-radius: 20px !important;
+  display: flex !important; flex-direction: column !important; gap: 0 !important;
+  overflow: hidden !important; padding: 0 !important; border-radius: 22px !important;
   background: var(--ai-bg) !important; color: var(--ai-text) !important;
   border: 1px solid var(--ai-border) !important;
   box-shadow: 0 28px 64px -20px rgba(24, 24, 27, .30), 0 2px 8px rgba(24, 24, 27, .06) !important;
-  font-family: inherit; animation: slc-in .24s cubic-bezier(.2, .8, .2, 1) both !important;
+  --ai-font: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ai-line: rgba(231, 190, 98, .16);
+  font-family: var(--ai-font) !important; animation: slc-in .24s cubic-bezier(.2, .8, .2, 1) both !important;
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
 }
-%P%::-webkit-scrollbar { display: none; }
+%P% :is(p, span, div, b, strong, h4, li, small, button, input, textarea, label) { font-family: var(--ai-font) !important; }
+%P% [data-testid="stIconMaterial"] { font-family: 'Material Symbols Rounded', 'Material Icons' !important; }
+
+/* ═════════ Tres partes: cabecera y pie fijos, el cuerpo se desplaza ═════════ */
+%P% > [data-testid="stLayoutWrapper"] { flex: none; min-width: 0; }
+%P% > [data-testid="stLayoutWrapper"]:has(> [class*="st-key-sl_ai_body"]) {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: rgba(231, 190, 98, .28) transparent; }
+%P% > [data-testid="stLayoutWrapper"]:has(> [class*="st-key-sl_ai_body"])::-webkit-scrollbar { width: 6px; }
+%P% > [data-testid="stLayoutWrapper"]:has(> [class*="st-key-sl_ai_body"])::-webkit-scrollbar-thumb { background: rgba(231, 190, 98, .28); border-radius: 3px; }
+%P% [class*="st-key-sl_ai_body"] { padding: 14px 16px 12px !important; gap: 10px !important; }
+%P% [class*="st-key-sl_ai_pie"] { padding: 12px 14px 12px !important; gap: 8px !important; border-top: 1px solid var(--ai-line);
+  background: linear-gradient(180deg, rgba(0, 0, 0, .10), rgba(0, 0, 0, .26)); }
 %P% [data-testid="stVerticalBlock"] { gap: 8px !important; }
 %P% [data-testid="stHorizontalBlock"] { gap: 6px !important; align-items: center !important; }
 %P% [data-testid="stMarkdownContainer"] { color: inherit !important; }
@@ -73,19 +91,21 @@ CSS = """
 }
 
 /* ═════════ Cabecera ═════════ */
-%P% [class*="st-key-sl_ai_head"] { padding: 2px 2px 8px !important; border-bottom: 1px solid var(--ai-border); margin-bottom: 2px; }
+%P% [class*="st-key-sl_ai_head"] { padding: 14px 12px 12px 16px !important; border-bottom: 1px solid var(--ai-line);
+  background: linear-gradient(180deg, rgba(255, 236, 179, .06), rgba(255, 236, 179, 0)); }
 .slc-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.slc-av { position: relative; width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%; padding: 2px;
+.slc-av { position: relative; width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%; padding: 2px;
   background: var(--ai-accent-soft); }
 .slc-av img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; background: #fff; }
 .slc-av i { position: absolute; right: 0; bottom: 0; width: 10px; height: 10px; border-radius: 50%; background: #16A34A;
   border: 2px solid #fff; }
 .slc-hinfo { min-width: 0; line-height: 1.2; }
-.slc-title { display: flex; align-items: center; gap: 6px; font-size: .95rem; font-weight: 650; color: var(--ai-text);
-  letter-spacing: -.01em; }
-.slc-sub { font-size: .74rem; color: var(--ai-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.slc-pill { display: inline-flex; align-items: center; gap: 4px; font-size: .62rem; font-weight: 700; letter-spacing: .06em;
-  padding: 2px 7px; border-radius: 999px; text-transform: uppercase; line-height: 1.5; }
+.slc-title { display: flex; align-items: center; gap: 8px; font-size: 1rem; font-weight: 700; color: var(--ai-text);
+  letter-spacing: -.02em; }
+.slc-sub { font-size: .74rem; font-weight: 500; color: var(--ai-muted); margin-top: 3px; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; letter-spacing: .005em; }
+.slc-pill { display: inline-flex; align-items: center; gap: 4px; font-size: .6rem; font-weight: 800; letter-spacing: .09em;
+  padding: 3px 8px; border-radius: 999px; text-transform: uppercase; line-height: 1.5; }
 .slc-pill.is-free { background: rgba(255, 255, 255, .08); color: #D9D1BD; border: 1px solid rgba(255, 255, 255, .16); }
 .slc-pill.is-pro { color: var(--gold-ink); background: var(--gold); background-size: 100% 100%; position: relative; overflow: hidden;
   box-shadow: 0 0 0 1px rgba(255, 236, 179, .35), 0 4px 14px -4px rgba(231, 190, 98, .65); }
@@ -103,7 +123,7 @@ CSS = """
 %P% [class*="st-key-sl_ai_clear"] .stButton button,
 %P% [class*="st-key-sl_ai_close"] .stButton button {
   width: 32px !important; height: 32px !important; min-height: 32px !important; padding: 0 !important; margin-left: auto;
-  border-radius: 9px !important; background: var(--ai-icon-bg) !important; border: 1px solid transparent !important;
+  border-radius: 50% !important; background: var(--ai-icon-bg) !important; border: 1px solid rgba(255, 255, 255, .08) !important;
   color: var(--ai-muted) !important; -webkit-text-fill-color: var(--ai-muted) !important; box-shadow: none !important;
   font-size: .95rem !important; display: grid !important; place-items: center !important;
 }
@@ -149,8 +169,7 @@ CSS = """
   box-shadow: 0 10px 24px -8px rgba(185, 138, 50, .75), inset 0 1px 0 rgba(255, 255, 255, .5) !important; }
 
 /* ═════════ Mensajes ═════════ */
-.slc-msgs { max-height: 340px; min-height: 180px; overflow-y: auto; padding: 6px 2px 4px; scrollbar-width: thin;
-  scrollbar-color: var(--ai-border) transparent; }
+.slc-msgs { min-height: 180px; padding: 4px 0 2px; }
 .slc-row { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 12px; animation: slc-pop .22s ease both; }
 .slc-row:last-child { margin-bottom: 2px; }
 .slc-row.user { justify-content: flex-end; }
@@ -158,7 +177,7 @@ CSS = """
   background: #fff; border: 1px solid var(--ai-border); }
 .slc-bw { display: flex; flex-direction: column; max-width: 84%; }
 .slc-row.user .slc-bw { align-items: flex-end; }
-.slc-bubble { padding: 9px 12px; border-radius: 14px; font-size: .86rem; line-height: 1.5; word-break: break-word; }
+.slc-bubble { padding: 10px 13px; border-radius: 16px; font-size: .86rem; line-height: 1.55; word-break: break-word; letter-spacing: .003em; }
 .slc-row.user .slc-bubble { background: var(--ai-user-bg); color: var(--ai-user-text); border-bottom-right-radius: 4px; font-weight: 500; }
 .slc-row.bot .slc-bubble { background: var(--ai-bot-bg); color: var(--ai-bot-text); border: 1px solid var(--ai-bot-border);
   border-bottom-left-radius: 4px; }
@@ -181,8 +200,8 @@ CSS = """
 /* Bienvenida */
 .slc-welcome { text-align: center; padding: 8px 10px 2px; }
 .slc-welcome img { width: 60px; height: 60px; object-fit: contain; animation: slc-float 3.6s ease-in-out infinite; }
-%P% .slc-welcome h4 { margin: 4px 0 3px; font-size: 1rem; font-weight: 650; color: var(--ai-text) !important; -webkit-text-fill-color: var(--ai-text) !important; letter-spacing: -.01em; }
-%P% .slc-welcome p { margin: 0 auto; max-width: 300px; font-size: .8rem; line-height: 1.45; color: var(--ai-muted); }
+%P% .slc-welcome h4 { margin: 6px 0 4px; font-size: 1.12rem; font-weight: 750; color: var(--ai-text) !important; -webkit-text-fill-color: var(--ai-text) !important; letter-spacing: -.01em; }
+%P% .slc-welcome p { margin: 0 auto; max-width: 300px; font-size: .82rem; line-height: 1.55; color: var(--ai-muted); }
 %PRO% .slc-welcome { position: relative; }
 %PRO% .slc-welcome::before { content: ""; position: absolute; left: 50%; top: 8px; width: 110px; height: 110px; transform: translateX(-50%);
   border-radius: 50%; background: radial-gradient(circle, rgba(231, 190, 98, .35), transparent 68%); filter: blur(6px);
@@ -194,10 +213,10 @@ CSS = """
 %PRO% .slc-perks span { color: #F3DC97; border-color: rgba(231, 190, 98, .30); background: rgba(231, 190, 98, .08); }
 
 /* ═════════ Sugerencias, seguimiento y acciones ═════════ */
-.slc-label { font-size: .7rem; font-weight: 600; color: var(--ai-faint); letter-spacing: .04em; text-transform: uppercase; margin: 2px 2px -2px; }
+.slc-label { font-size: .66rem; font-weight: 700; color: var(--ai-faint); letter-spacing: .12em; text-transform: uppercase; margin: 6px 2px -2px; }
 %P% :is([class*="st-key-sl_ai_sug_"], [class*="st-key-sl_ai_next_"], [class*="st-key-sl_ai_chip_pro"]) .stButton button {
-  justify-content: flex-start !important; text-align: left !important; min-height: 34px !important; padding: 6px 12px !important;
-  border-radius: 11px !important; font-size: .8rem !important; font-weight: 500 !important;
+  justify-content: flex-start !important; text-align: left !important; min-height: 40px !important; padding: 8px 14px !important;
+  border-radius: 12px !important; font-size: .82rem !important; font-weight: 500 !important;
   background: var(--ai-chip-bg) !important; color: var(--ai-chip-text) !important; -webkit-text-fill-color: var(--ai-chip-text) !important;
   border: 1px solid var(--ai-chip-border) !important; box-shadow: none !important;
   transition: background .15s ease, border-color .15s ease, transform .15s ease !important;
@@ -252,38 +271,29 @@ CSS = """
 .slc-lock-card li::before { content: "✓"; flex-shrink: 0; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center;
   font-size: .62rem; font-weight: 800; background: rgba(231, 190, 98, .18); color: #F3DC97; border: 1px solid rgba(231, 190, 98, .45); }
 
-/* Cabecera fija arriba del panel aunque haya scroll */
-%P% [data-testid="stLayoutWrapper"]:has(> [class*="st-key-sl_ai_head"]) {
-  position: sticky; top: -12px; z-index: 4; margin-top: -12px; padding-top: 12px; background: var(--ai-bg);
-}
-%PRO% [data-testid="stLayoutWrapper"]:has(> [class*="st-key-sl_ai_head"]) { background: rgba(22, 19, 14, .97); }
-
-/* ═════════ Campo de texto (fijo al pie del panel aunque haya scroll) ═════════ */
-%P% [data-testid="stLayoutWrapper"]:has(> [data-testid="stForm"]) {
-  position: sticky; bottom: -10px; z-index: 3; padding: 6px 0 2px; margin-bottom: -2px; background: var(--ai-bg);
-}
-%PRO% [data-testid="stLayoutWrapper"]:has(> [data-testid="stForm"]) { background: rgba(14, 12, 9, .96); }
+/* ═════════ Campo de texto (en el pie) ═════════ */
 %P% [data-testid="stForm"] {
-  background: var(--ai-input-bg) !important; border: 1px solid var(--ai-border) !important; border-radius: 14px !important;
-  padding: 4px 5px 4px 12px !important; box-shadow: none !important; transition: border-color .15s ease, box-shadow .15s ease;
+  background: var(--ai-input-bg) !important; border: 1px solid rgba(231, 190, 98, .26) !important; border-radius: 16px !important;
+  padding: 5px 5px 5px 14px !important; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .25) !important;
+  transition: border-color .15s ease, box-shadow .15s ease;
 }
 %P% [data-testid="stForm"]:focus-within { border-color: var(--ai-accent) !important; box-shadow: 0 0 0 3px var(--ai-focus) !important; }
 %P% [data-testid="stForm"] [data-baseweb="input"], %P% [data-testid="stForm"] [data-baseweb="base-input"],
 %P% [data-testid="stForm"] [data-testid="stTextInputRootElement"], %P% [data-testid="stForm"] [data-testid="stTextInputRootElement"] > div,
 %P% [data-testid="stForm"] input {
   background: transparent !important; border: 0 !important; box-shadow: none !important; color: var(--ai-text) !important;
-  -webkit-text-fill-color: var(--ai-text) !important; font-size: .86rem !important; padding-left: 0 !important;
+  -webkit-text-fill-color: var(--ai-text) !important; font-size: .88rem !important; font-weight: 500 !important; padding-left: 0 !important;
 }
 %P% [data-testid="stForm"] input::placeholder { color: var(--ai-faint) !important; -webkit-text-fill-color: var(--ai-faint) !important; }
 %P% [data-testid="stForm"] [data-testid="InputInstructions"] { display: none !important; }
 %P% [data-testid="stForm"] :is(button[kind="primaryFormSubmit"], button[kind="secondaryFormSubmit"], button[type="submit"]) {
-  width: 36px !important; height: 36px !important; min-height: 36px !important; padding: 0 !important; border-radius: 10px !important;
+  width: 38px !important; height: 38px !important; min-height: 38px !important; padding: 0 !important; border-radius: 12px !important;
   background: var(--ai-send-bg) !important; color: var(--ai-send-text) !important; -webkit-text-fill-color: var(--ai-send-text) !important;
   border: 0 !important; box-shadow: none !important; display: grid !important; place-items: center !important; font-size: .95rem !important;
 }
 %P% [data-testid="stForm"] :is(button[kind="primaryFormSubmit"], button[kind="secondaryFormSubmit"], button[type="submit"]):hover {
   filter: brightness(1.08); }
-.slc-foot { text-align: center; font-size: .68rem; color: var(--ai-faint); margin-top: 0; }
+.slc-foot { text-align: center; font-size: .66rem; font-weight: 500; color: var(--ai-faint); letter-spacing: .01em; margin-top: 0; opacity: .85; }
 .slc-lock-card .slc-lock-nota { margin: 10px 0 0; font-size: .74rem; color: var(--ai-faint); }
 /* cupo agotado pero con un análisis de partido gratis en pantalla: aviso en lugar del campo para escribir */
 .slc-cupo-fin { margin: 2px 0 6px; padding: 10px 12px; border-radius: 12px; font-size: .78rem; line-height: 1.45; text-align: center;
@@ -295,9 +305,9 @@ html:has([class*="st-key-sl_ai_drawer"]) .pl-dock { opacity: 0 !important; point
 /* ═════════ Móvil: hoja inferior ═════════ */
 @media (max-width: 640px) {
   %P% { left: 0 !important; right: 0 !important; bottom: 0 !important; width: 100vw !important; max-width: 100vw !important;
-    max-height: 86vh !important; border-radius: 20px 20px 0 0 !important; padding: 12px 12px 16px !important;
+    max-height: 86vh !important; border-radius: 22px 22px 0 0 !important; padding: 0 !important;
     animation: slc-sheet .28s cubic-bezier(.2, .8, .2, 1) both !important; }
-  .slc-msgs { max-height: 46vh; }
+  %P% [class*="st-key-sl_ai_pie"] { padding-bottom: calc(12px + env(safe-area-inset-bottom)) !important; }
   .slc-bw { max-width: 88%; }
 }
 @media (prefers-reduced-motion: reduce) {
