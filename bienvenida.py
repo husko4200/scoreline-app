@@ -74,14 +74,37 @@ html body .stApp .st-key-bv_top { flex: none !important; display: flex !importan
 html body .stApp .st-key-bv_top > div { width: auto !important; flex: none !important; }
 .bv-logo { height: clamp(26px, 3.6vh, 38px); width: auto; display: block; }
 .bv-logo-txt { font-size: 1.3rem; color: #FFFFFF; font-weight: 800; }
-html body .stApp .st-key-bv_saltar_top button { min-height: 40px !important; padding: 0 18px !important; border-radius: 999px !important;
-  background: rgba(255, 255, 255, .07) !important; border: 1px solid rgba(167, 139, 250, .35) !important; color: #EDEBFA !important;
-  -webkit-text-fill-color: #EDEBFA !important; font-weight: 600 !important; backdrop-filter: blur(10px); box-shadow: none !important; white-space: nowrap; }
+html body .stApp [data-testid="stMain"] :is(.st-key-bv_saltar_top, .st-key-bv_volver_top) .stButton > button { min-height: 40px !important; padding: 0 18px !important;
+  border-radius: 999px !important; background: rgba(255, 255, 255, .07) !important; border: 1px solid rgba(167, 139, 250, .35) !important;
+  color: #EDEBFA !important; -webkit-text-fill-color: #EDEBFA !important; font-weight: 600 !important; backdrop-filter: blur(10px);
+  white-space: nowrap; }
+html body .stApp [data-testid="stMain"] .st-key-bv_volver_top .stButton > button { box-shadow: none !important; }
 /* Al pasar el mouse (o al enfocar / pulsar): cristal algo más claro y texto blanco, como los demás botones de la portada.
    Sin el color explícito heredaba el texto oscuro del hover del tema claro (tema.py). */
-html body .stApp .st-key-bv_saltar_top button:is(:hover, :focus, :focus-visible, :active) { background: rgba(255, 255, 255, .12) !important;
+html body .stApp [data-testid="stMain"] .st-key-bv_volver_top .stButton > button:is(:hover, :focus, :focus-visible, :active) { background: rgba(255, 255, 255, .12) !important;
   border-color: rgba(165, 180, 252, .65) !important; color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; }
-html body .stApp .st-key-bv_saltar_top button :is(p, span) { color: inherit !important; -webkit-text-fill-color: inherit !important; }
+html body .stApp [data-testid="stMain"] :is(.st-key-bv_saltar_top, .st-key-bv_volver_top) .stButton > button * { color: inherit !important;
+  -webkit-text-fill-color: inherit !important; }   /* «*»: también el div intermedio que pulido.py pintaba de oscuro */
+
+/* «Explorar sin cuenta»: el botón que más debe verse para un usuario nuevo. Degradado de la marca, halo que late y un
+   destello que lo cruza cada pocos segundos (con «reducir movimiento» queda brillante pero quieto). */
+@keyframes bv-explorar-halo { 0%, 100% { box-shadow: 0 0 0 0 rgba(168, 85, 247, .55), 0 8px 24px -10px rgba(139, 92, 246, .8); }
+                              50% { box-shadow: 0 0 0 7px rgba(168, 85, 247, 0), 0 10px 32px -6px rgba(236, 72, 153, .7); } }
+@keyframes bv-explorar-destello { 0%, 58% { transform: translateX(-140%) skewX(-20deg); } 88%, 100% { transform: translateX(330%) skewX(-20deg); } }
+html body .stApp [data-testid="stMain"] .st-key-bv_saltar_top .stButton > button { position: relative; overflow: hidden;
+  background: linear-gradient(135deg, rgba(99, 102, 241, .62) 0%, rgba(168, 85, 247, .52) 55%, rgba(236, 72, 153, .46) 100%) !important;
+  border-color: rgba(216, 180, 254, .75) !important; color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, .25); animation: bv-explorar-halo 2.4s ease-in-out infinite;
+  transition: transform .18s ease, filter .18s ease; }
+html body .stApp [data-testid="stMain"] .st-key-bv_saltar_top .stButton > button::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 38%; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .5), transparent); animation: bv-explorar-destello 3.6s ease-in-out infinite; }
+html body .stApp [data-testid="stMain"] .st-key-bv_saltar_top .stButton > button:is(:hover, :focus-visible) { filter: brightness(1.14); transform: translateY(-1px);
+  border-color: #F5D0FE !important; color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; }
+html body .stApp [data-testid="stMain"] .st-key-bv_saltar_top .stButton > button:active { transform: scale(.97); }
+@media (prefers-reduced-motion: reduce) {
+  html body .stApp [data-testid="stMain"] .st-key-bv_saltar_top .stButton > button, html body .stApp [data-testid="stMain"] .st-key-bv_saltar_top .stButton > button::after { animation: none !important; }
+  html body .stApp [data-testid="stMain"] .st-key-bv_saltar_top .stButton > button { box-shadow: 0 0 0 3px rgba(168, 85, 247, .35), 0 10px 28px -8px rgba(139, 92, 246, .8) !important; }
+}
 
 /* ── Cuerpo: dos columnas centradas en el alto disponible ── */
 html body .stApp .st-key-bv_main { flex: 1 1 0% !important; min-height: 0; display: flex !important; flex-direction: column; justify-content: center; }
@@ -270,7 +293,7 @@ html body .stApp .st-key-bv_cuenta [data-testid="stAlert"] :is(p, div) { color: 
   /* filas de dos campos del registro: también lado a lado */
   html body .stApp .st-key-bv_cuenta [data-testid="stForm"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: 8px !important; }
   html body .stApp .st-key-bv_cuenta [data-testid="stForm"] [data-testid="stColumn"] { flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; }
-  html body .stApp .st-key-bv_saltar_top button { min-height: 36px !important; padding: 0 12px !important; font-size: .8rem !important; }
+  html body .stApp [data-testid="stMain"] :is(.st-key-bv_saltar_top, .st-key-bv_volver_top) .stButton > button { min-height: 36px !important; padding: 0 12px !important; font-size: .8rem !important; }
   .bv-pie { font-size: .62rem; gap: 6px; }
   .bv-pie .bv-pie-largo { display: none; }
 }
@@ -641,7 +664,7 @@ def render_acceso(partidos=None, logo_b64: str = ""):
 
     with st.container(key="bv_top"):
         st.markdown(_logo_html(logo_b64), unsafe_allow_html=True)
-        st.button("← Volver a ScoreLine", key="bv_saltar_top", on_click=_cerrar_acceso)
+        st.button("← Volver a ScoreLine", key="bv_volver_top", on_click=_cerrar_acceso)   # discreto: sin el brillo de «Explorar»
 
     with st.container(key="bv_main"):
         izq, der = st.columns([1.25, 1], gap="large", vertical_alignment="center")
