@@ -14,6 +14,7 @@ Este archivo solo arma el menú y enruta a cada página:
   nba_hoy.py     página Simulaciones IA (partidos NBA de hoy y mañana, pronóstico y simulación de jugadores)
   opiniones_pagina.py / opiniones.py   página Opiniones (estrellas y comentarios; los administradores las moderan)
   sesiones.py    la sesión sigue al recargar la página (cookie con token) e id del navegador para quien no entró
+  auth_google.py «Continuar con Google» (st.login): entra o crea la cuenta con el correo de Google
   favoritos.py / favoritos_datos.py   favoritos globales y sus datos
   tema.py        tema claro y sobrio (capa de estilo final)
   modo_tema.py   interruptor de modo oscuro/claro del menú ☰ de la barra superior
@@ -61,6 +62,7 @@ import nba  # noqa: E402
 import nba_hoy  # noqa: E402
 import opiniones_pagina  # noqa: E402
 import sesiones  # noqa: E402
+import auth_google  # noqa: E402
 import nba_panel  # noqa: E402
 import oscuro  # noqa: E402
 import planes  # noqa: E402
@@ -449,9 +451,12 @@ def _fin_carga(vista):
     st.session_state["_sl_vista"] = vista
 
 
-# Recargar la página es una sesión nueva de Streamlit: si el navegador trae la cookie de una sesión vigente, se vuelve a
-# entrar solo (sesiones.py). Va antes de decidir si se muestra la portada.
+# Recargar la página es una sesión nueva de Streamlit: si la persona entró con Google (auth_google.py) o el navegador
+# trae la cookie de una sesión vigente (sesiones.py), se vuelve a entrar solo. Va antes de decidir si se muestra la portada.
+auth_google.sincronizar()
 sesiones.restaurar()
+if (_aviso_google := auth_google.aviso()):
+    st.toast(_aviso_google, icon=":material/error:")
 
 # Portada de bienvenida: al entrar sin sesión se presenta la app y se invita a crear cuenta (se puede saltar).
 if bienvenida.debe_mostrarse():

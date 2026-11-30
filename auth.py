@@ -244,6 +244,11 @@ def cerrar_sesion():
         pass
     if CLAVE_SESION in st.session_state:
         del st.session_state[CLAVE_SESION]
+    try:
+        import auth_google
+        auth_google.cerrar()   # si entró con Google, cierra también esa sesión
+    except Exception:  # noqa: BLE001
+        pass
     st.rerun()
 
 
