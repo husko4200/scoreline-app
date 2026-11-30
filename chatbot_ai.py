@@ -3,6 +3,8 @@
 - Lee el system prompt desde `scoreline-ai-system-prompt.md`.
 - Plan gratuito: LIMITE_GRATIS preguntas por CICLO_CUPO; Pro: ilimitado. El conteo vive en el servidor
   (Firestore `ai_uso/{clave}`, con respaldo atómico en `ai_uso.json`).
+- «Analizar partido con IA» (Inicio) es gratis para todos: llega con un partido_id, no gasta preguntas y se responde
+  aunque el cupo esté agotado (el chat queda legible, sin campo para escribir).
 - Si la pregunta nombra un equipo o jugador NBA, se adjuntan sus últimos partidos y la frecuencia de la línea
   preguntada (chatbot_datos.py), con los mismos datos del Analizador.
 - Pro: más memoria de conversación, respuestas más completas y 10 partidos de contexto (gratis: 5).
@@ -29,8 +31,8 @@ import chatbot_datos as cd
 import chatbot_estilo
 import planes
 
-LIMITE_GRATIS = 10
-CICLO_CUPO = "total"      # "total": 10 preguntas en total · "mes": 10 cada mes · "dia": 10 cada día
+LIMITE_GRATIS = 5
+CICLO_CUPO = "total"      # "total": 5 preguntas en total · "mes": 5 cada mes · "dia": 5 cada día
 _SEC_ANALIZADOR = "📈 Analizador"   # misma clave que app.ANALIZADOR
 
 # Lo que cambia entre planes
@@ -686,7 +688,13 @@ def panel_chat(seccion_actual: str = "") -> None:
     es_pro = planes.es_pro()
     plan = "pro" if es_pro else "gratis"
     restantes = None if es_pro else max(0, LIMITE_GRATIS - consultas_usadas())
-    bloqueado = restantes == 0
+    msgs_previos = st.session_state.get("sl_ai_msgs") or []
+    pendiente_previo = st.session_state.get("sl_ai_pendiente") or {}
+    # Con el cupo agotado, el análisis gratis de un partido igual se responde y se puede leer: el chat se muestra
+    # normal pero sin campo para escribir (solo_analisis). Lo demás queda tras la tarjeta Pro.
+    solo_analisis = restantes == 0 and (bool(pendiente_previo.get("partido_id"))
+                                        or bool(msgs_previos and msgs_previos[-1].get("libre")))
+    bloqueado = restantes == 0 and not solo_analisis
 
     av_b64 = _img_b64("robot_avatar.png")
     mascot_b64 = _robot_por_seccion(seccion_actual)
@@ -726,6 +734,7 @@ def panel_chat(seccion_actual: str = "") -> None:
                 '<p>Con ScoreLine Pro sigues analizando partidos, equipos y jugadores sin límites.</p>'
                 '<ul><li>Preguntas ilimitadas</li><li>Respuestas más completas y con memoria</li>'
                 f'<li>Últimos {_PARTIDOS["pro"]} partidos de contexto</li><li>Todos los mercados del Analizador</li></ul>'
+                '<p class="slc-lock-nota">«Analizar partido con IA» en Inicio sigue siendo gratis.</p>'
                 '</div></div>',
                 unsafe_allow_html=True,
             )
@@ -741,7 +750,7 @@ def panel_chat(seccion_actual: str = "") -> None:
                 c_m, c_p = st.columns([3.3, 1.2], vertical_alignment="center")
                 barras = "".join(f'<i class="{"on" if i < restantes else ""}"></i>' for i in range(LIMITE_GRATIS))
                 c_m.markdown(
-                    f'<div class="slc-meter{" is-low" if restantes <= 3 else ""}">'
+                    f'<div class="slc-meter{" is-low" if restantes <= 2 else ""}">'
                     f'<div class="slc-meter-top"><span>Preguntas gratis{_texto_periodo()}</span>'
                     f'<b>{restantes} de {LIMITE_GRATIS}</b></div>'
                     f'<div class="slc-meter-bar" style="--n:{LIMITE_GRATIS}">{barras}</div></div>',
@@ -768,7 +777,7 @@ def panel_chat(seccion_actual: str = "") -> None:
             for i, s in enumerate(ultimo.get("sigue") or []):
                 if st.button(s, key=f"sl_ai_next_{i}", use_container_width=True):
                     pregunta_chip = s
-        elif not msgs:
+        elif not msgs and not solo_analisis:
             st.markdown('<div class="slc-label">Prueba con</div>', unsafe_allow_html=True)
             for i, s in enumerate(_sugerencias(seccion_actual)):
                 if st.button(s, key=f"sl_ai_sug_{i}", use_container_width=True):
@@ -781,11 +790,18 @@ def panel_chat(seccion_actual: str = "") -> None:
                 st.button("✦ Análisis profundo del partido destacado", key="sl_ai_chip_pro", use_container_width=True,
                           on_click=_pedir_pro, args=("Los análisis profundos de ScoreLine AI son parte del plan Pro.",))
 
-        with st.form("sl_ai_form", clear_on_submit=True, border=False):
-            c_inp, c_btn = st.columns([6.0, 1.0], vertical_alignment="center")
-            texto = c_inp.text_input("Mensaje", placeholder="Pregunta por un equipo, jugador o partido…",
-                                     label_visibility="collapsed", key="sl_ai_input", max_chars=400)
-            enviado = c_btn.form_submit_button("➤", use_container_width=True)
+        texto, enviado = "", False
+        if solo_analisis:
+            st.markdown(f'<div class="slc-cupo-fin">Usaste tus {LIMITE_GRATIS} preguntas gratis{_texto_periodo()}. '
+                        'El análisis de partidos con IA sigue siendo gratis.</div>', unsafe_allow_html=True)
+            st.button("Desbloquear ScoreLine Pro", key="sl_ai_go_pro", use_container_width=True, on_click=_pedir_pro,
+                      args=("Pregunta sin límites a ScoreLine AI con el plan Pro.",))
+        else:
+            with st.form("sl_ai_form", clear_on_submit=True, border=False):
+                c_inp, c_btn = st.columns([6.0, 1.0], vertical_alignment="center")
+                texto = c_inp.text_input("Mensaje", placeholder="Pregunta por un equipo, jugador o partido…",
+                                         label_visibility="collapsed", key="sl_ai_input", max_chars=400)
+                enviado = c_btn.form_submit_button("➤", use_container_width=True)
         st.markdown('<div class="slc-foot">ScoreLine AI analiza datos y no recomienda apuestas · +18</div>',
                     unsafe_allow_html=True)
 
@@ -797,6 +813,8 @@ def panel_chat(seccion_actual: str = "") -> None:
             pregunta = str(pendiente.get("pregunta") or "").strip()
             mostrar = str(pendiente.get("mostrar") or pregunta)
             partido_id = str(pendiente.get("partido_id") or "")
+        if pregunta and solo_analisis and not partido_id:   # sin cupo solo se responde el análisis de un partido
+            pregunta = ""
         if pregunta:
             msgs.append({"role": "user", "content": mostrar, "ts": datetime.now().strftime("%H:%M")})
             zona_chat.markdown(_mensajes_html(msgs, av_src, escribiendo=True), unsafe_allow_html=True)
@@ -809,9 +827,10 @@ def panel_chat(seccion_actual: str = "") -> None:
             msgs.append({
                 "role": "assistant", "content": resp, "ts": datetime.now().strftime("%H:%M"),
                 "fuente": ent["fuente"] or ("" if de_ia else "Datos de ScoreLine"),
-                "acciones": ent["acciones"], "sigue": ent["sigue"],
+                "acciones": ent["acciones"], "sigue": [] if solo_analisis else ent["sigue"],
+                "libre": bool(partido_id),   # análisis de partido: gratis, no cuenta como pregunta
             })
-            if ok and not es_pro:
+            if ok and not es_pro and not partido_id:
                 _incrementar_uso()
             st.rerun()
 

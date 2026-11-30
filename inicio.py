@@ -1232,16 +1232,12 @@ def _paneles_destacados(partidos):
             etiquetas = {"1": h_nom, "X": "Empate", "2": a_nom}
             st.markdown(f'<div class="potd-pick-msg">Tu voto: {_esc(etiquetas.get(voto, h_nom))}</div>', unsafe_allow_html=True)
 
-        # Análisis con IA: función Pro. Está dentro de un fragmento, así que pide una recarga completa (st.rerun)
-        # para que se abra el chat o el modal de Pro, que viven fuera del fragmento.
-        if planes.es_pro():
-            if st.button("✦ Analizar partido con IA", key="btn_potd_ia_pro", use_container_width=True,
-                         help="ScoreLine AI analiza la forma reciente, la localía y la probabilidad de este partido"):
-                _pedir_analisis_ia(foco)
-                st.rerun()
-        elif st.button("✦ Analizar partido con IA", key="btn_potd_ia_free", use_container_width=True,
-                       help="Función de ScoreLine Pro"):
-            st.session_state["_abrir_modal_pro"] = "El análisis de partidos con IA es parte de ScoreLine Pro."
+        # Análisis con IA: gratis para todos y no gasta las preguntas gratis del chat (chatbot_ai.panel_chat lo
+        # reconoce por el partido_id). Está dentro de un fragmento, así que pide una recarga completa (st.rerun)
+        # para que se abra el chat, que vive fuera del fragmento.
+        if st.button("✦ Analizar partido con IA", key="btn_potd_ia", use_container_width=True,
+                     help="ScoreLine AI analiza la forma reciente, la localía y la probabilidad de este partido"):
+            _pedir_analisis_ia(foco)
             st.rerun()
 
         # Pronósticos ScoreLine: picks registrados antes del partido y calificados al final (3 gratis, el resto Pro)

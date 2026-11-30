@@ -981,7 +981,7 @@ html body .spr-st b { width: 6px; height: 6px; border-radius: 50%; background: c
 html body .spr-empty { padding: 14px; text-align: center; font-size: .8rem; color: var(--sl-muted); }
 html body .stApp [data-testid="stMain"] [class*="st-key-btn_prono_pro"] { margin-top: -2px; }
 
-/* Botón «Analizar partido con IA»: oscuro y dorado (estilo Pro); en el plan gratis lleva la etiqueta PRO */
+/* Botón «Analizar partido con IA» (gratis para todos) y «Pronóstico Pro»: oscuro y dorado; solo el de Pronóstico lleva la etiqueta PRO */
 @keyframes potd-brillo { 0% { background-position: -160% 0; } 55%, 100% { background-position: 260% 0; } }
 html body .stApp [data-testid="stMain"] :is([class*="st-key-btn_potd_ia"], [class*="st-key-btn_prono_pro"]) .stButton button,
 html body .stApp [data-testid="stMain"] :is([class*="st-key-btn_potd_ia"], [class*="st-key-btn_prono_pro"]) .stButton button:hover {
@@ -999,8 +999,8 @@ html body .stApp [data-testid="stMain"] :is([class*="st-key-btn_potd_ia"], [clas
   content: "" !important; display: block !important; position: absolute; inset: 0; width: auto !important; transform: none !important; pointer-events: none;
   background: linear-gradient(110deg, transparent 30%, rgba(255, 236, 179, .28) 50%, transparent 70%) no-repeat !important;
   background-size: 60% 100% !important; animation: potd-brillo 3.8s ease-in-out infinite !important; }
-html body .stApp [data-testid="stMain"] :is([class*="st-key-btn_potd_ia_free"], [class*="st-key-btn_prono_pro"]) .stButton button { padding-right: 58px !important; }
-html body .stApp [data-testid="stMain"] :is([class*="st-key-btn_potd_ia_free"], [class*="st-key-btn_prono_pro"]) .stButton button::before {
+html body .stApp [data-testid="stMain"] [class*="st-key-btn_prono_pro"] .stButton button { padding-right: 58px !important; }
+html body .stApp [data-testid="stMain"] [class*="st-key-btn_prono_pro"] .stButton button::before {
   content: "PRO" !important; display: block !important; position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
   padding: 2px 7px; border-radius: 999px; font-size: .62rem; font-weight: 800; letter-spacing: .08em; line-height: 1.4;
   background: linear-gradient(135deg, #F8E7AE, #E7BE62 45%, #B98A32) !important; color: #241A06; -webkit-text-fill-color: #241A06;
