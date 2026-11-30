@@ -13,7 +13,6 @@ import streamlit as st
 import auth
 import ficha_equipos
 import nba
-import nba_calendario
 import nba_equipos
 import nba_extra as nx
 import nba_hoy
@@ -22,7 +21,6 @@ import pulido
 
 # Etiquetas de las vistas (un solo lugar para editar nombres)
 LINEAS, PLANTELES = "🎯 Líneas", "🛡️ Planteles"   # «Próximos» pasó a su propia sección: Simulaciones IA (app.py)
-CAL_POS = "🗓️ Calendario y Posiciones"
 JUG_STATS = "📈 Estadísticas"
 COMBINADAS = "💎 Combinadas con IA (PRO)"
 
@@ -38,7 +36,7 @@ class Vista:
 # bajarlos cuesta decenas de consultas, y las temporadas cerradas no cambian. (st.cache_data.clear() global
 # borraría también esas.)
 _CACHES_VOLATILES = [(nba, ["_temporada_en_curso", "scoreboard", "resumen"]),
-                     (nx, ["lesiones", "posiciones"]),
+                     (nx, ["lesiones"]),
                      (nba_hoy, ["_pronostico"]),
                      (ficha_equipos, ["_eventos", "_partidos", "_serie_guardada"])]
 
@@ -75,23 +73,11 @@ def _combinadas():
     nba_combinada.render()
 
 
-def _calendario_y_posiciones():
-    """Calendario mensual con conteo de partidos, tabla Este/Oeste y reporte de lesionados."""
-    t_cal, t_pos, t_les = st.tabs(["🗓️ Calendario del mes", "🏆 Posiciones Este / Oeste", "🩹 Lesionados"])
-    with t_cal:
-        nba_calendario.render()
-    with t_pos:
-        nx.vista_posiciones()
-    with t_les:
-        nx.vista_lesiones()
-
-
 # Un solo lugar para añadir, quitar o reordenar vistas: grupo -> {etiqueta: Vista}. El orden de aquí es el de los radios.
 VISTAS = {
     G_EQUIPOS: {
         LINEAS:     Vista(_lineas),
         PLANTELES:  Vista(nba_equipos.render),
-        CAL_POS:    Vista(_calendario_y_posiciones),
     },
     G_JUGADORES: {
         JUG_STATS:   Vista(nba_jugadores.render),
