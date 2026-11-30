@@ -237,6 +237,11 @@ def es_admin() -> bool:
 
 
 def cerrar_sesion():
+    try:
+        import sesiones
+        sesiones.al_cerrar()   # revoca el token y borra la cookie: al recargar ya no vuelve a entrar sola
+    except Exception:  # noqa: BLE001
+        pass
     if CLAVE_SESION in st.session_state:
         del st.session_state[CLAVE_SESION]
     st.rerun()
@@ -254,6 +259,28 @@ def iniciar_sesion(email: str, password: str) -> tuple[bool, str]:
     if _hashear(password, salt) != usr.get("password_hash"):
         return False, "Usuario o contraseña incorrectos."
 
+    _poner_sesion(usr, email)
+    try:
+        import sesiones
+        sesiones.al_iniciar(email)   # cookie con token: la sesión sigue aunque se recargue la página
+    except Exception:  # noqa: BLE001
+        pass
+    return True, "¡Sesión iniciada con éxito!"
+
+
+def abrir_sesion_guardada(email: str) -> bool:
+    """Vuelve a iniciar la sesión de una cuenta con un token vigente (sesiones.restaurar), sin pedir la contraseña.
+    No entra si la cuenta ya no existe o está desactivada."""
+    email = str(email or "").strip().lower()
+    usr = _obtener_usuario(email) if email else None
+    if not usr or not usr.get("activo", True):
+        return False
+    _poner_sesion(usr, email)
+    return True
+
+
+def _poner_sesion(usr: dict, email: str) -> None:
+    """Deja en la sesión los datos de la cuenta (rol según plan y vencimiento)."""
     rol = usr.get("rol", "gratuito")
     if rol == "gratuito" and str(usr.get("plan", "")).lower() in ("pro", "premium"):
         rol = "pro"
@@ -272,7 +299,6 @@ def iniciar_sesion(email: str, password: str) -> tuple[bool, str]:
         "activo": usr.get("activo", True),
         "vence": usr.get("vence"),
     }
-    return True, "¡Sesión iniciada con éxito!"
 
 
 def registrar_usuario(

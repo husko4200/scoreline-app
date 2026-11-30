@@ -110,26 +110,46 @@ def _texto_periodo() -> str:
     return {"dia": " de hoy", "mes": " de este mes"}.get(CICLO_CUPO, "")
 
 
-def _clave_uso() -> str:
+def _h(raw: str) -> str:
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
+
+
+def _claves_uso() -> list[str]:
+    """Contra qué se cuentan las preguntas gratis.
+    · Con sesión: la cuenta (sigue igual aunque recargue la página, porque la sesión se restaura).
+    · Sin sesión: el navegador (cookie «sl_disp» de sesiones.py) y, además, IP + navegador. Se usa el mayor de los
+      dos conteos: recargar o abrir otra pestaña no devuelve las preguntas, y borrar la cookie tampoco basta."""
     periodo = _periodo()
     uid = planes.uid_actual()
     if uid:
-        raw = f"u:{uid}:{periodo}"
-    else:
-        ua, ip = "", ""
-        try:
-            hdrs = st.context.headers or {}
-            ua = str(hdrs.get("User-Agent") or hdrs.get("user-agent") or "")
-            ip = str(hdrs.get("X-Forwarded-For") or hdrs.get("x-forwarded-for") or hdrs.get("Host") or "")
-        except Exception:  # noqa: BLE001
-            pass
-        if not (ua or ip):
-            if "_ai_anon_id" not in st.session_state:
-                st.session_state["_ai_anon_id"] = os.urandom(8).hex()
-            raw = f"s:{st.session_state['_ai_anon_id']}:{periodo}"
-        else:
-            raw = f"g:{ip}|{ua}:{periodo}"
-    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
+        return [_h(f"u:{uid}:{periodo}")]
+    claves = []
+    try:
+        import sesiones
+        claves.append(_h(f"d:{sesiones.id_dispositivo()}:{periodo}"))
+    except Exception:  # noqa: BLE001
+        pass
+    ua, ip = "", ""
+    try:
+        hdrs = st.context.headers or {}
+        ua = str(hdrs.get("User-Agent") or hdrs.get("user-agent") or "")
+        # solo la primera IP (la del visitante): los proxys de la cadena pueden cambiar entre visitas
+        ip = str(hdrs.get("X-Forwarded-For") or hdrs.get("x-forwarded-for") or "").split(",")[0].strip()
+        ip = ip or str(getattr(st.context, "ip_address", "") or "") or str(hdrs.get("Host") or "")
+    except Exception:  # noqa: BLE001
+        pass
+    if ua or ip:
+        claves.append(_h(f"g:{ip}|{ua}:{periodo}"))
+    if not claves:
+        if "_ai_anon_id" not in st.session_state:
+            st.session_state["_ai_anon_id"] = os.urandom(8).hex()
+        claves.append(_h(f"s:{st.session_state['_ai_anon_id']}:{periodo}"))
+    return claves
+
+
+def _clave_uso() -> str:
+    """La clave principal (compatibilidad)."""
+    return _claves_uso()[0]
 
 
 def _leer_uso_local() -> dict[str, int]:
@@ -150,8 +170,7 @@ def _escribir_uso_local(data: dict[str, int]) -> None:
     os.replace(tmp, _USO_LOCAL_PATH)
 
 
-def consultas_usadas() -> int:
-    clave = _clave_uso()
+def _usadas_en(clave: str) -> int:
     db = planes._obtener_firestore()
     if db is not None:
         try:
@@ -163,24 +182,30 @@ def consultas_usadas() -> int:
         return int(_leer_uso_local().get(clave, 0))
 
 
+def consultas_usadas() -> int:
+    """Preguntas gratis ya usadas: el mayor conteo entre las claves de quien pregunta (ver _claves_uso)."""
+    return max((_usadas_en(c) for c in _claves_uso()), default=0)
+
+
 def _incrementar_uso() -> int:
-    clave = _clave_uso()
+    """Suma una pregunta. Todas las claves quedan en el mismo valor (el mayor + 1), así ninguna se queda atrás."""
+    claves = _claves_uso()
+    nuevo = consultas_usadas() + 1
     db = planes._obtener_firestore()
     if db is not None:
         try:
-            ref = db.collection("ai_uso").document(clave)
-            snap = ref.get()
-            nuevo = (int((snap.to_dict() or {}).get("count", 0)) if snap.exists else 0) + 1
-            ref.set({"count": nuevo, "periodo": _periodo(), "fecha": date.today().isoformat()}, merge=True)
+            for clave in claves:
+                db.collection("ai_uso").document(clave).set(
+                    {"count": nuevo, "periodo": _periodo(), "fecha": date.today().isoformat()}, merge=True)
             return nuevo
         except Exception:  # noqa: BLE001
             pass
     with _LOCK:
         data = _leer_uso_local()
-        nuevo = int(data.get(clave, 0)) + 1
-        data[clave] = nuevo
+        for clave in claves:
+            data[clave] = nuevo
         _escribir_uso_local(data)
-        return nuevo
+    return nuevo
 
 
 def consultas_restantes() -> int | None:

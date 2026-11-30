@@ -20,3 +20,6 @@ ai_uso.json
 
 # Opiniones de los usuarios en local (en el despliegue van a Firestore)
 opiniones.json
+
+# Sesiones guardadas en local (hash del token y correo; en el despliegue van a Firestore)
+sesiones.json
