@@ -325,34 +325,14 @@ def _cambiar_deporte():
         st.session_state["seccion"] = _HERRAMIENTAS[dep]
 
 
-@st.cache_data(ttl=60, show_spinner=False)
-def _sello_datos():
-    import time as _t
-    return _t.time()
-
-
 def _barra_superior(seccion_actual):
-    """Búsqueda global, selector de deporte, estado de los datos y cuenta. Una sola fuente de verdad para la sesión."""
-    import time as _t
+    """Búsqueda global, selector de deporte y cuenta. Una sola fuente de verdad para la sesión."""
     with st.container(key="sl_topbar"):
-        c_q, c_dep, c_rch, c_upd, c_cta = st.columns([3.0, 2.1, 1.05, 1.45, 1.1], vertical_alignment="center")
+        c_q, c_dep, c_cta = st.columns([3.2, 2.2, 1.25], vertical_alignment="center")
         c_q.text_input("Buscar", key="sl_q", placeholder="Buscar equipo, liga o jugador", label_visibility="collapsed",
                        on_change=_buscar)
         c_dep.segmented_control("Deporte", DEPORTES, key="sl_deporte", label_visibility="collapsed",
                                 on_change=_cambiar_deporte)
-        # Rachas activas del deporte elegido (se abre fuera de la barra, ver más abajo)
-        if c_rch.button("Rachas", key="sl_top_rachas", help="Rachas activas de jugadores y equipos del deporte elegido",
-                        use_container_width=True):
-            st.session_state["_abrir_rachas"] = True
-        est = inicio.estado_marcadores()   # el estado real de los marcadores, no un simple temporizador
-        if est["error"]:
-            clase, texto = " is-error", "Sin conexión con los marcadores"
-        else:
-            mins = est["hace_min"] if est["respaldo"] else int((_t.time() - _sello_datos()) // 60)
-            hace = "hace menos de 1 min" if mins < 1 else f"hace {mins} min"
-            clase, texto = (" is-respaldo" if est["respaldo"] else ""), f"Actualizado {hace}"
-        c_upd.markdown(f'<span class="sl-upd{clase}" title="Fuentes: ESPN, football-data.co.uk y tennis-data.co.uk">'
-                       f'<i></i>{texto}</span>', unsafe_allow_html=True)
         if auth.esta_autenticado():
             usr = auth.usuario_actual() or {}
             nombre = str(usr.get("nombre") or "Cuenta")
@@ -364,7 +344,8 @@ def _barra_superior(seccion_actual):
                 st.button("⚙ Mis preferencias", key="sl_top_prefs", on_click=_pedir_preferencias, use_container_width=True)
                 if st.button("Cerrar sesión", key="sl_top_logout", use_container_width=True):
                     auth.cerrar_sesion()
-        elif c_cta.button("Entrar", key="sl_top_login", type="primary", use_container_width=True):
+        elif c_cta.button("Iniciar sesión", key="sl_top_login", type="primary", use_container_width=True,
+                          help="Inicia sesión o crea tu cuenta gratis para guardar favoritos y preferencias"):
             st.session_state[auth.MODAL_KEY] = True
             st.rerun()
     sin = st.session_state.pop("_sl_busqueda_sin", None)
@@ -681,8 +662,6 @@ PAGINAS = {
 _motivo_pro = st.session_state.pop("_abrir_modal_pro", None)
 if _motivo_pro:
     planes.modal_pro(_motivo_pro)
-elif st.session_state.pop("_abrir_rachas", False):
-    rachas.abrir(st.session_state.get("sl_deporte", "NBA"))
 elif (_partido_voto := st.session_state.pop("_abrir_pronostico", None)):
     pronostico_partido.abrir(_partido_voto)
 
