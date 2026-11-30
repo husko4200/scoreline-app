@@ -366,26 +366,26 @@ def _buscar():
     st.session_state["_sl_busqueda_sin"] = q
 
 
-def _nombre_corto(nombre, largo=14):
-    nombre = " ".join(str(nombre or "").split())
-    return nombre if len(nombre) <= largo else nombre[:largo - 1].rstrip() + "…"
-
-
 def _barra_superior(seccion_actual):
     """Botones cuadrados a la derecha: lupa (se despliega en el buscador al tocarla), campana de notificaciones
-    (alertas.py), cuenta («Conectar» o el nombre del usuario) y menú ☰ (Ajustes y el interruptor de modo oscuro).
-    El deporte ya no se elige aquí: cada página que lo necesita tiene sus propias pestañas (_pestanas_deporte)."""
+    (alertas.py), cuenta («Conectar» o el nombre completo del usuario) y menú ☰ (Ajustes y el interruptor de modo
+    oscuro). En «Más herramientas» las pestañas Fútbol · NBA · Tenis van a la izquierda de la misma fila, alineadas con
+    los botones (en el móvil bajan a una fila propia). Las demás páginas ponen sus pestañas en su contenido."""
     with st.container(key="sl_topbar"):
         with st.container(key="sl_top_acc", horizontal=True, horizontal_alignment="right",
                           vertical_alignment="center", gap="small"):
+            if seccion_actual in _HERRAMIENTAS.values():
+                with st.container(key="sl_top_izq"):
+                    _pestanas_deporte("herr_dep", next(d for d, s in _HERRAMIENTAS.items() if s == seccion_actual),
+                                      _abrir_herramientas)
             # Buscador plegado: solo se ve la lupa; al tocarla se abre a la izquierda (CSS en tema.py).
             st.text_input("Buscar", key="sl_q", placeholder="Buscar equipo, liga o jugador", label_visibility="collapsed",
                           on_change=_buscar, icon=":material/search:")
             alertas.boton_barra()   # campana: avisos de favoritos (gratis) y su vigilancia cada 60 s
             if auth.esta_autenticado():
                 usr = auth.usuario_actual() or {}
-                nombre = str(usr.get("nombre") or "Cuenta")
-                with st.popover(_nombre_corto(nombre), icon=":material/person:", key="sl_top_cuenta"):
+                nombre = " ".join(str(usr.get("nombre") or "Cuenta").split())
+                with st.popover(nombre, icon=":material/person:", key="sl_top_cuenta"):
                     st.markdown(f'<div class="sl-cuenta-cab"><b>{html.escape(nombre)}</b>'
                                 f'<span>{"Plan Pro" if planes.es_pro() else "Plan gratuito"}</span></div>',
                                 unsafe_allow_html=True)
@@ -748,9 +748,7 @@ if auth.es_admin():
 _pg_slug = _ETIQUETAS_MENU.get(seccion, "diag").lower().replace(" ", "_")
 with st.container(key=f"sl_pg_{_pg_slug}"):
     try:
-        if seccion in _HERRAMIENTAS.values():   # «Más herramientas»: pestañas para pasar a las de otro deporte
-            _pestanas_deporte("herr_dep", next(d for d, s in _HERRAMIENTAS.items() if s == seccion), _abrir_herramientas)
-        PAGINAS[seccion]()
+        PAGINAS[seccion]()   # en «Más herramientas», las pestañas de deporte ya están en la barra superior
     finally:   # la página ya se dibujó (o se cortó con st.rerun/st.stop/un error): fuera la pantalla de carga
         _fin_carga(seccion)
 

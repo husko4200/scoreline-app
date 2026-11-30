@@ -1461,6 +1461,19 @@ html body .sl-filtro b { color: var(--sl-text); font-weight: 600; }
 html body .stApp [class*="st-key-sl_topbar"] { margin: 0 0 2px !important; }
 html body .stApp .st-key-sl_top_acc { gap: 8px !important; flex-wrap: nowrap !important; justify-content: flex-end !important; align-items: center !important; }
 html body .stApp .st-key-sl_top_acc > * { flex: 0 0 auto !important; width: auto !important; min-width: 0 !important; }
+/* «Más herramientas»: las pestañas Fútbol · NBA · Tenis a la izquierda de la misma fila, centradas en alto con los
+   botones; la línea fina que las subraya pasa a recorrer toda la fila */
+html body .stApp .st-key-sl_top_acc:has(.st-key-herr_dep) { border-bottom: 1px solid var(--sl-border); }
+html body .stApp .st-key-sl_top_acc > :has(.st-key-herr_dep) { flex: 1 1 auto !important; min-width: 0 !important; margin-right: auto !important; }
+html body .stApp .st-key-sl_top_acc .st-key-herr_dep [role="radiogroup"] { border-bottom: 0 !important; flex-wrap: nowrap !important; }
+html body .stApp .st-key-sl_top_acc .st-key-herr_dep [role="radiogroup"] > button { margin: 0 !important; flex: none !important; }
+/* si la barra no alcanza para pestañas y botones (ventana angosta, menú lateral abierto o móvil), las pestañas bajan a
+   su propia fila, debajo de los botones: se mide el ancho de la barra, no el de la pantalla */
+html body .stApp .st-key-sl_topbar:has(.st-key-herr_dep) { container-type: inline-size; }
+@container (max-width: 720px) {
+  html body .stApp .st-key-sl_top_acc:has(.st-key-herr_dep) { flex-wrap: wrap !important; row-gap: 4px !important; }
+  html body .stApp .st-key-sl_top_acc > :has(.st-key-herr_dep) { order: 2; flex: 1 1 100% !important; width: 100% !important; margin-right: 0 !important; }
+}
 
 /* Botón base (Conectar, cuenta y menú) */
 html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_login, .st-key-sl_top_cuenta, .st-key-sl_top_notif, .st-key-sl_top_menu) button {
@@ -1488,11 +1501,17 @@ html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_cuenta, .st-key-sl_top_no
 html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_menu, .st-key-sl_top_notif) button { width: 40px !important; padding: 0 !important; }
 html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_menu, .st-key-sl_top_notif) button [data-testid="stMarkdownContainer"] {
   position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip: rect(0 0 0 0) !important; }
-/* Cuenta con sesión: el nombre sin mayúsculas, con el ícono en un círculo de acento */
-html body .stApp .st-key-sl_top_acc .st-key-sl_top_cuenta button { padding: 0 14px 0 6px !important; }
+/* Cuenta con sesión: el nombre completo sin mayúsculas, con el ícono en un círculo de acento */
+html body .stApp .st-key-sl_top_acc .st-key-sl_top_cuenta button { padding: 0 14px 0 6px !important; max-width: none !important; }
 html body .stApp .st-key-sl_top_acc .st-key-sl_top_cuenta button p { text-transform: none !important; letter-spacing: .01em !important; font-size: .84rem !important; font-weight: 650 !important; }
+html body .stApp .st-key-sl_top_acc .st-key-sl_top_cuenta button :is([data-testid="stMarkdownContainer"], p) {
+  max-width: none !important; overflow: visible !important; text-overflow: clip !important; }
+/* el ícono va dentro de un <span> de Streamlit de 1em de ancho: sin soltarlo, el círculo quedaba aplastado en óvalo */
+html body .stApp .st-key-sl_top_acc .st-key-sl_top_cuenta button span:has(> [data-testid="stIconMaterial"]) {
+  width: auto !important; height: auto !important; flex: none !important; }
 html body .stApp .st-key-sl_top_acc .st-key-sl_top_cuenta button [data-testid="stIconMaterial"] {
-  width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; font-size: 1.05rem !important;
+  width: 28px !important; height: 28px !important; min-width: 28px !important; flex: none !important; line-height: 1 !important;
+  display: grid !important; place-items: center; border-radius: 50%; font-size: 1.05rem !important;
   background: linear-gradient(135deg, #6366F1, #8B5CF6); color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; }
 
 /* Lupa: un cuadrado de 40 px que se abre hacia la izquierda en el buscador al tocarlo (o mientras tenga texto) */
@@ -1579,6 +1598,11 @@ html body .sl-cuenta-cab span { font-size: .78rem; color: var(--sl-muted); }
 @media (max-width: 768px) {
   /* lupa, cuenta y menú a la derecha; el buscador abierto ocupa el ancho que quede */
   html body .stApp .st-key-sl_top_acc .st-key-sl_q:is(:focus-within, :has(input:not(:placeholder-shown))) { flex: 1 1 auto !important; width: auto !important; }
+}
+@media (max-width: 480px) {
+  /* un nombre muy largo no empuja los botones fuera de la pantalla */
+  html body .stApp .st-key-sl_top_acc .st-key-sl_top_cuenta button :is([data-testid="stMarkdownContainer"], p) {
+    max-width: 40vw !important; overflow: hidden !important; text-overflow: ellipsis !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {
