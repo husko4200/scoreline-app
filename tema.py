@@ -300,13 +300,14 @@ html body [data-testid="stSidebar"] {
   border-right: 0 !important;
   /* Fondo premium: índigo profundo que se oscurece hacia abajo, un resplandor lavanda detrás del logo,
      un eco magenta muy tenue abajo a la derecha y una retícula de puntos que se desvanece. */
-  background-color: #100C2A !important;
+  background-color: #0B0820 !important;
   background-image:
-    radial-gradient(130% 34% at 22% 0%, rgba(132, 112, 255, .26) 0%, rgba(132, 112, 255, .08) 45%, transparent 75%),
-    radial-gradient(90% 28% at 110% 104%, rgba(214, 92, 255, .10) 0%, transparent 70%),
-    radial-gradient(60% 22% at -10% 62%, rgba(90, 120, 255, .06) 0%, transparent 70%),
-    linear-gradient(180deg, #1A1442 0%, #130F33 38%, #0E0B26 100%) !important;
-  box-shadow: inset -1px 0 0 rgba(255, 255, 255, .04), 12px 0 40px -18px rgba(8, 5, 30, .55) !important;
+    radial-gradient(120% 30% at 25% -2%, rgba(140, 118, 255, .62) 0%, rgba(118, 92, 255, .22) 42%, transparent 72%),
+    linear-gradient(125deg, transparent 0%, transparent 38%, rgba(255, 255, 255, .035) 46%, transparent 54%, transparent 100%),
+    radial-gradient(110% 32% at 105% 102%, rgba(222, 84, 255, .30) 0%, rgba(160, 70, 255, .10) 45%, transparent 72%),
+    radial-gradient(70% 26% at -15% 58%, rgba(70, 110, 255, .16) 0%, transparent 70%),
+    linear-gradient(180deg, #251C63 0%, #17113E 34%, #0E0A28 70%, #0A0720 100%) !important;
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, .05), 18px 0 50px -16px rgba(4, 2, 18, .85) !important;
 }
 html body [data-testid="stSidebar"] > div:first-child, html body [data-testid="stSidebarContent"] {
   background: transparent !important; background-image: none !important; position: relative; z-index: 1;
@@ -314,14 +315,15 @@ html body [data-testid="stSidebar"] > div:first-child, html body [data-testid="s
 /* Retícula de puntos y filo luminoso a la derecha (decoración, sin eventos) */
 html body [data-testid="stSidebar"]::before {
   content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
-  background-image: radial-gradient(rgba(255, 255, 255, .07) 1px, transparent 1.2px);
+  background-image: radial-gradient(rgba(200, 190, 255, .16) 1px, transparent 1.3px);
   background-size: 16px 16px;
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, .35) 22%, transparent 48%);
-  mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, .35) 22%, transparent 48%);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, .5) 26%, transparent 55%);
+  mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, .5) 26%, transparent 55%);
 }
 html body [data-testid="stSidebar"]::after {
   content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 1px; z-index: 2; pointer-events: none;
-  background: linear-gradient(180deg, rgba(169, 155, 255, 0) 0%, rgba(169, 155, 255, .45) 14%, rgba(169, 155, 255, .12) 45%, rgba(255, 255, 255, .05) 80%, rgba(255, 255, 255, 0) 100%);
+  background: linear-gradient(180deg, rgba(169, 155, 255, .2) 0%, rgba(190, 176, 255, .85) 12%, rgba(169, 155, 255, .3) 45%, rgba(222, 84, 255, .45) 88%, rgba(222, 84, 255, .1) 100%);
+  box-shadow: 0 0 12px rgba(169, 155, 255, .45);
 }
 html body [data-testid="stSidebarContent"] { scrollbar-color: rgba(255, 255, 255, .14) transparent !important; }
 html body [data-testid="stSidebar"] [data-testid="stSidebarUserContent"] { padding: 18px 14px 20px !important; }
@@ -340,18 +342,18 @@ html body .sl-brand-wrap::after { content: ""; position: absolute; left: 12px; r
 html body .sl-brand-card { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; overflow: visible !important; }
 html body .sl-brand-logo-wrap { position: relative; display: block; width: 100%; max-width: 172px; isolation: isolate; transform: none !important; }
 html body .sl-brand-img { position: relative; z-index: 1; display: block; width: 100%; max-width: 172px; height: auto;
-  filter: drop-shadow(0 0 1px rgba(255, 255, 255, .35)) drop-shadow(0 0 10px rgba(160, 140, 255, .55)) drop-shadow(0 0 26px rgba(124, 100, 255, .35)) !important; }
-html body .sl-brand-halo { position: absolute; z-index: 0; left: -14%; right: -14%; top: -70%; bottom: -70%; pointer-events: none; border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(150, 128, 255, .42), rgba(120, 96, 255, .14) 55%, transparent 100%);
-  filter: blur(10px); animation: sl-logo-respira 5.5s ease-in-out infinite; }
+  filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, .7)) drop-shadow(0 0 8px rgba(190, 172, 255, .9)) drop-shadow(0 0 22px rgba(140, 110, 255, .75)) drop-shadow(0 0 44px rgba(120, 90, 255, .5)) !important; }
+html body .sl-brand-halo { position: absolute; z-index: 0; left: -22%; right: -22%; top: -110%; bottom: -110%; pointer-events: none; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(160, 136, 255, .75), rgba(124, 96, 255, .30) 50%, transparent 100%);
+  filter: blur(14px); animation: sl-logo-respira 4.5s ease-in-out infinite; }
 html body .sl-brand-sheen { position: absolute; inset: 0; z-index: 2; pointer-events: none;
   -webkit-mask-image: var(--sl-logo-mask); mask-image: var(--sl-logo-mask);
   -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
   background: linear-gradient(105deg, transparent 0%, transparent 40%, rgba(255, 255, 255, .95) 50%, transparent 60%, transparent 100%);
   background-size: 300% 100%; background-repeat: no-repeat; background-position: 130% 0;
   mix-blend-mode: screen; animation: sl-logo-reflejo 6.5s cubic-bezier(.45, 0, .2, 1) 1.2s infinite; }
-@keyframes sl-logo-respira { 0%, 100% { opacity: .75; transform: scale(1); } 50% { opacity: 1; transform: scale(1.06); } }
-@keyframes sl-logo-reflejo { 0% { background-position: 130% 0; } 28%, 100% { background-position: -30% 0; } }
+@keyframes sl-logo-respira { 0%, 100% { opacity: .65; transform: scale(.96); } 50% { opacity: 1; transform: scale(1.08); } }
+@keyframes sl-logo-reflejo { 0% { background-position: 130% 0; } 30%, 100% { background-position: -30% 0; } }
 @media (prefers-reduced-motion: reduce) { html body :is(.sl-brand-halo, .sl-brand-sheen) { animation: none !important; } html body .sl-brand-sheen { display: none; } }
 html body .sl-brand-sub { margin: 10px 0 0 !important; padding: 0 !important; font-size: .74rem !important; font-weight: 400 !important;
   letter-spacing: 0 !important; text-transform: none !important; color: var(--sb-muted) !important; }
