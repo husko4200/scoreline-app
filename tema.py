@@ -297,10 +297,31 @@ html body .pl-todo { background: var(--sl-surface) !important; color: var(--sl-t
 html body [data-testid="stSidebar"] {
   --sb-bg: #141033; --sb-surface: #1C1745; --sb-hover: rgba(255, 255, 255, .05); --sb-line: rgba(255, 255, 255, .07);
   --sb-text: #EDEBFA; --sb-muted: #9C97C2; --sb-faint: #6E6A96; --sb-accent: #A99BFF; --sb-live: #FF6B6B;
-  border-right: 1px solid var(--sb-line) !important;
+  border-right: 0 !important;
+  /* Fondo premium: índigo profundo que se oscurece hacia abajo, un resplandor lavanda detrás del logo,
+     un eco magenta muy tenue abajo a la derecha y una retícula de puntos que se desvanece. */
+  background-color: #100C2A !important;
+  background-image:
+    radial-gradient(130% 34% at 22% 0%, rgba(132, 112, 255, .26) 0%, rgba(132, 112, 255, .08) 45%, transparent 75%),
+    radial-gradient(90% 28% at 110% 104%, rgba(214, 92, 255, .10) 0%, transparent 70%),
+    radial-gradient(60% 22% at -10% 62%, rgba(90, 120, 255, .06) 0%, transparent 70%),
+    linear-gradient(180deg, #1A1442 0%, #130F33 38%, #0E0B26 100%) !important;
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, .04), 12px 0 40px -18px rgba(8, 5, 30, .55) !important;
 }
-html body [data-testid="stSidebar"], html body [data-testid="stSidebar"] > div:first-child, html body [data-testid="stSidebarContent"] {
-  background: var(--sb-bg) !important; background-image: none !important;
+html body [data-testid="stSidebar"] > div:first-child, html body [data-testid="stSidebarContent"] {
+  background: transparent !important; background-image: none !important; position: relative; z-index: 1;
+}
+/* Retícula de puntos y filo luminoso a la derecha (decoración, sin eventos) */
+html body [data-testid="stSidebar"]::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background-image: radial-gradient(rgba(255, 255, 255, .07) 1px, transparent 1.2px);
+  background-size: 16px 16px;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, .35) 22%, transparent 48%);
+  mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, .35) 22%, transparent 48%);
+}
+html body [data-testid="stSidebar"]::after {
+  content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 1px; z-index: 2; pointer-events: none;
+  background: linear-gradient(180deg, rgba(169, 155, 255, 0) 0%, rgba(169, 155, 255, .45) 14%, rgba(169, 155, 255, .12) 45%, rgba(255, 255, 255, .05) 80%, rgba(255, 255, 255, 0) 100%);
 }
 html body [data-testid="stSidebarContent"] { scrollbar-color: rgba(255, 255, 255, .14) transparent !important; }
 html body [data-testid="stSidebar"] [data-testid="stSidebarUserContent"] { padding: 18px 14px 20px !important; }
@@ -312,11 +333,26 @@ html body [data-testid="stSidebar"] [data-testid="stSidebarHeader"] button,
 html body [data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] button,
 html body [data-testid="stSidebar"] [data-testid="stSidebarHeader"] [data-testid="stIconMaterial"] { color: var(--sb-muted) !important; -webkit-text-fill-color: var(--sb-muted) !important; }
 
-/* Marca: el logo original, sin brillo animado */
-html body .sl-brand-wrap { padding: 4px 12px 22px !important; margin: 0 0 4px !important; border: 0 !important; border-bottom: 1px solid var(--sb-line) !important; background: none !important; }
-html body .sl-brand-card { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
-html body .sl-brand-logo-wrap { position: relative; display: block; }
-html body .sl-brand-img { display: block; width: 100%; max-width: 172px; height: auto; filter: none !important; }
+/* Marca: logo con resplandor lavanda que respira y un reflejo que lo cruza de vez en cuando */
+html body .sl-brand-wrap { position: relative; padding: 6px 12px 22px !important; margin: 0 0 6px !important; border: 0 !important; background: none !important; }
+html body .sl-brand-wrap::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 1px;
+  background: linear-gradient(90deg, rgba(169, 155, 255, .45), rgba(169, 155, 255, .12) 55%, transparent); }
+html body .sl-brand-card { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; overflow: visible !important; }
+html body .sl-brand-logo-wrap { position: relative; display: block; width: 100%; max-width: 172px; isolation: isolate; transform: none !important; }
+html body .sl-brand-img { position: relative; z-index: 1; display: block; width: 100%; max-width: 172px; height: auto;
+  filter: drop-shadow(0 0 1px rgba(255, 255, 255, .35)) drop-shadow(0 0 10px rgba(160, 140, 255, .55)) drop-shadow(0 0 26px rgba(124, 100, 255, .35)) !important; }
+html body .sl-brand-halo { position: absolute; z-index: 0; left: -14%; right: -14%; top: -70%; bottom: -70%; pointer-events: none; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(150, 128, 255, .42), rgba(120, 96, 255, .14) 55%, transparent 100%);
+  filter: blur(10px); animation: sl-logo-respira 5.5s ease-in-out infinite; }
+html body .sl-brand-sheen { position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  -webkit-mask-image: var(--sl-logo-mask); mask-image: var(--sl-logo-mask);
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  background: linear-gradient(105deg, transparent 0%, transparent 40%, rgba(255, 255, 255, .95) 50%, transparent 60%, transparent 100%);
+  background-size: 300% 100%; background-repeat: no-repeat; background-position: 130% 0;
+  mix-blend-mode: screen; animation: sl-logo-reflejo 6.5s cubic-bezier(.45, 0, .2, 1) 1.2s infinite; }
+@keyframes sl-logo-respira { 0%, 100% { opacity: .75; transform: scale(1); } 50% { opacity: 1; transform: scale(1.06); } }
+@keyframes sl-logo-reflejo { 0% { background-position: 130% 0; } 28%, 100% { background-position: -30% 0; } }
+@media (prefers-reduced-motion: reduce) { html body :is(.sl-brand-halo, .sl-brand-sheen) { animation: none !important; } html body .sl-brand-sheen { display: none; } }
 html body .sl-brand-sub { margin: 10px 0 0 !important; padding: 0 !important; font-size: .74rem !important; font-weight: 400 !important;
   letter-spacing: 0 !important; text-transform: none !important; color: var(--sb-muted) !important; }
 html body .sl-brand-sub span { color: var(--sb-muted) !important; }
@@ -343,17 +379,19 @@ html body [data-testid="stSidebar"] .stButton > button svg.sl-icon { color: var(
 html body [data-testid="stSidebar"] .stButton > button:hover svg.sl-icon { color: var(--sb-muted) !important; }
 html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] .stButton > button[kind="primary"],
 html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] button[kind="primary"] {
-  background: rgba(169, 155, 255, .12) !important; background-image: none !important;
+  background: linear-gradient(90deg, rgba(169, 155, 255, .22) 0%, rgba(169, 155, 255, .08) 70%, rgba(169, 155, 255, .04) 100%) !important;
   color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important;
-  border: 0 !important; border-left: 0 !important; box-shadow: inset 2px 0 0 var(--sb-accent) !important; font-weight: 600 !important;
+  border: 0 !important; border-left: 0 !important; font-weight: 600 !important;
+  box-shadow: inset 2px 0 0 var(--sb-accent), inset 0 0 0 1px rgba(169, 155, 255, .16), inset 0 1px 0 rgba(255, 255, 255, .06), -6px 0 18px -8px rgba(169, 155, 255, .7) !important;
 }
 html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] button[kind="primary"] :is(p, span) { color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; }
 html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] button[kind="primary"] svg.sl-icon { color: var(--sb-accent) !important; }
-html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] button[kind="primary"]:hover { background: rgba(169, 155, 255, .16) !important; }
+html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] button[kind="primary"]:hover { background: linear-gradient(90deg, rgba(169, 155, 255, .26) 0%, rgba(169, 155, 255, .10) 70%, rgba(169, 155, 255, .05) 100%) !important; }
 html body [data-testid="stSidebar"] .stButton > button:focus-visible { outline: 2px solid var(--sb-accent) !important; outline-offset: 1px !important; }
 html body [data-testid="stSidebar"] .stButton > button::before, html body [data-testid="stSidebar"] .stButton > button::after { content: none !important; display: none !important; }
 html body [data-testid="stSidebar"] .stButton > button:focus:not(:focus-visible) { outline: none !important; box-shadow: none !important; }
-html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] button[kind="primary"]:focus:not(:focus-visible) { box-shadow: inset 2px 0 0 var(--sb-accent) !important; }
+html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] button[kind="primary"]:focus:not(:focus-visible) {
+  box-shadow: inset 2px 0 0 var(--sb-accent), inset 0 0 0 1px rgba(169, 155, 255, .16), inset 0 1px 0 rgba(255, 255, 255, .06), -6px 0 18px -8px rgba(169, 155, 255, .7) !important; }
 
 /* Notificaciones (expander) */
 html body [data-testid="stSidebar"] [data-testid="stExpander"] { background: transparent !important; border: 0 !important; border-radius: 8px !important; box-shadow: none !important; }
