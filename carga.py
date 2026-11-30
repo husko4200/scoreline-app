@@ -134,3 +134,92 @@ html body .sl-skel-card::after { content: ""; position: absolute; inset: 0;
 def aplicar() -> None:
     """Inyecta la animación de carga. Va después de tema.aplicar() y antes de oscuro.aplicar()."""
     st.markdown(_CSS, unsafe_allow_html=True)
+
+
+# --------------------------------------------------------------------------- pantalla de carga al cambiar de pantalla
+# Cubre el área principal mientras se arma una pantalla nueva (portada → app, «Entrar», cambio de sección). Así no se
+# ve el destello claro que había mientras llegaban las capas de estilo (tema claro antes que el oscuro) ni el hueco en
+# blanco mientras la página cargaba sus datos.
+#
+#   · Fondo fijo del color del tema (claro, oscuro con el degradado de la portada, o «marca»: siempre oscuro, para la
+#     portada y «Entrar», que son oscuras). Sigue al dispositivo, a la elección del menú ☰ (html[data-sl-tema], que
+#     pone modo_tema.py) y a «reducir movimiento».
+#   · Al centro del área principal: el anillo de ScoreLine AI, la marca con brillo, el texto y una línea de progreso.
+#     El contenido aparece tras 150 ms: un cambio rápido solo muestra el fondo, sin parpadear la animación.
+#   · El menú lateral y la cabecera quedan encima (van en otra capa), así que se puede seguir navegando.
+#   · Red de seguridad: si la ejecución termina sin quitarla (error, st.stop), se oculta sola cuando Streamlit deja de
+#     trabajar (.stApp[data-test-script-state]).
+# El CSS va en un bloque aparte: diseno.py oculta los bloques de markdown que contienen <style> (su CSS sigue valiendo).
+_PANTALLA_CSS = """<style>
+@keyframes sl-pc-giro { to { transform: rotate(360deg); } }
+@keyframes sl-pc-late { 0%, 100% { transform: scale(.84); } 50% { transform: scale(1); } }
+@keyframes sl-pc-linea { 0% { left: -45%; } 100% { left: 100%; } }
+@keyframes sl-pc-entra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes sl-pc-brillo { from { background-position: 130% 0; } to { background-position: -130% 0; } }
+html body .sl-pc { display: block; }
+html body .stApp:is([data-test-script-state="notRunning"], [data-test-script-state="stopRequested"],
+  [data-test-script-state="compilationError"]) .sl-pc { display: none; }
+html body .sl-pc-fondo { position: fixed; inset: 0; z-index: 99990; background: #F7F7F8; }
+html body .sl-pc-centro { position: relative; z-index: 99991; min-height: 72vh; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 12px; text-align: center; font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  animation: sl-pc-entra .35s ease .15s both; }
+html body .sl-pc-anillo { position: relative; width: 64px; height: 64px; display: grid; place-items: center; margin-bottom: 4px; }
+html body .sl-pc-anillo::before { content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(from 0deg, rgba(99, 102, 241, 0) 0%, #6366F1 30%, #A855F7 62%, #EC4899 88%, rgba(236, 72, 153, 0) 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4.5px), #000 calc(100% - 4px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 4.5px), #000 calc(100% - 4px));
+  animation: sl-pc-giro .9s linear infinite; }
+html body .sl-pc-anillo::after { content: ""; width: 38px; height: 38px; border-radius: 50%;
+  background: __CHISPA__ center / 19px no-repeat, radial-gradient(circle at 30% 25%, #A5B4FC, #6366F1 55%, #7C3AED);
+  box-shadow: 0 10px 26px -10px rgba(99, 102, 241, .8); animation: sl-pc-late 1.4s ease-in-out infinite; }
+html body .sl-pc-marca { font-size: 1.7rem; font-weight: 800; font-style: italic; letter-spacing: -.02em; line-height: 1.1;
+  background: linear-gradient(100deg, #312E81 0%, #4F46E5 40%, #A855F7 50%, #4F46E5 60%, #312E81 100%) 0 0 / 250% 100%;
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: #312E81;
+  animation: sl-pc-brillo 2.4s linear infinite; }
+html body .sl-pc-texto { font-size: .88rem; font-weight: 500; color: #71717A; }
+html body .sl-pc-barra { position: relative; width: 168px; height: 3px; margin-top: 4px; border-radius: 3px; overflow: hidden;
+  background: rgba(99, 102, 241, .14); }
+html body .sl-pc-barra::after { content: ""; position: absolute; top: 0; bottom: 0; left: -45%; width: 45%; border-radius: 3px;
+  background: linear-gradient(90deg, transparent, #6366F1, #A855F7, #EC4899, transparent);
+  animation: sl-pc-linea 1.5s cubic-bezier(.45, 0, .2, 1) infinite; }
+/* oscuro: la portada y «Entrar» siempre; la app según el menú ☰ o el dispositivo (salvo que el menú pida claro) */
+html body .sl-pc.es-marca .sl-pc-fondo, html[data-sl-tema="oscuro"] body .sl-pc-fondo {
+  background: radial-gradient(110% 60% at 12% 0%, rgba(99, 102, 241, .38), transparent 60%),
+              radial-gradient(90% 70% at 100% 100%, rgba(168, 85, 247, .26), transparent 60%), #0F0C2B; }
+html body .sl-pc.es-marca .sl-pc-marca, html[data-sl-tema="oscuro"] body .sl-pc-marca {
+  background-image: linear-gradient(100deg, #FFFFFF 0%, #E0E7FF 40%, #C4B5FD 50%, #E0E7FF 60%, #FFFFFF 100%); color: #FFFFFF; }
+html body .sl-pc.es-marca .sl-pc-texto, html[data-sl-tema="oscuro"] body .sl-pc-texto { color: #BDB8E3; }
+html body .sl-pc.es-marca .sl-pc-barra, html[data-sl-tema="oscuro"] body .sl-pc-barra { background: rgba(255, 255, 255, .1); }
+@media (prefers-color-scheme: dark) {
+  html:not([data-sl-tema="claro"]) body .sl-pc-fondo {
+    background: radial-gradient(110% 60% at 12% 0%, rgba(99, 102, 241, .38), transparent 60%),
+                radial-gradient(90% 70% at 100% 100%, rgba(168, 85, 247, .26), transparent 60%), #0F0C2B; }
+  html:not([data-sl-tema="claro"]) body .sl-pc-marca {
+    background-image: linear-gradient(100deg, #FFFFFF 0%, #E0E7FF 40%, #C4B5FD 50%, #E0E7FF 60%, #FFFFFF 100%); color: #FFFFFF; }
+  html:not([data-sl-tema="claro"]) body .sl-pc-texto { color: #BDB8E3; }
+  html:not([data-sl-tema="claro"]) body .sl-pc-barra { background: rgba(255, 255, 255, .1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body .sl-pc-centro, html body .sl-pc-marca, html body .sl-pc-anillo::after,
+  html body .sl-pc-barra::after { animation: none !important; }
+  html body .sl-pc-anillo::before { animation: sl-pc-giro 2.4s linear infinite !important; }   /* solo un giro lento */
+}
+</style>""".replace("__CHISPA__", _CHISPA)
+
+
+def pantalla_html(texto: str = "Cargando…", marca: bool = False) -> str:
+    """HTML de la pantalla de carga (sin el CSS). `marca`: siempre oscura, para la portada y «Entrar»."""
+    from html import escape
+    return (f'<div class="sl-pc{" es-marca" if marca else ""}" role="status" aria-live="polite">'
+            '<div class="sl-pc-fondo"></div><div class="sl-pc-centro">'
+            '<div class="sl-pc-anillo" aria-hidden="true"></div><div class="sl-pc-marca">ScoreLine</div>'
+            f'<div class="sl-pc-texto">{escape(texto)}</div><div class="sl-pc-barra" aria-hidden="true"></div>'
+            '</div></div>')
+
+
+def pantalla(lugar, texto: str = "Cargando…", marca: bool = False) -> None:
+    """Muestra la pantalla de carga en `lugar`: un st.empty() que debe ser el PRIMER elemento del área principal
+    (así aparece antes que todo lo demás). Se quita con `lugar.empty()` cuando la página ya se dibujó."""
+    with lugar.container():
+        st.markdown(_PANTALLA_CSS, unsafe_allow_html=True)
+        st.markdown(pantalla_html(texto, marca), unsafe_allow_html=True)

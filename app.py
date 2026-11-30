@@ -219,6 +219,11 @@ def _auto_cerrar_sidebar_login():
     )
 
 
+def _abrir_acceso():
+    """«Conectar»: abre la vista «Entrar» (iniciar sesión o crear cuenta)."""
+    st.session_state[auth.MODAL_KEY] = True
+
+
 def _pedir_preferencias():
     st.session_state["_abrir_prefs"] = True
 
@@ -396,10 +401,9 @@ def _barra_superior(seccion_actual):
                         st.rerun()
                     if st.button("Cerrar sesión", key="sl_top_logout", icon=":material/logout:", use_container_width=True):
                         auth.cerrar_sesion()
-            elif st.button("Conectar", key="sl_top_login", icon=":material/person:",
-                           help="Inicia sesión o crea tu cuenta gratis para guardar favoritos y preferencias"):
-                st.session_state[auth.MODAL_KEY] = True
-                st.rerun()
+            else:   # callback: la ejecución del clic ya abre «Entrar» (con la pantalla de carga desde el principio)
+                st.button("Conectar", key="sl_top_login", icon=":material/person:", on_click=_abrir_acceso,
+                          help="Inicia sesión o crea tu cuenta gratis para guardar favoritos y preferencias")
             with st.popover("Menú", icon=":material/menu:", key="sl_top_menu", help="Ajustes y modo oscuro"):
                 st.button("Ajustes", key="sl_top_ajustes", icon=":material/settings:", on_click=_pedir_preferencias,
                           use_container_width=True)
@@ -412,8 +416,28 @@ def _barra_superior(seccion_actual):
 # ---------------------------------------------------------------------------
 # MENÚ LATERAL Y NAVEGACIÓN
 # ---------------------------------------------------------------------------
+# Pantalla de carga ScoreLine (carga.py). Su lugar es SIEMPRE el primer elemento del área principal, se use o no:
+# así aparece antes que todo lo demás y las posiciones de los otros elementos no cambian entre ejecuciones.
+# Se muestra al cambiar de pantalla (portada, «Entrar» o una sección) y se quita cuando la página ya se dibujó; tapa el
+# destello claro (el tema claro llega antes que el oscuro) y el hueco en blanco mientras la página carga sus datos.
+_pantalla_carga = st.empty()
+_vista_previa = st.session_state.get("_sl_vista")
+
+
+def _mostrar_carga(vista, texto, marca=False):
+    if _vista_previa != vista:
+        carga.pantalla(_pantalla_carga, texto, marca=marca)
+
+
+def _fin_carga(vista):
+    _pantalla_carga.empty()
+    st.session_state["_sl_vista"] = vista
+
+
 # Portada de bienvenida: al entrar sin sesión se presenta la app y se invita a crear cuenta (se puede saltar).
 if bienvenida.debe_mostrarse():
+    _mostrar_carga("bienvenida", "Preparando tu ScoreLine…", marca=True)
+    modo_tema.instalar()   # el tema elegido en el menú ☰ queda puesto antes de entrar a la app
     tema.aplicar()
     try:
         _, _partidos_bv = inicio._resumen_dia()
@@ -424,9 +448,8 @@ if bienvenida.debe_mostrarse():
     except OSError:
         _logo_bv = ""
     bienvenida.render(_partidos_bv, _logo_bv)
+    _fin_carga("bienvenida")
     st.stop()
-
-_marca_sidebar()
 
 # Si quedó guardada una sección que ya no existe, se vuelve al inicio.
 _MAP_QUERY = {"inicio": INICIO, "vivo": VIVO, "analizador": RACHAS, "rachas": RACHAS,
@@ -444,6 +467,14 @@ if st.session_state.get("seccion") not in SECCIONES:
 if st.session_state.get("seccion") == DIAGNOSTICO and not auth.es_admin():
     st.session_state["seccion"] = INICIO
 
+if st.session_state.get(auth.MODAL_KEY, False):
+    _mostrar_carga("acceso", "Abriendo tu cuenta…", marca=True)
+else:
+    _mostrar_carga(st.session_state["seccion"],
+                   f"Cargando {_ETIQUETAS_MENU.get(st.session_state['seccion'], 'ScoreLine')}…")
+modo_tema.instalar()   # al principio: el tema elegido en el menú ☰ se aplica antes de que lleguen las hojas de estilo
+_marca_sidebar()
+
 # Navegación por botones nativos (sin radio circle). Los iconos SVG se montan con ScoreLineIcons.
 _ICONS_NAV = {
     INICIO:   "inicio",
@@ -456,33 +487,18 @@ _ICONS_NAV = {
     FUTBOL:   "futbol",
     TENIS:    "tenis",
 }
+# Los botones cambian la sección en su callback (antes de que corra el script): la ejecución del clic ya dibuja la
+# sección nueva, con la pantalla de carga desde el principio (antes se corría la página vieja entera y luego st.rerun).
 seccion = st.session_state.get("seccion", INICIO)
-_nav_changed = False
 for _sec in _SECCIONES_NAV:
-    _label = _ETIQUETAS_MENU.get(_sec, _sec)
-    _is_active = (seccion == _sec)
-    _btn_key = f"_nav_btn_{_sec}"
-    _btn_type = "primary" if _is_active else "secondary"
-    if st.sidebar.button(
-        _label,
-        key=_btn_key,
-        use_container_width=True,
-        type=_btn_type,
-    ):
-        st.session_state["seccion"] = _sec
-        _nav_changed = True
+    st.sidebar.button(_ETIQUETAS_MENU.get(_sec, _sec), key=f"_nav_btn_{_sec}", use_container_width=True,
+                      type="primary" if seccion == _sec else "secondary", on_click=_ir_a, args=(_sec,))
 
-_herr = _HERRAMIENTAS.get(st.session_state.get("sl_deporte", "NBA"), NBA)
 st.sidebar.markdown('<div class="sl-nav-label">Más</div>', unsafe_allow_html=True)
-if st.sidebar.button("Más herramientas", key="_nav_btn_herr",
-                     type="primary" if seccion in _HERRAMIENTAS.values() else "secondary", use_container_width=True):
-    # Sin help=: el tooltip envuelve el botón y rompe los selectores del menú en tema.py.
-    st.session_state["seccion"] = _herr
-    _nav_changed = True
-
-if _nav_changed:
-    st.rerun()
-seccion = st.session_state.get("seccion", INICIO)
+# Sin help=: el tooltip envuelve el botón y rompe los selectores del menú en tema.py.
+st.sidebar.button("Más herramientas", key="_nav_btn_herr", use_container_width=True,
+                  type="primary" if seccion in _HERRAMIENTAS.values() else "secondary",
+                  on_click=_ir_a, args=(_HERRAMIENTAS.get(st.session_state.get("sl_deporte", "NBA"), NBA),))
 
 try:
     _, _partidos_ticker = inicio._resumen_dia()
@@ -490,13 +506,8 @@ except Exception:  # noqa: BLE001
     _partidos_ticker = []
 # La cuenta y el llamado a Pro viven en la barra superior: el menú solo navega.
 if auth.es_admin():
-    if st.sidebar.button(
-        "Estado de fuentes",
-        key="sb_ajustes_diag",
-        use_container_width=True,
-    ):
-        st.session_state["seccion"] = DIAGNOSTICO
-        st.rerun()
+    st.sidebar.button("Estado de fuentes", key="sb_ajustes_diag", use_container_width=True,
+                      on_click=_ir_a, args=(DIAGNOSTICO,))
 st.sidebar.markdown(
     '<div class="sl-sb-foot">'
     '<span>Datos de ESPN, football-data.co.uk y tennis-data.co.uk</span>'
@@ -515,7 +526,6 @@ tema.aplicar()           # tema claro y sobrio: la capa de estilo final
 carga.aplicar()          # animación de carga «ScoreLine AI analizando» (todos los st.spinner y st.progress)
 movimiento.aplicar(estilo, list(SECCIONES).index(seccion))  # animaciones, interacciones y sonido (va al último)
 oscuro.aplicar()         # modo oscuro con el degradado de la portada (según el dispositivo o el menú ☰)
-modo_tema.instalar()     # interruptor de modo oscuro/claro del menú ☰ (reescribe las @media al vuelo)
 _auto_abrir_sidebar_escritorio()
 _auto_cerrar_sidebar_login()
 _comp.html(
@@ -675,6 +685,7 @@ if st.session_state.get(auth.MODAL_KEY, False):
     except OSError:
         _logo_acc = ""
     bienvenida.render_acceso(_partidos_ticker, _logo_acc)
+    _fin_carga("acceso")
     st.stop()
 
 anuncios.banner_superior()   # espacio publicitario arriba de todo (solo plan gratis)
@@ -727,14 +738,8 @@ with st.container(key="sl_mob_bar"):
         (("inicio", INICIO, "Inicio"), ("vivo", VIVO, "En vivo"), ("rachas", RACHAS, "Rachas"),
          ("favoritos", FAVORITOS, "Favoritos"), ("calendario", CALENDARIO, "Calendario")),
     ):
-        if _col.button(
-            _m_lbl,
-            key=f"sl_mob_go_{_m_clave}",
-            type="primary" if seccion == _m_sec else "secondary",
-            use_container_width=True,
-        ):
-            st.session_state["seccion"] = _m_sec
-            st.rerun()
+        _col.button(_m_lbl, key=f"sl_mob_go_{_m_clave}", type="primary" if seccion == _m_sec else "secondary",
+                    use_container_width=True, on_click=_ir_a, args=(_m_sec,))
 
 # Botón oculto que alterna el panel lateral de ScoreLine AI desde el dock flotante
 if st.button("ScoreLine AI", key="sl_ai_open_btn") and not _motivo_pro:
@@ -746,19 +751,14 @@ if st.session_state.get("_sl_ai_drawer_open", False) and not _motivo_pro:
 if auth.es_admin():
     auth.panel_administracion()
 
-_cambio_seccion = st.session_state.get("_ultima_sec") != seccion
-st.session_state["_ultima_sec"] = seccion
-if _cambio_seccion:
-    st.markdown(
-        "<style>[data-testid='stMain'] [data-stale='true'] { display: none !important; }</style>",
-        unsafe_allow_html=True,
-    )
-
 _pg_slug = _ETIQUETAS_MENU.get(seccion, "diag").lower().replace(" ", "_")
 with st.container(key=f"sl_pg_{_pg_slug}"):
-    if seccion in _HERRAMIENTAS.values():   # «Más herramientas»: pestañas para pasar a las de otro deporte
-        _pestanas_deporte("herr_dep", next(d for d, s in _HERRAMIENTAS.items() if s == seccion), _abrir_herramientas)
-    PAGINAS[seccion]()
+    try:
+        if seccion in _HERRAMIENTAS.values():   # «Más herramientas»: pestañas para pasar a las de otro deporte
+            _pestanas_deporte("herr_dep", next(d for d, s in _HERRAMIENTAS.items() if s == seccion), _abrir_herramientas)
+        PAGINAS[seccion]()
+    finally:   # la página ya se dibujó (o se cortó con st.rerun/st.stop/un error): fuera la pantalla de carga
+        _fin_carga(seccion)
 
 st.markdown('<p class="sl-pie">+18 · Juega con responsabilidad · La frecuencia es histórica, no una predicción</p>',
             unsafe_allow_html=True)
