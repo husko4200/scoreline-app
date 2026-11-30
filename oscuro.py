@@ -176,7 +176,6 @@ html:root body [data-testid="stExpandSidebarButton"] { background: rgba(30, 25, 
 html:root body [data-testid="stExpandSidebarButton"] svg { color: #E4E1FA !important; fill: currentColor; }
 
 /* ═════════ 4. Barra superior, franja de partidos y anuncios ═════════ */
-html:root body .sl-upd { color: var(--sl-muted) !important; }
 html:root body a.slt-all { color: var(--sl-accent-hover) !important; }
 html:root body .slt-nav { color: var(--sl-muted) !important; }
 html:root body .slt-badge.is-live { color: #FCA5A5 !important; }
