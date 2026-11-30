@@ -95,3 +95,49 @@ client_x509_cert_url = "..."
 ¡Listo! Tu aplicación quedará accesible en **`https://tu-proyecto.web.app`** sin tarjeta de crédito y con usuarios y planes guardados en Firestore.
 
 > **Nota sobre navegadores con bloqueo estricto (ej. Brave):** Si algún usuario tiene bloqueadas las cookies de terceros dentro de iframes, puede pulsar el botón **"Abrir aplicación directamente"** o entrar por la URL directa `.streamlit.app`.
+
+---
+
+## 6. Paso 5 — «Continuar con Google» (opcional, gratis)
+
+El botón aparece solo en la portada y en «Entrar» cuando este paso está hecho (si falta algo, simplemente no se muestra).
+Quien entra con Google usa su cuenta de ScoreLine con el mismo correo (con su plan Pro o su rol de administrador); si no
+tiene cuenta, se le crea una gratuita con su nombre de Google.
+
+1. Entra a **[console.cloud.google.com](https://console.cloud.google.com/)** con tu cuenta de Google y elige (o crea) un
+   proyecto. Puede ser el mismo de Firebase.
+2. **APIs y servicios → Pantalla de consentimiento de OAuth** (o «Google Auth Platform → Branding»):
+   * Tipo de usuario: **Externo**.
+   * Nombre de la app: `ScoreLine`, tu correo de soporte y tu correo de contacto.
+   * Permisos: `openid`, `email` y `profile` (son los básicos; no requieren verificación de Google).
+   * Al terminar, en **Público** pulsa **Publicar app** (estado «En producción»). Si la dejas en «Prueba», solo podrán
+     entrar los correos que agregues como usuarios de prueba.
+3. **APIs y servicios → Credenciales → Crear credenciales → ID de cliente de OAuth**:
+   * Tipo: **Aplicación web**.
+   * **URI de redireccionamiento autorizados:** `https://TU-APP.streamlit.app/oauth2callback`
+     (y, para probar en tu PC, también `http://localhost:8501/oauth2callback`).
+   * Copia el **ID de cliente** y el **Secreto del cliente**.
+4. En **Settings → Secrets** de tu app en Streamlit Cloud, agrega (además de lo de Firebase):
+
+```toml
+[auth]
+redirect_uri = "https://TU-APP.streamlit.app/oauth2callback"
+cookie_secret = "PEGA_AQUI_UNA_CADENA_LARGA_AL_AZAR"
+
+[auth.google]
+client_id = "xxxxxxxxxxxx-xxxxxxxx.apps.googleusercontent.com"
+client_secret = "GOCSPX-xxxxxxxxxxxxxxxx"
+server_metadata_url = "https://accounts.google.com/.well-known/openid-configuration"
+```
+
+   Para `cookie_secret` genera una cadena al azar, por ejemplo con:
+   ```powershell
+   python -c "import secrets; print(secrets.token_hex(32))"
+   ```
+   En tu PC, lo mismo va en `.streamlit/secrets.toml` con `redirect_uri = "http://localhost:8501/oauth2callback"`.
+5. Guarda y reinicia la app. En la portada y en «Entrar» aparece **Continuar con Google**.
+
+> **Importante con `.web.app`:** Google no permite su pantalla de inicio de sesión dentro de un iframe, y la página de
+> `.web.app` muestra la app dentro de uno. Desde `.web.app` el botón puede no abrir o terminar en la dirección
+> `.streamlit.app`. Para que todos puedan usarlo, conviene que `.web.app` redirija a la URL `.streamlit.app` en lugar de
+> mostrarla dentro, o compartir directamente la dirección `.streamlit.app`.

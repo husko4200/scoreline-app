@@ -25,6 +25,7 @@ from html import escape as _esc
 import streamlit as st
 
 import auth
+import auth_google
 import preferencias as pf
 
 CLAVE_VISTA = "_bienvenida_vista"
@@ -584,6 +585,7 @@ def _paso_cuenta() -> None:
                         "Guarda tus favoritos, recibe alertas de sus partidos y lleva tus pronósticos contigo. Sin tarjeta.")
     st.markdown(_barra_pasos(3) + f'<div class="bv-c-t">{titulo}</div><div class="bv-c-d">{desc}</div>{resumen}',
                 unsafe_allow_html=True)
+    auth_google.boton("portada")   # «Continuar con Google» (solo si está configurado)
     t_reg, t_login = st.tabs(["Crear cuenta", "Iniciar sesión"])
     with t_reg:
         _form_registro()
@@ -678,6 +680,7 @@ def render_acceso(partidos=None, logo_b64: str = ""):
                             '<div class="bv-c-d">Guarda tus favoritos, recibe alertas de sus partidos y lleva tus '
                             'pronósticos contigo. Crear tu cuenta es gratis y sin tarjeta.</div>',
                             unsafe_allow_html=True)
+                auth_google.boton("acceso")   # «Continuar con Google» (solo si está configurado)
                 t_login, t_reg = st.tabs(["Iniciar sesión", "Crear cuenta gratis"])
                 with t_login:
                     _form_login()
