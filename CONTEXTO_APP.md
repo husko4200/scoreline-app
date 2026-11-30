@@ -51,8 +51,8 @@ La aplicación **no requiere bases de datos SQL tradicionales ni credenciales pa
 - **Archivos JSON de Estado Local:**
   - `favoritos_equipos.json`: IDs de equipos favoritos del usuario.
   - `favoritos_jugadores.json`: IDs de jugadores favoritos del usuario.
-  - `alertas_config.json`: Umbrales y minutos de anticipación para las notificaciones.
-  - `alertas_estado.json`: Huella de las últimas alertas procesadas para evitar duplicados.
+  - Alertas (campana de la barra superior): los ajustes van en la cuenta de cada usuario (campo `alertas`) o en su sesión,
+    y lo ya visto (lesiones, líneas de referencia) en la sesión. `alertas_config.json` y `alertas_estado.json` ya no se usan.
 
 ---
 

@@ -8,12 +8,13 @@ Cómo funciona
   · Qué cuenta como favorito: tus equipos, y los jugadores (y sus equipos para los avisos de partido y de línea).
   · Los avisos nuevos viajan al navegador, donde movimiento.py los muestra como aviso en pantalla + sonido + notificación del
     sistema (si diste permiso). El navegador recuerda cuáles ya mostró, así que nunca se repiten.
-  · Lo que ya se «vio» (estado de lesiones, línea de referencia de cada partido) se guarda en alertas_estado.json. La primera
-    vez solo se toma como punto de partida: no avisa de lo que ya estaba así.
-  · Ajustes en alertas_config.json.
+  · Cada usuario tiene lo suyo (nada se comparte entre usuarios):
+      - Ajustes (qué avisar y con cuántos minutos): en la cuenta (campo «alertas» del usuario) si inició sesión; si no,
+        valen para la sesión y pasan a la cuenta cuando se registra o inicia sesión.
+      - Lo que ya «vio» (estado de lesiones, línea de referencia de cada partido): en su sesión. La primera revisión solo
+        toma el punto de partida: no avisa de lo que ya estaba así.
 """
 import json
-import os
 import time
 
 import streamlit as st
@@ -22,37 +23,91 @@ import streamlit.components.v1 as components
 import favoritos
 import favoritos_datos as fd
 
-_CARPETA = os.path.dirname(os.path.abspath(__file__))
-ARCHIVO_CONFIG = os.path.join(_CARPETA, "alertas_config.json")
-ARCHIVO_ESTADO = os.path.join(_CARPETA, "alertas_estado.json")
+CLAVE_CFG = "al_cfg"           # sesión: {"email": quién, "cfg": ajustes}
+CLAVE_ESTADO = "al_estado"     # sesión: {"lesiones": {...}, "lineas": {...}}
+_CLAVES_WIDGETS = ("al_partido", "al_lesion", "al_linea", "al_minutos")
 CONFIG_BASE = {"partido": True, "lesion": True, "linea": True, "minutos": 30, "umbral": 1.0}
 HORIZONTE_LINEA_MIN = 48 * 60          # solo se vigila la línea de partidos que empiezan en las próximas 48 h
 MAX_HISTORIAL = 12
 
 
-# ---------------------------------------------------------------- archivos
-def _leer_json(ruta, defecto):
+# ---------------------------------------------------------------- ajustes de cada usuario
+def normalizar_config(datos) -> dict:
+    """Ajustes completos y válidos a partir de lo guardado (lo que falte o venga mal toma el valor por defecto)."""
+    datos = datos if isinstance(datos, dict) else {}
+    cfg = dict(CONFIG_BASE)
+    for k in ("partido", "lesion", "linea"):
+        if isinstance(datos.get(k), bool):
+            cfg[k] = datos[k]
     try:
-        with open(ruta, encoding="utf-8") as f:
-            datos = json.load(f)
-        return datos if isinstance(datos, type(defecto)) else defecto
-    except (OSError, ValueError):
-        return defecto
-
-
-def _escribir_json(ruta, datos):
-    try:
-        with open(ruta, "w", encoding="utf-8") as f:
-            json.dump(datos, f, ensure_ascii=False)
-    except OSError:
+        cfg["minutos"] = int(min(180, max(5, int(datos.get("minutos", cfg["minutos"])))))
+    except (TypeError, ValueError):
         pass
+    try:
+        cfg["umbral"] = float(min(10.0, max(0.5, float(datos.get("umbral", cfg["umbral"])))))
+    except (TypeError, ValueError):
+        pass
+    return cfg
+
+
+def _email():
+    try:
+        import auth
+        usr = auth.usuario_actual() if auth.esta_autenticado() else None
+        return (usr or {}).get("email")
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _de_la_cuenta(email):
+    try:
+        import auth
+        return (auth._obtener_usuario(email) or {}).get("alertas")
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def cargar_config() -> dict:
-    cfg = {**CONFIG_BASE, **_leer_json(ARCHIVO_CONFIG, {})}
-    cfg["minutos"] = int(min(180, max(5, cfg["minutos"])))
-    cfg["umbral"] = float(min(10.0, max(0.5, cfg["umbral"])))
-    return cfg
+    """Ajustes de ESTE usuario. Se leen de la cuenta una vez por sesión (o al iniciar/cerrar sesión)."""
+    email = _email()
+    actual = st.session_state.get(CLAVE_CFG)
+    if not isinstance(actual, dict) or actual.get("email") != email:
+        cuenta = _de_la_cuenta(email) if email else None
+        if isinstance(cuenta, dict):
+            cfg = normalizar_config(cuenta)
+        elif email and isinstance(actual, dict):
+            cfg = normalizar_config(actual.get("cfg"))      # inició sesión sin ajustes guardados: se quedan los de la sesión
+        else:
+            cfg = normalizar_config({})
+        st.session_state[CLAVE_CFG] = {"email": email, "cfg": cfg}
+        for k in _CLAVES_WIDGETS:                           # los interruptores vuelven a leer los ajustes de quien entró
+            st.session_state.pop(k, None)
+    return dict(st.session_state[CLAVE_CFG]["cfg"])
+
+
+def guardar_config(cfg) -> bool:
+    """Guarda en la sesión y, si hay sesión iniciada, en la cuenta. Devuelve si quedó guardado en la cuenta."""
+    cfg = normalizar_config(cfg)
+    email = _email()
+    st.session_state[CLAVE_CFG] = {"email": email, "cfg": cfg}
+    if not email:
+        return False
+    try:
+        import auth
+        registro = dict(auth._obtener_usuario(email) or {})
+        if not registro:
+            return False
+        registro["alertas"] = cfg
+        return bool(auth._guardar_usuario(email, registro))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _estado_sesion() -> dict:
+    est = st.session_state.get(CLAVE_ESTADO)
+    if not isinstance(est, dict):
+        est = st.session_state[CLAVE_ESTADO] = {"lesiones": {}, "lineas": {}}
+    return est
 
 
 # ---------------------------------------------------------------- lógica (funciones puras: fáciles de probar)
@@ -173,11 +228,14 @@ def _objetivos():
     return out
 
 
-def revisar(cfg, ahora=None) -> list[dict]:
-    """Calcula los avisos NUEVOS y actualiza el estado en disco. No toca la interfaz."""
+def revisar(cfg, ahora=None, estado=None) -> list[dict]:
+    """Calcula los avisos NUEVOS y actualiza `estado` (lo que este usuario ya vio; por defecto, el de su sesión).
+    No toca la interfaz."""
     ahora = ahora or int(time.time())
-    estado = _leer_json(ARCHIVO_ESTADO, {})
-    est_les, est_lin = estado.get("lesiones", {}), estado.get("lineas", {})
+    if estado is None:
+        estado = _estado_sesion()
+    est_les = estado.setdefault("lesiones", {})
+    est_lin = estado.setdefault("lineas", {})
     avisos, mapa = [], fd.mapa_equipos()
     objetivos = _objetivos()
     fd.precargar(list(objetivos), favoritos.jugadores())   # pide todo a la vez; el resto sale de la caché
@@ -276,8 +334,7 @@ def revisar(cfg, ahora=None) -> list[dict]:
 
     # limpiar referencias de partidos que ya pasaron (el diccionario no crece sin límite)
     if len(est_lin) > 80:
-        est_lin = dict(list(est_lin.items())[-60:])
-    _escribir_json(ARCHIVO_ESTADO, {"lesiones": est_les, "lineas": est_lin})
+        estado["lineas"] = dict(list(est_lin.items())[-60:])
     return avisos
 
 
@@ -337,10 +394,12 @@ _MINUTOS = [10, 15, 30, 45, 60]
 
 
 def _guardar_config():
-    cfg = {"partido": st.session_state.get("al_partido", True), "lesion": st.session_state.get("al_lesion", True),
-           "linea": st.session_state.get("al_linea", True), "minutos": int(st.session_state.get("al_minutos", 30)),
-           "umbral": float(st.session_state.get("al_umbral", 1.0))}
-    _escribir_json(ARCHIVO_CONFIG, cfg)
+    """Callback de los interruptores de la campana: guarda los ajustes de este usuario."""
+    cfg = cargar_config()
+    for k, clave in (("partido", "al_partido"), ("lesion", "al_lesion"), ("linea", "al_linea"), ("minutos", "al_minutos")):
+        if clave in st.session_state:
+            cfg[k] = st.session_state[clave]
+    guardar_config(cfg)
 
 
 def _probar():
