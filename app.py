@@ -13,6 +13,7 @@ Este archivo solo arma el menú y enruta a cada página:
   calendario.py  página Calendario (partidos por día de fútbol, NBA y tenis ATP/WTA, con tus favoritos)
   nba_hoy.py     página Simulaciones IA (partidos NBA de hoy y mañana, pronóstico y simulación de jugadores)
   opiniones_pagina.py / opiniones.py   página Opiniones (estrellas y comentarios; los administradores las moderan)
+  sesiones.py    la sesión sigue al recargar la página (cookie con token) e id del navegador para quien no entró
   favoritos.py / favoritos_datos.py   favoritos globales y sus datos
   tema.py        tema claro y sobrio (capa de estilo final)
   modo_tema.py   interruptor de modo oscuro/claro del menú ☰ de la barra superior
@@ -59,6 +60,7 @@ import movimiento  # noqa: E402
 import nba  # noqa: E402
 import nba_hoy  # noqa: E402
 import opiniones_pagina  # noqa: E402
+import sesiones  # noqa: E402
 import nba_panel  # noqa: E402
 import oscuro  # noqa: E402
 import planes  # noqa: E402
@@ -447,10 +449,15 @@ def _fin_carga(vista):
     st.session_state["_sl_vista"] = vista
 
 
+# Recargar la página es una sesión nueva de Streamlit: si el navegador trae la cookie de una sesión vigente, se vuelve a
+# entrar solo (sesiones.py). Va antes de decidir si se muestra la portada.
+sesiones.restaurar()
+
 # Portada de bienvenida: al entrar sin sesión se presenta la app y se invita a crear cuenta (se puede saltar).
 if bienvenida.debe_mostrarse():
     _mostrar_carga("bienvenida", "Preparando tu ScoreLine…", marca=True)
     modo_tema.instalar()   # el tema elegido en el menú ☰ queda puesto antes de entrar a la app
+    sesiones.sincronizar()   # cookies: id del navegador y sesión
     tema.aplicar()
     try:
         _, _partidos_bv = inicio._resumen_dia()
@@ -486,6 +493,7 @@ else:
     _mostrar_carga(st.session_state["seccion"],
                    f"Cargando {_ETIQUETAS_MENU.get(st.session_state['seccion'], 'ScoreLine')}…")
 modo_tema.instalar()   # al principio: el tema elegido en el menú ☰ se aplica antes de que lleguen las hojas de estilo
+sesiones.sincronizar()   # cookies: id del navegador y sesión (la sesión sigue aunque se recargue la página)
 _marca_sidebar()
 
 # Navegación por botones nativos (sin radio circle). Los iconos SVG se montan con ScoreLineIcons.
