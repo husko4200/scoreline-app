@@ -1453,6 +1453,87 @@ html body .stApp .st-key-cal_ir_fav { padding: 0 18px 12px; }
   html body .cal-h { width: 50px; }
 }
 
+/* ═════════ Opiniones (opiniones_pagina.py): nota promedio, formulario y tarjetas ═════════
+   Mismas superficies que Favoritos y Calendario; el ámbar de las estrellas es el único color fuerte. */
+html body { --op-amber: #F59E0B; --op-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.6l2.85 6.1 6.65.75-4.95 4.55 1.35 6.6L12 17.3l-5.9 3.3 1.35-6.6L2.5 9.45l6.65-.75z'/%3E%3C/svg%3E"); }
+html body .stApp :is(.st-key-op_resumen, .st-key-op_form) { background: var(--sl-surface); border: 1px solid var(--sl-border); border-radius: 14px;
+  box-shadow: var(--sl-shadow); padding: 18px 20px !important; gap: 10px !important; }
+html body .stApp .st-key-op_form { margin-top: 14px; }
+html body .stApp :is(.st-key-op_resumen, .st-key-op_form, [class*="st-key-op_it_"]) [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
+/* estrellas: una tira de 5 con la parte llena en ámbar (--p = % lleno) */
+html body .op-est { display: inline-block; flex: none; width: 90px; height: 18px; vertical-align: middle;
+  background: linear-gradient(90deg, var(--op-amber) var(--p), var(--sl-border-strong) var(--p));
+  -webkit-mask: var(--op-star) left center / 18px 18px repeat-x; mask: var(--op-star) left center / 18px 18px repeat-x; }
+html body .op-est.es-grande { width: 120px; height: 24px; -webkit-mask-size: 24px 24px; mask-size: 24px 24px; }
+/* resumen */
+html body .op-res { display: flex; align-items: center; gap: 22px; }
+html body .op-res-nota { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; min-width: 124px; }
+html body .op-res-nota b { font-size: 3rem; line-height: 1; font-weight: 800; letter-spacing: -.03em; color: var(--sl-text); font-variant-numeric: tabular-nums; }
+html body .op-res-nota small { font-size: .8rem; color: var(--sl-muted); }
+html body .op-barras { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+html body .op-barra { display: grid; grid-template-columns: 12px 1fr 26px; align-items: center; gap: 10px; font-size: .8rem; color: var(--sl-muted); font-variant-numeric: tabular-nums; }
+html body .op-barra span { font-weight: 600; color: var(--sl-text-2); text-align: center; }
+html body .op-barra i { height: 8px; border-radius: 999px; background: linear-gradient(90deg, var(--op-amber) var(--p), var(--sl-hover) var(--p)); }
+html body .op-barra em { font-style: normal; text-align: right; }
+/* formulario */
+html body .op-form-cab { display: flex; flex-direction: column; gap: 3px; }
+html body .op-form-cab b { font-size: 1.02rem; font-weight: 700; color: var(--sl-text); letter-spacing: -.01em; }
+html body .op-form-cab span { font-size: .84rem; line-height: 1.45; color: var(--sl-muted); }
+html body .op-form-rot { margin-top: 4px; font-size: .72rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--sl-muted); }
+html body .stApp .st-key-op_estrellas button [data-testid="stIconMaterial"] { font-size: 1.9rem !important; }
+html body .stApp .st-key-op_estrellas button { padding: 2px !important; }
+html body .stApp .st-key-op_estrellas button[aria-checked="true"] [data-testid="stIconMaterial"],
+html body .stApp .st-key-op_estrellas button:has(~ button[aria-checked="true"]) [data-testid="stIconMaterial"] { color: var(--op-amber) !important; }
+html body .stApp .st-key-op_texto textarea { font-size: .9rem !important; line-height: 1.5 !important; }
+html body .op-confirma { margin: 0 0 8px; font-size: .86rem; line-height: 1.45; color: var(--sl-text-2); }
+/* lista */
+html body .stApp .st-key-op_barra_lista { flex-wrap: wrap !important; justify-content: space-between !important; margin-bottom: 4px; }
+html body .stApp .st-key-op_barra_lista > * { width: auto !important; flex: 0 0 auto !important; }
+html body .stApp .st-key-op_barra_lista .st-key-op_orden { min-width: 180px !important; }
+html body .stApp [class*="st-key-op_it_"] { align-items: flex-start !important; flex-wrap: nowrap !important; background: var(--sl-surface);
+  border: 1px solid var(--sl-border); border-radius: 14px; box-shadow: var(--sl-shadow); padding: 16px 16px 16px 18px; margin-bottom: 10px;
+  transition: border-color .15s ease; }
+html body .stApp [class*="st-key-op_it_"]:hover { border-color: var(--sl-border-strong); }
+html body .stApp [class*="st-key-op_it_"] > [data-testid="stElementContainer"]:first-child { flex: 1 1 auto !important; min-width: 0 !important; width: auto !important; }
+html body .stApp [class*="st-key-op_it_"] > :not(:first-child) { flex: 0 0 auto !important; width: auto !important; }
+html body .op-item { display: flex; gap: 14px; min-width: 0; }
+html body .op-av { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: .82rem; font-weight: 700;
+  color: hsl(var(--h) 55% 32%); background: hsl(var(--h) 70% 92%); letter-spacing: .02em; }
+html[data-sl-tema="oscuro"] body .op-av { color: hsl(var(--h) 80% 82%); background: hsl(var(--h) 35% 24%); }
+html body .op-cuerpo { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
+html body .op-cab { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+html body .op-cab b { font-size: .95rem; font-weight: 650; color: var(--sl-text); }
+html body .op-cab small { font-size: .78rem; color: var(--sl-muted); }
+html body .op-tag { font-size: .68rem; font-weight: 700; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; }
+html body .op-tag.es-tuya { color: var(--sl-accent); background: var(--sl-accent-soft); }
+html body .op-cuerpo p { margin: 0; font-size: .9rem; line-height: 1.55; color: var(--sl-text-2); overflow-wrap: anywhere; }
+html body .op-mail { font-size: .74rem; color: var(--sl-faint); }
+html body .stApp [class*="st-key-op_del_"] button { height: 32px !important; min-height: 32px !important; padding: 0 10px !important; border-radius: 9px !important;
+  font-size: .8rem !important; color: var(--sl-loss) !important; background: transparent !important; border: 1px solid var(--sl-border) !important; box-shadow: none !important; }
+html body .stApp [class*="st-key-op_del_"] button:hover { background: var(--sl-loss-soft) !important; border-color: var(--sl-loss) !important; }
+html body .stApp [class*="st-key-op_del_"] button :is(p, span) { color: inherit !important; -webkit-text-fill-color: inherit !important; }
+html body .stApp [class*="st-key-op_del_"] button > div > div[aria-hidden="true"] { display: none !important; }
+html body .stApp .st-key-op_borrar_mia button { color: var(--sl-muted) !important; }
+/* «Sí, eliminar»: rojo, porque borra para siempre (va en el panel del popover, fuera de la tarjeta) */
+html:root body [class*="st-key-op_si_"] .stButton > button[kind] {
+  background: #DC2626 !important; background-image: none !important; border-color: #DC2626 !important; box-shadow: none !important;
+  color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; }
+html:root body [class*="st-key-op_si_"] .stButton > button[kind]:hover { background: #B91C1C !important; border-color: #B91C1C !important; }
+html:root body [class*="st-key-op_si_"] .stButton > button[kind] :is(p, span) { color: inherit !important; -webkit-text-fill-color: inherit !important; }
+html body .op-vacio { padding: 36px 24px; text-align: center; font-size: .9rem; color: var(--sl-muted); background: var(--sl-surface);
+  border: 1px dashed var(--sl-border-strong); border-radius: 14px; }
+html body .op-admin { margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; font-size: .84rem; line-height: 1.45; color: var(--sl-warn);
+  background: var(--sl-warn-soft); border: 1px solid color-mix(in srgb, var(--sl-warn) 30%, transparent); }
+html body .op-admin b { font-weight: 700; }
+@media (max-width: 640px) {
+  html body .op-res { gap: 16px; }
+  html body .op-res-nota { min-width: 100px; }
+  html body .op-res-nota b { font-size: 2.4rem; }
+  html body .op-est.es-grande { width: 100px; height: 20px; -webkit-mask-size: 20px 20px; mask-size: 20px 20px; }
+  /* «Eliminar» solo con el ícono */
+  html body .stApp [class*="st-key-op_del_"] button [data-testid="stMarkdownContainer"] { display: none !important; }
+}
+
 /* ═════════ Barra superior: lupa, cuenta y menú ☰ a la derecha (el deporte se elige en cada página) ═════════
    Los tres botones son cuadrados de 40 px con la misma superficie que las tarjetas (--sl-surface / --sl-border),
    así funcionan en claro y en oscuro sin reglas aparte. */
