@@ -1223,22 +1223,22 @@ html body .stApp .fv-cab h1 { margin: 0 0 4px !important; padding: 0 !important;
 html body .stApp .fv-cab p { margin: 0 0 6px; font-size: .92rem; color: var(--sl-muted); max-width: 640px; }
 
 /* pestañas de deporte: texto con subrayado, sin cápsulas */
-html body .stApp .st-key-fv_dep [role="radiogroup"] { display: flex !important; gap: 28px !important; padding: 0 !important; background: none !important;
+html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep) [role="radiogroup"] { display: flex !important; gap: 28px !important; padding: 0 !important; background: none !important;
   border: 0 !important; border-bottom: 1px solid var(--sl-border) !important; border-radius: 0 !important; box-shadow: none !important; width: 100%; }
-html body .stApp .st-key-fv_dep [role="radiogroup"] > button { position: relative; display: inline-flex !important; align-items: center !important; gap: 8px !important;
+html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep) [role="radiogroup"] > button { position: relative; display: inline-flex !important; align-items: center !important; gap: 8px !important;
   height: 44px !important; min-height: 44px !important; padding: 0 2px !important; margin: 0 0 -1px !important; border: 0 !important; border-radius: 0 !important;
   background: none !important; box-shadow: none !important; color: var(--sl-muted) !important; transition: color .15s ease !important; }
-html body .stApp .st-key-fv_dep [role="radiogroup"] > button :is(p, span, div) { color: inherit !important; -webkit-text-fill-color: inherit !important;
+html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep) [role="radiogroup"] > button :is(p, span, div) { color: inherit !important; -webkit-text-fill-color: inherit !important;
   font-size: .95rem !important; font-weight: 600 !important; margin: 0 !important; }
-html body .stApp .st-key-fv_dep [role="radiogroup"] > button::before { content: ""; width: 17px; height: 17px; flex: none; background: currentColor;
+html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep) [role="radiogroup"] > button::before { content: ""; width: 17px; height: 17px; flex: none; background: currentColor;
   -webkit-mask: var(--fv-ico) center / contain no-repeat; mask: var(--fv-ico) center / contain no-repeat; }
-html body .stApp .st-key-fv_dep [role="radiogroup"] > button:nth-child(1) { --fv-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5l3.8 2.8-1.4 4.4H9.6l-1.4-4.4z'/%3E%3Cpath d='M12 3v4.5M15.8 10.3l4.4-1.6M14.4 14.7l2.7 3.9M9.6 14.7l-2.7 3.9M8.2 10.3L3.8 8.7'/%3E%3C/svg%3E"); }
-html body .stApp .st-key-fv_dep [role="radiogroup"] > button:nth-child(2) { --fv-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M3 12h18M12 3v18M5.7 5.7c3.4 3.4 3.4 9.2 0 12.6M18.3 5.7c-3.4 3.4-3.4 9.2 0 12.6'/%3E%3C/svg%3E"); }
-html body .stApp .st-key-fv_dep [role="radiogroup"] > button:nth-child(3) { --fv-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M5.6 5.6a9 9 0 0 1 0 12.8M18.4 5.6a9 9 0 0 0 0 12.8'/%3E%3C/svg%3E"); }
-html body .stApp .st-key-fv_dep [role="radiogroup"] > button:hover { color: var(--sl-text) !important; background: none !important; }
-html body .stApp .st-key-fv_dep [role="radiogroup"] > button:is([aria-checked="true"], [data-selected="true"]) { color: var(--sl-text) !important;
+html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep) [role="radiogroup"] > button:nth-child(1) { --fv-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5l3.8 2.8-1.4 4.4H9.6l-1.4-4.4z'/%3E%3Cpath d='M12 3v4.5M15.8 10.3l4.4-1.6M14.4 14.7l2.7 3.9M9.6 14.7l-2.7 3.9M8.2 10.3L3.8 8.7'/%3E%3C/svg%3E"); }
+html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep) [role="radiogroup"] > button:nth-child(2) { --fv-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M3 12h18M12 3v18M5.7 5.7c3.4 3.4 3.4 9.2 0 12.6M18.3 5.7c-3.4 3.4-3.4 9.2 0 12.6'/%3E%3C/svg%3E"); }
+html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep) [role="radiogroup"] > button:nth-child(3) { --fv-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M5.6 5.6a9 9 0 0 1 0 12.8M18.4 5.6a9 9 0 0 0 0 12.8'/%3E%3C/svg%3E"); }
+html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep) [role="radiogroup"] > button:hover { color: var(--sl-text) !important; background: none !important; }
+html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep) [role="radiogroup"] > button:is([aria-checked="true"], [data-selected="true"]) { color: var(--sl-text) !important;
   box-shadow: inset 0 -2px 0 var(--sl-text) !important; background: none !important; }
-html body .stApp .st-key-fv_dep [role="radiogroup"] > button::after { content: none !important; display: none !important; }
+html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep) [role="radiogroup"] > button::after { content: none !important; display: none !important; }
 
 /* buscador */
 html body .stApp .st-key-fv_q [data-testid="stTextInputRootElement"] { height: 50px !important; border-radius: 12px !important; border: 1px solid var(--sl-border-strong) !important;
@@ -1248,9 +1248,9 @@ html body .stApp .st-key-fv_q input { font-size: .98rem !important; color: var(-
 html body .stApp .st-key-fv_q [data-testid="stTextInputIcon"] [data-testid="stIconMaterial"] { color: var(--sl-muted) !important; font-size: 1.3rem !important; }
 
 /* tarjetas: resultados y «Siguiendo» */
-html body .stApp :is(.st-key-fv_resultados, .st-key-fv_panel) { background: var(--sl-surface); border: 1px solid var(--sl-border); border-radius: 14px;
+html body .stApp :is(.st-key-fv_resultados, .st-key-fv_panel, .st-key-cal_lista, .st-key-cal_panel) { background: var(--sl-surface); border: 1px solid var(--sl-border); border-radius: 14px;
   padding: 6px 0 8px; gap: 0 !important; box-shadow: none; }
-html body .stApp :is(.st-key-fv_resultados, .st-key-fv_panel) [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
+html body .stApp :is(.st-key-fv_resultados, .st-key-fv_panel, .st-key-cal_lista, .st-key-cal_panel) [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
 html body .fv-rotulo { padding: 12px 18px 8px; font-size: .72rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--sl-muted); }
 html body .fv-nota { margin: 0; padding: 10px 18px 12px; font-size: .84rem; line-height: 1.5; color: var(--sl-muted); }
 html body .fv-nota.fv-error { color: var(--sl-loss); }
@@ -1298,6 +1298,135 @@ html body .stApp :is([class*="st-key-fv_no_"], [class*="st-key-fv_si_"]) .stButt
 html body .stApp :is([class*="st-key-fv_no_"], [class*="st-key-fv_si_"]) .stButton > button:focus-visible { outline: 2px solid var(--sl-text-2) !important; outline-offset: 1px; }
 @keyframes fv-estrella { 0% { transform: scale(.6); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { html body .stApp [class*="st-key-fv_si_"] .stButton > button::before { animation: none; } }
+
+/* ═════════ Calendario (calendario.py): semana, tira de días, ligas, partidos del día y «De tus favoritos» ═════════
+   Mismo lenguaje que Favoritos (pestañas, tarjetas y textos de arriba): superficies, líneas finas y escudos reales.
+   El ámbar marca solo lo que sigues; el índigo, el día elegido. Todo con variables --sl-*: vale en claro y en oscuro. */
+html body .stApp .st-key-cal_nav { flex-wrap: nowrap !important; gap: 6px !important; margin-top: 4px; }
+html body .stApp .st-key-cal_nav > [data-testid="stElementContainer"] { width: auto !important; flex: 0 0 auto !important; }
+html body .stApp .st-key-cal_nav > [data-testid="stElementContainer"]:has(.cal-rango) { flex: 1 1 auto !important; min-width: 0 !important; }
+html body .cal-rango { font-size: 1.02rem; font-weight: 650; color: var(--sl-text); letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body .stApp :is(.st-key-cal_prev, .st-key-cal_next, .st-key-cal_hoy) .stButton > button { height: 36px !important; min-height: 36px !important;
+  border-radius: 10px !important; box-shadow: none !important; }
+html body .stApp :is(.st-key-cal_prev, .st-key-cal_next) .stButton > button { width: 36px !important; min-width: 36px !important; padding: 0 !important; }
+html body .stApp :is(.st-key-cal_prev, .st-key-cal_next) .stButton > button [data-testid="stMarkdownContainer"] {
+  position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+html body .stApp .st-key-cal_hoy .stButton > button { padding: 0 14px !important; }
+html body .stApp .st-key-cal_hoy .stButton > button p { font-size: .86rem !important; font-weight: 600 !important; }
+
+/* tira de días: «lun / 30 / 12» en cada casilla; ★ arriba a la derecha si juega algo que sigues */
+html body .stApp [class*="st-key-cal_dia_"], html body .stApp [class*="st-key-cal_dia_"] [data-testid="stButtonGroup"] { width: 100% !important; }
+html body .stApp [class*="st-key-cal_dia_"] [role="radiogroup"] { display: flex !important; flex-wrap: nowrap !important; gap: 6px !important;
+  width: 100% !important; max-width: 100% !important; padding: 0 !important; background: none !important; border: 0 !important;
+  box-shadow: none !important; overflow-x: auto; scrollbar-width: none; }
+html body .stApp [class*="st-key-cal_dia_"] [role="radiogroup"] > button { position: relative; flex: 1 1 0 !important; min-width: 48px !important;
+  height: auto !important; min-height: 0 !important; padding: 9px 2px 8px !important; margin: 0 !important; border-radius: 12px !important;
+  border: 1px solid var(--sl-border) !important; background: var(--sl-surface) !important; box-shadow: none !important;
+  transition: border-color .12s ease, background-color .12s ease !important; }
+html body .stApp [class*="st-key-cal_dia_"] [role="radiogroup"] > button:hover { border-color: var(--sl-border-strong) !important; background: var(--sl-hover) !important; }
+html body .stApp [class*="st-key-cal_dia_"] [role="radiogroup"] > button p { display: flex !important; flex-direction: column; align-items: center; gap: 1px;
+  margin: 0 !important; font-size: .66rem !important; font-weight: 600 !important; letter-spacing: .08em; text-transform: uppercase;
+  line-height: 1.25 !important; color: var(--sl-muted) !important; -webkit-text-fill-color: var(--sl-muted) !important; }
+html body .stApp [class*="st-key-cal_dia_"] [role="radiogroup"] > button strong { font-size: 1.22rem; font-weight: 700; letter-spacing: -.02em;
+  text-transform: none; color: var(--sl-text) !important; -webkit-text-fill-color: var(--sl-text) !important; font-variant-numeric: tabular-nums; }
+html body .stApp [class*="st-key-cal_dia_"] [role="radiogroup"] > button em { font-style: normal; font-size: .7rem; font-weight: 500; letter-spacing: 0;
+  color: var(--sl-faint) !important; -webkit-text-fill-color: var(--sl-faint) !important; font-variant-numeric: tabular-nums; }
+html body .stApp [class*="st-key-cal_dia_"] [role="radiogroup"] { padding: 7px 7px 1px 0 !important; }   /* sitio para la insignia ★ */
+html body .stApp [class*="st-key-cal_dia_"] [role="radiogroup"] > button { overflow: visible !important; }
+html body .stApp [class*="st-key-cal_dia_"] [role="radiogroup"] > button code { position: absolute; top: -7px; right: -7px; width: 18px; height: 18px;
+  display: grid; place-items: center; padding: 0 !important; border: 0 !important; border-radius: 50%; background: #F2B705 !important;
+  box-shadow: 0 0 0 2px var(--sl-bg); font-family: inherit !important; font-size: .6rem !important; line-height: 1;
+  color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; }
+html body .stApp [class*="st-key-cal_dia_"] [role="radiogroup"] > button:is([aria-checked="true"], [data-selected="true"]) {
+  background: var(--sl-accent-soft) !important; border-color: var(--sl-accent) !important; box-shadow: inset 0 0 0 1px var(--sl-accent) !important; }
+html body .stApp [class*="st-key-cal_dia_"] [role="radiogroup"] > button:is([aria-checked="true"], [data-selected="true"]) :is(p, strong) {
+  color: var(--sl-accent) !important; -webkit-text-fill-color: var(--sl-accent) !important; }
+html body .stApp [class*="st-key-cal_dia_"] [role="radiogroup"] > button::after { content: none !important; display: none !important; }
+
+/* ligas de la semana */
+html body .stApp .st-key-cal_liga [data-testid="stButtonGroup"] { flex-wrap: wrap; gap: 6px; }
+html body .stApp .st-key-cal_liga [data-testid="stButtonGroup"] button { min-height: 30px !important; height: 30px !important; padding: 0 12px !important;
+  border-radius: 999px !important; }
+html body .stApp .st-key-cal_liga [data-testid="stButtonGroup"] button p { font-size: .8rem !important; font-weight: 550 !important; }
+
+/* partidos del día, agrupados por liga o torneo */
+html body .cal-dia-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 18px 2px; }
+html body .cal-dia-cab b { font-size: 1.02rem; font-weight: 700; color: var(--sl-text); letter-spacing: -.01em; }
+html body .cal-dia-cab span { font-size: .82rem; font-weight: 600; color: var(--sl-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+html body .cal-grupo { display: flex; align-items: center; gap: 8px; padding: 16px 18px 6px; font-size: .72rem; font-weight: 600; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--sl-muted); }
+html body .cal-grupo img { flex: none; width: 18px; height: 18px; object-fit: contain; }
+html body .cal-grupo i { font-style: normal; font-variant-numeric: tabular-nums; color: var(--sl-faint); }
+html body .cal-grupo::after { content: ""; flex: 1; height: 1px; background: var(--sl-border); }
+html body .cal-tour { flex: none; padding: 1px 6px; border-radius: 5px; font-size: .62rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--sl-text-2); background: var(--sl-hover); border: 1px solid var(--sl-border); }
+html body .cal-p { position: relative; display: flex; align-items: center; gap: 14px; padding: 9px 18px; border-top: 1px solid var(--sl-border);
+  transition: background-color .12s ease; }
+html body .cal-p:hover { background: var(--sl-hover); }
+html body .cal-p.es-fav { background: linear-gradient(90deg, rgba(242, 183, 5, .11), transparent 60%); }
+html body .cal-p.es-fav::before { content: ""; position: absolute; left: 0; top: 7px; bottom: 7px; width: 3px; border-radius: 0 3px 3px 0; background: #F2B705; }
+html body .cal-h { flex: none; width: 60px; display: flex; flex-direction: column; gap: 2px; font-size: .84rem; font-weight: 600; line-height: 1.2;
+  color: var(--sl-text-2); font-variant-numeric: tabular-nums; }
+html body .cal-h small { font-size: .68rem; font-weight: 500; color: var(--sl-muted); }
+html body .cal-p.es-vivo .cal-h { color: var(--sl-live); }
+html body .cal-p.es-final .cal-h { color: var(--sl-muted); font-weight: 500; }
+html body .cal-sinhora { font-size: .68rem; font-weight: 500; color: var(--sl-muted); }
+html body .cal-largo { font-size: .7rem; font-weight: 600; letter-spacing: -.01em; }
+html body .cal-eqs { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+html body .cal-eq { display: flex; align-items: center; gap: 10px; min-width: 0; }
+html body .cal-eq b { min-width: 0; font-size: .9rem; font-weight: 550; color: var(--sl-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body .cal-eq.gana b { font-weight: 700; }
+html body .cal-eq.pierde b { color: var(--sl-muted); }
+html body .cal-eq em { flex: none; font-style: normal; font-size: .78rem; color: #F2B705; }
+html body .cal-img { flex: none; width: 22px; height: 22px; display: grid; place-items: center; }
+html body .cal-img img { width: 22px; height: 22px; object-fit: contain; }
+html body .cal-img > span { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: .56rem; font-weight: 700;
+  color: var(--sl-muted); background: var(--sl-surface-2); border: 1px solid var(--sl-border); }
+html body .cal-img.es-bandera img { width: 20px; height: 14px; object-fit: cover; border-radius: 2px; box-shadow: 0 0 0 1px var(--sl-border); }
+html body .cal-sc { flex: none; margin-left: auto; display: flex; gap: 10px; }
+html body .cal-sc i { min-width: 12px; font-style: normal; text-align: right; font-size: .92rem; font-weight: 700; color: var(--sl-text); font-variant-numeric: tabular-nums; }
+html body .cal-sc sup { margin-left: 1px; font-size: .6rem; font-weight: 600; color: var(--sl-muted); }
+html body .cal-eq.pierde .cal-sc i { color: var(--sl-muted); font-weight: 600; }
+html body .cal-p.es-vivo .cal-sc i { color: var(--sl-live); }
+html body .cal-nota { margin: 0; padding: 9px 18px 12px; font-size: .84rem; color: var(--sl-muted); border-top: 1px solid var(--sl-border); }
+html body .cal-vacio { display: flex; flex-direction: column; gap: 4px; padding: 26px 18px 24px; text-align: center; border-top: 1px solid var(--sl-border); margin-top: 10px; }
+html body .cal-vacio b { font-size: .95rem; font-weight: 600; color: var(--sl-text); }
+html body .cal-vacio span { font-size: .84rem; color: var(--sl-muted); }
+html body .cal-torneo { display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-top: 1px solid var(--sl-border); }
+html body .cal-torneo b { flex: 1; min-width: 0; font-size: .9rem; font-weight: 600; color: var(--sl-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body .cal-torneo small { flex: none; font-size: .8rem; color: var(--sl-muted); font-variant-numeric: tabular-nums; }
+
+/* «De tus favoritos»: fecha en una casilla, partido, hora y liga, a quién sigues ahí y la flecha que salta a ese día */
+html body .stApp [class*="st-key-cal_fv_"] { flex-wrap: nowrap !important; align-items: center !important; gap: 6px !important;
+  padding: 8px 8px 8px 16px; border-top: 1px solid var(--sl-border); transition: background-color .12s ease; }
+html body .stApp [class*="st-key-cal_fv_"]:hover { background: var(--sl-hover); }
+html body .stApp [class*="st-key-cal_fv_"] > [data-testid="stElementContainer"]:first-child { flex: 1 1 auto !important; min-width: 0 !important; width: auto !important; }
+html body .stApp [class*="st-key-cal_fv_"] > [data-testid="stElementContainer"]:last-child { flex: 0 0 auto !important; width: auto !important; }
+html body .cal-fv { display: flex; align-items: center; gap: 12px; min-width: 0; }
+html body .cal-fv-dia { flex: none; width: 42px; padding: 4px 0 5px; border-radius: 10px; display: flex; flex-direction: column; align-items: center;
+  line-height: 1.15; background: var(--sl-surface-2); border: 1px solid var(--sl-border); }
+html body .cal-fv-dia small { font-size: .58rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--sl-muted); }
+html body .cal-fv-dia b { font-size: 1.02rem; font-weight: 700; color: var(--sl-text); font-variant-numeric: tabular-nums; }
+html body .cal-fv-dia.es-hoy { background: var(--sl-accent-soft); border-color: var(--sl-accent-line); }
+html body .cal-fv-dia.es-hoy :is(small, b) { color: var(--sl-accent); }
+html body .cal-fv-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+html body .cal-fv-txt b { font-size: .88rem; font-weight: 600; color: var(--sl-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body .cal-fv-txt b i { margin: 0 2px; font-style: normal; font-weight: 500; color: var(--sl-faint); }
+html body .cal-fv-txt small { font-size: .76rem; color: var(--sl-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body .cal-fv-txt small.cal-fv-por { color: var(--sl-warn); font-weight: 500; }
+html body .cal-fv-vivo { color: var(--sl-live); font-weight: 600; }
+html body .stApp [class*="st-key-cal_ver_"] .stButton > button { width: 34px !important; height: 34px !important; min-height: 34px !important; padding: 0 !important;
+  border-radius: 50% !important; border: 0 !important; background: transparent !important; box-shadow: none !important; color: var(--sl-muted) !important; }
+html body .stApp [class*="st-key-cal_ver_"] .stButton > button:hover { background: var(--sl-hover) !important; color: var(--sl-text) !important; }
+html body .stApp [class*="st-key-cal_ver_"] .stButton > button [data-testid="stMarkdownContainer"] {
+  position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+html body .stApp .st-key-cal_ir_fav { padding: 0 18px 12px; }
+@media (max-width: 640px) {
+  html body .stApp [class*="st-key-cal_dia_"] [role="radiogroup"] { gap: 4px !important; }
+  html body .stApp [class*="st-key-cal_dia_"] [role="radiogroup"] > button { min-width: 42px !important; padding: 8px 0 7px !important; border-radius: 10px !important; }
+  html body .cal-p { gap: 10px; padding: 9px 12px; }
+  html body .cal-h { width: 50px; }
+}
 
 /* ═════════ Barra superior: deporte a la izquierda; lupa, cuenta y menú ☰ a la derecha ═════════
    Los tres botones son cuadrados de 40 px con la misma superficie que las tarjetas (--sl-surface / --sl-border),

@@ -10,6 +10,7 @@ Este archivo solo arma el menú y enruta a cada página:
   tennis_lineas.py  sección de tenis (líneas de jugadores)
   pulido.py      identidad visual ScoreLine (navegación en tres niveles)
   favoritos_pagina.py  página Favoritos (buscar y seguir)  alertas.py    avisos de favoritos
+  calendario.py  página Calendario (partidos por día de fútbol, NBA y tenis ATP/WTA, con tus favoritos)
   favoritos.py / favoritos_datos.py   favoritos globales y sus datos
   tema.py        tema claro y sobrio (capa de estilo final)
   modo_tema.py   interruptor de modo oscuro/claro del menú ☰ de la barra superior
@@ -38,6 +39,7 @@ import anuncios  # noqa: E402
 import analizador  # noqa: E402
 import auth  # noqa: E402
 import bienvenida  # noqa: E402
+import calendario  # noqa: E402
 import carga  # noqa: E402
 import chatbot_ai  # noqa: E402
 import pronostico_partido  # noqa: E402
@@ -76,6 +78,7 @@ TENIS = "🎾 Tenis"
 ANALIZADOR = "📈 Analizador"   # ya no está en el menú (lo abre el buscador con equipos y jugadores NBA)
 RACHAS = "🔥 Rachas"
 FAVORITOS = "★ Favoritos"
+CALENDARIO = "📅 Calendario"
 DEPORTES = ["NBA", "Fútbol", "Tenis"]          # selector global de la barra superior
 if st.session_state.get("sl_deporte") not in DEPORTES:   # valor inicial del selector (sin default= en el widget)
     st.session_state["sl_deporte"] = "NBA"
@@ -89,6 +92,7 @@ for _nombre, _desc in DESCRIPCIONES.items():
         SECCIONES[ANALIZADOR] = "Elige equipo, mercado y línea y mira cuántas veces se cumplió."
         SECCIONES[EXPECTED] = "Mejores proyecciones, aciertos verificados y rachas activas."
         SECCIONES[FAVORITOS] = "Tus equipos y jugadores guardados."
+        SECCIONES[CALENDARIO] = "Partidos por día de las ligas más populares, la NBA y el tenis ATP/WTA."
     if _nombre == FUTBOL:
         SECCIONES[TENIS] = "Líneas ATP/WTA: games, tie-breaks, superficie y desgaste físico."
 
@@ -254,6 +258,17 @@ def pagina_favoritos():
     favoritos_pagina.render()
 
 
+def _abrir_favoritos(deporte):
+    """«Ir a Favoritos» del Calendario: abre Favoritos en el mismo deporte."""
+    st.session_state["fv_dep"] = deporte
+    st.session_state["seccion"] = FAVORITOS
+
+
+def pagina_calendario():
+    """Calendario por día: fútbol (ligas populares), NBA y tenis ATP/WTA, con lo que sigues destacado (calendario.py)."""
+    calendario.render(ir_a_favoritos=_abrir_favoritos)
+
+
 _ETIQUETAS_MENU = {
     INICIO: "Inicio",
     VIVO: "En vivo",
@@ -261,13 +276,14 @@ _ETIQUETAS_MENU = {
     ANALIZADOR: "Analizador",
     EXPECTED: "Destacadas",
     FAVORITOS: "Favoritos",
+    CALENDARIO: "Calendario",
     NBA: "NBA",
     FUTBOL: "Fútbol",
     TENIS: "Tenis",
 }
-# Cinco destinos. Las herramientas propias de cada deporte (próximos, planteles, calendario, combinadas…) siguen
-# disponibles en «Más herramientas», que abre la del deporte elegido en la barra superior.
-_SECCIONES_NAV = [INICIO, VIVO, RACHAS, EXPECTED, FAVORITOS]
+# Seis destinos. Las herramientas propias de cada deporte (próximos, planteles, combinadas…) siguen disponibles en
+# «Más herramientas», que abre la del deporte elegido en la barra superior.
+_SECCIONES_NAV = [INICIO, VIVO, RACHAS, EXPECTED, FAVORITOS, CALENDARIO]
 _HERRAMIENTAS = {"NBA": NBA, "Fútbol": FUTBOL, "Tenis": TENIS}
 
 
@@ -404,7 +420,7 @@ _marca_sidebar()
 
 # Si quedó guardada una sección que ya no existe, se vuelve al inicio.
 _MAP_QUERY = {"inicio": INICIO, "vivo": VIVO, "analizador": RACHAS, "rachas": RACHAS, "expected": EXPECTED, "destacadas": EXPECTED,
-              "favoritos": FAVORITOS, "nba": NBA, "futbol": FUTBOL, "tenis": TENIS, "diag": DIAGNOSTICO}
+              "favoritos": FAVORITOS, "calendario": CALENDARIO, "nba": NBA, "futbol": FUTBOL, "tenis": TENIS, "diag": DIAGNOSTICO}
 _q_sec = str(st.query_params.get("sec", "") or "").lower()
 _q_partido = str(st.query_params.get("partido", "") or "").strip()
 if _q_sec in _MAP_QUERY:
@@ -426,6 +442,7 @@ _ICONS_NAV = {
     RACHAS:   "rachas",
     EXPECTED: "top-expected",
     FAVORITOS: "favoritos",
+    CALENDARIO: "calendario",
     NBA:      "nba",
     FUTBOL:   "futbol",
     TENIS:    "tenis",
@@ -480,7 +497,8 @@ st.sidebar.markdown(
 )
 
 # Tenis usa los colores de Fútbol (verde), porque diseno.py y efectos.py solo conocen las secciones de secciones.py.
-estilo = FUTBOL if seccion == TENIS else (INICIO if seccion in (EXPECTED, ANALIZADOR, RACHAS, FAVORITOS) else seccion)
+estilo = FUTBOL if seccion == TENIS else (INICIO if seccion in (EXPECTED, ANALIZADOR, RACHAS, FAVORITOS, CALENDARIO)
+                                          else seccion)
 diseno.aplicar_estilos(list(DESCRIPCIONES).index(estilo))
 estilos.cargar("deporte")  # capa global «app deportiva» (css/deporte.css o la copia incluida en estilos.py)
 efectos.aplicar(estilo)  # colores por deporte + animaciones
@@ -505,6 +523,7 @@ _comp.html(
       "futbol": '<circle cx="12" cy="12" r="9"/><polygon points="12.00,8.70 15.14,10.98 13.94,14.67 10.06,14.67 8.86,10.98" fill="currentColor"/><path d="M12.00 8.70L12.00 3.00"/><path d="M15.14 10.98L20.56 9.22"/><path d="M13.94 14.67L17.29 19.28"/><path d="M10.06 14.67L6.71 19.28"/><path d="M8.86 10.98L3.44 9.22"/>',
       "analizador": '<path d="M4 20V11M10 20V5M16 20v-6M2 20h20"/>',
       "favoritos": '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+      "calendario": '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/>',
       "destacadas": '<path d="m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',
       "herramientas": '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
       "inicio": '<path d="M3.5 11.2L12 4l8.5 7.2"/><path d="M5.8 9.8V19a1 1 0 0 0 1 1h3.4v-5.2h3.6V20h3.4a1 1 0 0 0 1-1V9.8"/>',
@@ -536,6 +555,7 @@ _comp.html(
       "Rachas": "rachas",
       "Destacadas": "destacadas",
       "Favoritos": "favoritos",
+      "Calendario": "calendario",
       "Más herramientas de la NBA": "herramientas",
       "Más herramientas de Fútbol": "herramientas",
       "Más herramientas de Tenis": "herramientas",
@@ -657,7 +677,7 @@ if st.session_state.get(auth.MODAL_KEY, False):
 anuncios.banner_superior()   # espacio publicitario arriba de todo (solo plan gratis)
 _barra_superior(seccion)
 _est_marc = inicio.estado_marcadores()
-if seccion != FAVORITOS:   # en Favoritos no va la franja de partidos: la página es solo buscar y seguir
+if seccion not in (FAVORITOS, CALENDARIO):   # Favoritos y Calendario ya son listas de partidos/equipos: sin la franja
     franja.render(_partidos_ticker, ir_a_vivo=lambda: _ir_a(VIVO),   # partidos de hoy, bajo la barra superior
                   aviso=(f"Datos de hace {max(1, _est_marc['hace_min'])} min" if _est_marc["respaldo"] else ""),
                   preferidos=preferencias.deportes())
@@ -682,6 +702,7 @@ PAGINAS = {
     RACHAS: rachas.pagina,
     EXPECTED: expected.render,
     FAVORITOS: pagina_favoritos,
+    CALENDARIO: pagina_calendario,
     NBA: nba_panel.render,
     FUTBOL: football.render,
     TENIS: tennis_lineas.render,
