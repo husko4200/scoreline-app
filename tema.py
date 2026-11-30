@@ -18,6 +18,7 @@ import streamlit as st
 _CSS = """
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,600..800&display=swap');
 
 :root, .stApp {
   --sl-bg: #F7F7F8;
@@ -1211,29 +1212,53 @@ html body .sl-vh-kpis { padding-top: 12px; border-top: 1px dashed var(--sl-borde
 html body .sl-vh-kpis > div { margin-top: 0 !important; padding-top: 0 !important; border-top: 0 !important; }
 html body .stApp [class*="st-key-nba_panel_partido"] [data-testid="stExpander"] details { border-radius: 12px !important; background: var(--sl-surface) !important; }
 
-/* ═════════ Favoritos (favoritos_pagina.py): pestañas de deporte, buscador con estrellas y «Siguiendo» ═════════
-   Sobrio a propósito: tipografía, líneas finas y escudos reales; el único color es la estrella (ámbar). */
-html body .stApp .fv-cab h1 { margin: 0 0 4px !important; padding: 0 !important; font-size: 1.85rem !important; font-weight: 700 !important;
-  letter-spacing: -.025em !important; color: var(--sl-text) !important; }
-html body .stApp .fv-cab p { margin: 0 0 6px; font-size: .92rem; color: var(--sl-muted); max-width: 640px; }
+/* ═════════ Cabecera de página (cabecera_html): En vivo, Rachas, Favoritos y Calendario ═════════
+   El nombre de la página en Archivo expandido, con aire de rótulo de transmisión deportiva (sin cursivas ni degradados),
+   y una línea de descripción en Inter. Lo único llamativo es esa tipografía; el resto es sobrio. */
+html body .stApp .sl-cab { margin: 2px 0 16px; }
+html body .stApp [data-testid="stMain"] .sl-cab h1 { display: flex !important; align-items: center; gap: 14px; margin: 0 !important;
+  padding: 0 !important; border: 0 !important; background: none !important; animation: none !important; text-transform: none !important;
+  font-family: 'Archivo', var(--sl-font) !important; font-stretch: 118%; font-weight: 700 !important;
+  font-size: clamp(2rem, 1.5rem + 1.4vw, 2.65rem) !important; line-height: 1.04 !important; letter-spacing: -.03em !important;
+  color: var(--sl-text) !important; -webkit-text-fill-color: var(--sl-text) !important; }
+html body .stApp [data-testid="stMain"] .sl-cab h1::after { content: none !important; display: none !important; }
+html body .stApp .sl-cab h1 :is([data-testid="stHeaderActionElements"], a) { display: none !important; }
+html body .stApp [data-testid="stMain"] .sl-cab p { margin: 10px 0 0 !important; max-width: 62ch; font-size: .97rem !important;
+  line-height: 1.5 !important; font-weight: 400 !important; color: var(--sl-muted) !important; -webkit-text-fill-color: var(--sl-muted) !important; }
+/* En vivo: punto de directo fijo (marca la sección, no dice que haya partidos en juego). Streamlit envuelve el texto del
+   título en [data-heading-text]: el punto va dentro, así que esa envoltura alinea texto y punto. */
+html body .stApp .sl-cab h1 [data-heading-text] { display: inline-flex; align-items: center; gap: 16px; }
+html body .stApp .sl-cab-vivo { display: inline-block; flex: none; width: 11px; height: 11px; margin-top: .12em; border-radius: 50%;
+  background: var(--sl-live); box-shadow: 0 0 0 5px color-mix(in srgb, var(--sl-live) 18%, transparent); }
+@media (max-width: 640px) {
+  html body .stApp [data-testid="stMain"] .sl-cab h1 { font-stretch: 112%; }
+  html body .stApp [data-testid="stMain"] .sl-cab p { font-size: .92rem !important; }
+}
 
-/* pestañas de deporte: texto con subrayado, sin cápsulas */
-html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep, .st-key-vivo_dep, .st-key-herr_dep) [role="radiogroup"] { display: flex !important; gap: 28px !important; padding: 0 !important; background: none !important;
-  border: 0 !important; border-bottom: 1px solid var(--sl-border) !important; border-radius: 0 !important; box-shadow: none !important; width: 100%; }
-html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep, .st-key-vivo_dep, .st-key-herr_dep) [role="radiogroup"] > button { position: relative; display: inline-flex !important; align-items: center !important; gap: 8px !important;
+/* ═════════ Favoritos (favoritos_pagina.py): buscador con estrellas y «Siguiendo» ═════════
+   Sobrio a propósito: tipografía, líneas finas y escudos reales; el único color es la estrella (ámbar). */
+
+/* pestañas de deporte (Favoritos, Calendario, En vivo, Más herramientas y Rachas): texto con subrayado, sin cápsulas;
+   la línea fina recorre todo el ancho y separa la cabecera del contenido */
+html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep, .st-key-vivo_dep, .st-key-herr_dep, .st-key-rch_pag_dep), html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep, .st-key-vivo_dep, .st-key-herr_dep, .st-key-rch_pag_dep) [data-testid="stButtonGroup"] { width: 100% !important; }
+html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep, .st-key-vivo_dep, .st-key-herr_dep, .st-key-rch_pag_dep) [role="radiogroup"] > button:focus-visible { outline: 2px solid var(--sl-accent) !important;
+  outline-offset: 3px; border-radius: 4px !important; }
+html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep, .st-key-vivo_dep, .st-key-herr_dep, .st-key-rch_pag_dep) [role="radiogroup"] { display: flex !important; gap: 28px !important; padding: 0 !important; background: none !important;
+  border: 0 !important; border-bottom: 1px solid var(--sl-border) !important; border-radius: 0 !important; box-shadow: none !important; width: 100% !important; max-width: 100% !important; }
+html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep, .st-key-vivo_dep, .st-key-herr_dep, .st-key-rch_pag_dep) [role="radiogroup"] > button { position: relative; display: inline-flex !important; align-items: center !important; gap: 8px !important;
   height: 44px !important; min-height: 44px !important; padding: 0 2px !important; margin: 0 0 -1px !important; border: 0 !important; border-radius: 0 !important;
   background: none !important; box-shadow: none !important; color: var(--sl-muted) !important; transition: color .15s ease !important; }
-html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep, .st-key-vivo_dep, .st-key-herr_dep) [role="radiogroup"] > button :is(p, span, div) { color: inherit !important; -webkit-text-fill-color: inherit !important;
+html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep, .st-key-vivo_dep, .st-key-herr_dep, .st-key-rch_pag_dep) [role="radiogroup"] > button :is(p, span, div) { color: inherit !important; -webkit-text-fill-color: inherit !important;
   font-size: .95rem !important; font-weight: 600 !important; margin: 0 !important; }
-html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep, .st-key-vivo_dep, .st-key-herr_dep) [role="radiogroup"] > button::before { content: ""; width: 17px; height: 17px; flex: none; background: currentColor;
+html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep, .st-key-vivo_dep, .st-key-herr_dep, .st-key-rch_pag_dep) [role="radiogroup"] > button::before { content: ""; width: 17px; height: 17px; flex: none; background: currentColor;
   -webkit-mask: var(--fv-ico) center / contain no-repeat; mask: var(--fv-ico) center / contain no-repeat; }
-html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep, .st-key-vivo_dep, .st-key-herr_dep) [role="radiogroup"] > button:nth-child(1) { --fv-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5l3.8 2.8-1.4 4.4H9.6l-1.4-4.4z'/%3E%3Cpath d='M12 3v4.5M15.8 10.3l4.4-1.6M14.4 14.7l2.7 3.9M9.6 14.7l-2.7 3.9M8.2 10.3L3.8 8.7'/%3E%3C/svg%3E"); }
-html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep, .st-key-vivo_dep, .st-key-herr_dep) [role="radiogroup"] > button:nth-child(2) { --fv-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M3 12h18M12 3v18M5.7 5.7c3.4 3.4 3.4 9.2 0 12.6M18.3 5.7c-3.4 3.4-3.4 9.2 0 12.6'/%3E%3C/svg%3E"); }
-html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep, .st-key-vivo_dep, .st-key-herr_dep) [role="radiogroup"] > button:nth-child(3) { --fv-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M5.6 5.6a9 9 0 0 1 0 12.8M18.4 5.6a9 9 0 0 0 0 12.8'/%3E%3C/svg%3E"); }
-html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep, .st-key-vivo_dep, .st-key-herr_dep) [role="radiogroup"] > button:hover { color: var(--sl-text) !important; background: none !important; }
-html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep, .st-key-vivo_dep, .st-key-herr_dep) [role="radiogroup"] > button:is([aria-checked="true"], [data-selected="true"]) { color: var(--sl-text) !important;
+html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep, .st-key-vivo_dep, .st-key-herr_dep, .st-key-rch_pag_dep) [role="radiogroup"] > button:nth-child(1) { --fv-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5l3.8 2.8-1.4 4.4H9.6l-1.4-4.4z'/%3E%3Cpath d='M12 3v4.5M15.8 10.3l4.4-1.6M14.4 14.7l2.7 3.9M9.6 14.7l-2.7 3.9M8.2 10.3L3.8 8.7'/%3E%3C/svg%3E"); }
+html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep, .st-key-vivo_dep, .st-key-herr_dep, .st-key-rch_pag_dep) [role="radiogroup"] > button:nth-child(2) { --fv-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M3 12h18M12 3v18M5.7 5.7c3.4 3.4 3.4 9.2 0 12.6M18.3 5.7c-3.4 3.4-3.4 9.2 0 12.6'/%3E%3C/svg%3E"); }
+html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep, .st-key-vivo_dep, .st-key-herr_dep, .st-key-rch_pag_dep) [role="radiogroup"] > button:nth-child(3) { --fv-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M5.6 5.6a9 9 0 0 1 0 12.8M18.4 5.6a9 9 0 0 0 0 12.8'/%3E%3C/svg%3E"); }
+html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep, .st-key-vivo_dep, .st-key-herr_dep, .st-key-rch_pag_dep) [role="radiogroup"] > button:hover { color: var(--sl-text) !important; background: none !important; }
+html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep, .st-key-vivo_dep, .st-key-herr_dep, .st-key-rch_pag_dep) [role="radiogroup"] > button:is([aria-checked="true"], [data-selected="true"]) { color: var(--sl-text) !important;
   box-shadow: inset 0 -2px 0 var(--sl-text) !important; background: none !important; }
-html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep, .st-key-vivo_dep, .st-key-herr_dep) [role="radiogroup"] > button::after { content: none !important; display: none !important; }
+html body .stApp :is(.st-key-fv_dep, .st-key-cal_dep, .st-key-vivo_dep, .st-key-herr_dep, .st-key-rch_pag_dep) [role="radiogroup"] > button::after { content: none !important; display: none !important; }
 
 /* buscador */
 html body .stApp .st-key-fv_q [data-testid="stTextInputRootElement"] { height: 50px !important; border-radius: 12px !important; border: 1px solid var(--sl-border-strong) !important;
@@ -1556,6 +1581,15 @@ html body .sl-cuenta-cab span { font-size: .78rem; color: var(--sl-muted); }
 }
 </style>
 """
+
+
+def cabecera_html(titulo: str, descripcion: str = "", vivo: bool = False) -> str:
+    """Cabecera de página (En vivo, Rachas, Favoritos, Calendario): nombre en Archivo expandido y una línea de
+    descripción. `vivo` agrega el punto rojo de directo junto al nombre."""
+    from html import escape
+    punto = '<span class="sl-cab-vivo" aria-hidden="true"></span>' if vivo else ""
+    texto = f"<p>{escape(descripcion)}</p>" if descripcion else ""
+    return f'<div class="sl-cab"><h1>{escape(titulo)}{punto}</h1>{texto}</div>'
 
 
 def aplicar() -> None:

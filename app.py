@@ -259,13 +259,7 @@ def _pestanas_deporte(clave, actual, al_elegir=None):
 
 def pagina_vivo():
     """Marcadores en vivo de un deporte (pestañas Fútbol · NBA · Tenis); el panel se actualiza solo cada 30 s."""
-    st.markdown(
-        '<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding:2px 0 6px;">'
-        '<span style="font-size:1.35rem;font-weight:650;color:var(--sl-text);letter-spacing:-.015em;line-height:1.1;">Centro en vivo</span>'
-        f'<span style="font-size:.82rem;color:var(--sl-muted);">Marcadores y líneas, actualizados cada {_VIVO_CADA_SEG} segundos</span>'
-        '</div>',
-        unsafe_allow_html=True,
-    )
+    st.markdown(tema.cabecera_html("En vivo", vivo=True), unsafe_allow_html=True)
     deporte = _pestanas_deporte("vivo_dep", st.session_state.get("sl_deporte", "NBA"))
     paneles = {"NBA": nba.live_panel, "Fútbol": football.live_panel}
     if deporte not in paneles:

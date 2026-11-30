@@ -404,6 +404,7 @@ def _contenido() -> None:
 
 
 def render() -> None:
-    st.markdown('<div class="fv-cab"><h1>Favoritos</h1><p>Busca un equipo o un jugador y márcalo con la estrella. '
-                'Lo que sigues queda guardado y ordenado por deporte.</p></div>', unsafe_allow_html=True)
+    import tema
+    st.markdown(tema.cabecera_html("Favoritos", "Busca un equipo o un jugador y márcalo con la estrella. Lo que sigues "
+                                                "queda guardado y ordenado por deporte."), unsafe_allow_html=True)
     _contenido()

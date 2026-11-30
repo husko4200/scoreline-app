@@ -734,7 +734,8 @@ def _contenido(ir_a_favoritos=None) -> None:
 
 def render(ir_a_favoritos=None) -> None:
     """«ir_a_favoritos(deporte)»: lo llama el botón «Ir a Favoritos» (app.py cambia de sección)."""
-    st.markdown('<div class="fv-cab cal-cab"><h1>Calendario</h1><p>Los partidos de cada día en las ligas de fútbol más '
-                'populares, la NBA y los torneos ATP y WTA. Lo que sigues en Favoritos aparece destacado con ★.</p></div>',
+    import tema
+    st.markdown(tema.cabecera_html("Calendario", "Los partidos de cada día en las ligas de fútbol más populares, la NBA y "
+                                                 "los torneos ATP y WTA. Lo que sigues en Favoritos aparece con ★."),
                 unsafe_allow_html=True)
     _contenido(ir_a_favoritos)
