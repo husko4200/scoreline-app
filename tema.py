@@ -1368,6 +1368,8 @@ html body .stApp .st-key-sl_top_acc .st-key-sl_q:not(:focus-within):not(:has(inp
 html body [data-testid="stPopoverBody"]:has(:is(.sl-tema-sw, .sl-cuenta-cab, .sl-notif-cab)) { min-width: 250px !important; padding: 8px !important; border-radius: 14px !important;
   max-height: none !important; overflow: visible !important; }
 html body [data-testid="stPopoverBody"]:has(:is(.sl-tema-sw, .sl-cuenta-cab, .sl-notif-cab)) [data-testid="stVerticalBlock"] { gap: 2px !important; }
+/* Streamlit pone margin-bottom:-1rem a cada bloque de texto: la fila «Modo oscuro» se salía 7 px por debajo del panel */
+html body [data-testid="stPopoverBody"]:has(:is(.sl-tema-sw, .sl-cuenta-cab, .sl-notif-cab)) [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
 html:root body [data-testid="stPopoverBody"] .st-key-sl_top_ajustes .stButton > button[kind], html:root body .sl-menu-fila {
   display: flex !important; align-items: center !important; justify-content: flex-start !important; gap: 14px !important; width: 100% !important;
   min-height: 46px !important; padding: 0 12px !important; border-radius: 10px !important; border: 0 !important; box-shadow: none !important;
