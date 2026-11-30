@@ -110,3 +110,63 @@ def test_apuesta_ganador_con_cuota_1x2_y_el_rival():
     assert ap["hits"] == 10 and ap["n"] == 10 and ap["con_rival"]                          # 5 victorias + 5 derrotas del rival
     html = af.tarjeta_mejor(mejor, ap, {"liga": "eng.1", "mercado": "gana", "alcance": "equipo", "linea": None, "n": 8})
     assert "\n" not in html and "Gana A" in html and "5,00" in html and "DraftKings" in html
+
+
+def test_menu_cada_estadistica_con_mas_y_menos():
+    assert af.texto_menu("gana") == "Equipo ganador" and af.texto_menu("pierde") == "Equipo perdedor"
+    assert af.texto_menu("tarj_mas") == "Equipo con más tarjetas"
+    assert af.texto_menu("tarj_menos") == "Equipo con menos tarjetas"
+    for grupo, (mas, menos) in af.GRUPOS.items():
+        assert af.MERCADOS[mas]["sentido"] == "mas" and af.MERCADOS[menos]["sentido"] == "menos"
+        assert af.MERCADOS[mas]["est"] == af.MERCADOS[menos]["est"] and af.grupo_de(menos) == grupo
+    todos = set(af.SUELTOS) | {k for par in af.GRUPOS.values() for k in par}
+    assert todos == set(af.MERCADOS)                    # ninguna racha queda fuera del menú
+    assert af.PARTIDOS_OPCIONES == [5, 10, 15, 20, 25]
+
+
+def _eq(liga, ultima):
+    return {"eq": {"id": ultima}, "liga": liga, "rows": [{"fecha": "2026-01-01"}, {"fecha": ultima}]}
+
+
+def test_activos_saca_a_los_que_descendieron_pero_no_en_el_receso():
+    equipos = {"a": _eq("eng.1", "2026-11-29"), "b": _eq("eng.1", "2026-11-22"),
+               "baja": _eq("eng.1", "2026-05-24"),                 # última vez en la liga: la temporada pasada
+               "c": _eq("chi.1", "2026-05-20"), "d": _eq("chi.1", "2026-05-18")}   # liga en receso: siguen todos
+    assert set(af.activos(equipos)) == {"a", "b", "c", "d"}
+
+
+def test_tarjetas_desde_los_eventos_del_scoreboard():
+    st_eq = {"1": {"CO": 5.0}, "2": {}}
+    j = [{"displayName": "Jugador"}]
+    eventos = [{"team": {"id": "1"}, "yellowCard": True, "athletesInvolved": j},
+               {"team": {"id": "1"}, "yellowCard": True, "athletesInvolved": j},
+               {"team": {"id": "1"}, "yellowCard": True, "athletesInvolved": []},       # al cuerpo técnico: no cuenta
+               {"team": {"id": "2"}, "redCard": True, "yellowCard": True, "athletesInvolved": j},
+               {"team": {"id": "2"}, "scoringPlay": True, "athletesInvolved": j},
+               {"team": {"id": "9"}, "yellowCard": True, "athletesInvolved": j}]
+    af.tarjetas_de_eventos(eventos, st_eq)
+    assert st_eq == {"1": {"CO": 5.0, "AM": 2.0, "RO": 0.0}, "2": {"AM": 0.0, "RO": 1.0}}
+    sin = {"1": {}}
+    af.tarjetas_de_eventos(None, sin)          # sin lista de eventos: sin dato (se pedirá al resumen)
+    assert sin == {"1": {}}
+
+
+def _fila(eid, fecha, yo=None, rv=None):
+    return {"id": eid, "fecha": fecha, "rival": {"id": "x"}, "yo": dict(yo or {}), "rv": dict(rv or {})}
+
+
+def test_solo_se_piden_los_resumenes_que_faltan_y_los_recientes_primero(monkeypatch):
+    equipos = {"a": {"eq": {"id": "a"}, "liga": "eng.1",
+                     "rows": [_fila("1", "2026-10-01"), _fila("2", "2026-11-01", {"AM": 1, "RO": 0}, {"AM": 2, "RO": 0}),
+                              _fila("3", "2026-11-20")]},
+               "b": {"eq": {"id": "b"}, "liga": "esp.1", "rows": [_fila("4", "2026-11-25"), _fila("3", "2026-11-20")]}}
+    faltan = af.resumenes_faltantes(equipos, 3, "TA")
+    assert faltan == [("esp.1", "4"), ("eng.1", "3"), ("eng.1", "1")]   # el 2 ya tiene tarjetas; el 3 una sola vez
+    pedidos = []
+    monkeypatch.setattr(af, "_RES_MEM", {})
+    monkeypatch.setattr(af, "_guardar_res_disco", lambda: None)
+    monkeypatch.setattr(af, "MAX_RESUMENES", 2)
+    monkeypatch.setattr(af, "_resumen", lambda liga, e: pedidos.append(e) or {"a": {"AM": 3.0, "RO": 0.0}})
+    info = af.completar_resumenes(None, equipos, 3, "TA")
+    assert sorted(pedidos) == ["3", "4"] and info == {"faltaban": 3, "pedidos": 2, "pendientes": 1}
+    assert equipos["a"]["rows"][2]["yo"]["AM"] == 3.0 and equipos["a"]["rows"][1]["yo"]["AM"] == 1   # no se pisa

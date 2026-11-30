@@ -1,11 +1,16 @@
-"""Rachas › Fútbol › Analizar: busca en una liga la mejor racha del tipo que pida el usuario y la compara con la cuota
-de la casa para el próximo partido de ese equipo.
+"""Rachas › Fútbol › Analizar: busca en las ligas principales (todas a la vez) la mejor racha del tipo que pida el
+usuario y la compara con la cuota de la casa para el próximo partido de ese equipo.
 
-Rachas: equipo ganador o perdedor, más o menos tarjetas, más o menos córners, más tiros a puerta, más remates totales,
-más fueras de juego, más faltas, más atajadas del arquero y más saques de puerta. Cada estadística se mide «del equipo»
+Rachas: equipo ganador o perdedor y, con «más» o «menos», tarjetas, córners, tiros a puerta, remates totales, fueras de
+juego, faltas, atajadas del arquero y saques de puerta. En el menú, cada estadística es una sola opción y al pasar el
+mouse (o tocarla) se abre un mini menú: «Equipo con más …» / «Equipo con menos …». Cada estadística se mide «del equipo»
 (individual) o «del partido» (general: los dos equipos sumados) contra una línea (p. ej. más de 4,5 córners).
 
-Datos (ESPN, partidos de liga de los últimos 150 días):
+Datos (ESPN, partidos de liga de los últimos ~13 meses, para llegar a los últimos 25 de cada equipo). Para no saturar a
+ESPN (con muchas consultas seguidas responde 403 por un rato):
+  · tarjetas: salen de los eventos del scoreboard (sin pedir cada partido); el resumen solo si faltan;
+  · resúmenes: solo de los partidos que faltan, de a pocos en paralelo, con tope por búsqueda y guardados en disco
+    (.cache_box/af_resumenes.json: un partido terminado no cambia, se pide una sola vez);
   · marcador, córners, tiros, tiros a puerta y faltas vienen en el scoreboard mensual de la liga (una consulta por mes);
   · tarjetas, fueras de juego, atajadas y tiros bloqueados, en el resumen de cada partido (se piden solo si hacen falta);
   · saques de puerta: ESPN no los publica. Se estiman con los remates del rival que no fueron al arco ni fueron
@@ -17,6 +22,9 @@ Valor esperado = probabilidad × cuota − 1. Sin cuota publicada se informa la 
 from __future__ import annotations
 
 import datetime as _dt
+import json
+import os
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from html import escape as _esc
 
@@ -26,27 +34,46 @@ LIGAS = {"eng.1": "Premier League", "esp.1": "LaLiga", "ger.1": "Bundesliga", "i
          "chi.1": "Liga Chilena", "arg.1": "Liga Argentina", "bra.1": "Brasileirão"}
 
 # clave → etiqueta, estadística, sentido, líneas por defecto (equipo, partido), unidad, ¿necesita el resumen del partido?
+# Las líneas de «menos» van un punto sobre las de «más» (cerca del promedio de cada estadística).
 MERCADOS = {
-    "gana":       {"etiqueta": "Equipo ganador", "est": "RES", "sentido": "mas", "lineas": None, "unidad": "victorias", "resumen": False},
-    "pierde":     {"etiqueta": "Equipo perdedor", "est": "RES", "sentido": "menos", "lineas": None, "unidad": "derrotas", "resumen": False},
-    "tarj_mas":   {"etiqueta": "Más tarjetas", "est": "TA", "sentido": "mas", "lineas": (1.5, 3.5), "unidad": "tarjetas", "resumen": True},
-    "tarj_menos": {"etiqueta": "Menos tarjetas", "est": "TA", "sentido": "menos", "lineas": (2.5, 4.5), "unidad": "tarjetas", "resumen": True},
-    "corn_mas":   {"etiqueta": "Más córners", "est": "CO", "sentido": "mas", "lineas": (4.5, 9.5), "unidad": "córners", "resumen": False},
-    "corn_menos": {"etiqueta": "Menos córners", "est": "CO", "sentido": "menos", "lineas": (5.5, 10.5), "unidad": "córners", "resumen": False},
-    "tp":         {"etiqueta": "Más tiros a puerta", "est": "TP", "sentido": "mas", "lineas": (4.5, 8.5), "unidad": "tiros a puerta", "resumen": False},
-    "tiros":      {"etiqueta": "Más remates totales", "est": "TI", "sentido": "mas", "lineas": (12.5, 23.5), "unidad": "remates", "resumen": False},
-    "off":        {"etiqueta": "Más fueras de juego", "est": "OF", "sentido": "mas", "lineas": (1.5, 3.5), "unidad": "fueras de juego", "resumen": True},
-    "faltas":     {"etiqueta": "Más faltas", "est": "FA", "sentido": "mas", "lineas": (11.5, 22.5), "unidad": "faltas", "resumen": False},
-    "atajadas":   {"etiqueta": "Más atajadas del arquero", "est": "AT", "sentido": "mas", "lineas": (2.5, 5.5), "unidad": "atajadas", "resumen": True},
-    "saques":     {"etiqueta": "Más saques de puerta", "est": "SP", "sentido": "mas", "lineas": (6.5, 13.5), "unidad": "saques de puerta", "resumen": True},
+    "gana":           {"etiqueta": "Equipo ganador", "est": "RES", "sentido": "mas", "lineas": None, "unidad": "victorias", "resumen": False},
+    "pierde":         {"etiqueta": "Equipo perdedor", "est": "RES", "sentido": "menos", "lineas": None, "unidad": "derrotas", "resumen": False},
+    "tarj_mas":       {"etiqueta": "Más tarjetas", "est": "TA", "sentido": "mas", "lineas": (1.5, 3.5), "unidad": "tarjetas", "resumen": True},
+    "tarj_menos":     {"etiqueta": "Menos tarjetas", "est": "TA", "sentido": "menos", "lineas": (2.5, 4.5), "unidad": "tarjetas", "resumen": True},
+    "corn_mas":       {"etiqueta": "Más córners", "est": "CO", "sentido": "mas", "lineas": (4.5, 9.5), "unidad": "córners", "resumen": False},
+    "corn_menos":     {"etiqueta": "Menos córners", "est": "CO", "sentido": "menos", "lineas": (5.5, 10.5), "unidad": "córners", "resumen": False},
+    "tp":             {"etiqueta": "Más tiros a puerta", "est": "TP", "sentido": "mas", "lineas": (4.5, 8.5), "unidad": "tiros a puerta", "resumen": False},
+    "tp_menos":       {"etiqueta": "Menos tiros a puerta", "est": "TP", "sentido": "menos", "lineas": (5.5, 9.5), "unidad": "tiros a puerta", "resumen": False},
+    "tiros":          {"etiqueta": "Más remates totales", "est": "TI", "sentido": "mas", "lineas": (12.5, 23.5), "unidad": "remates", "resumen": False},
+    "tiros_menos":    {"etiqueta": "Menos remates totales", "est": "TI", "sentido": "menos", "lineas": (13.5, 24.5), "unidad": "remates", "resumen": False},
+    "off":            {"etiqueta": "Más fueras de juego", "est": "OF", "sentido": "mas", "lineas": (1.5, 3.5), "unidad": "fueras de juego", "resumen": True},
+    "off_menos":      {"etiqueta": "Menos fueras de juego", "est": "OF", "sentido": "menos", "lineas": (2.5, 4.5), "unidad": "fueras de juego", "resumen": True},
+    "faltas":         {"etiqueta": "Más faltas", "est": "FA", "sentido": "mas", "lineas": (11.5, 22.5), "unidad": "faltas", "resumen": False},
+    "faltas_menos":   {"etiqueta": "Menos faltas", "est": "FA", "sentido": "menos", "lineas": (12.5, 23.5), "unidad": "faltas", "resumen": False},
+    "atajadas":       {"etiqueta": "Más atajadas del arquero", "est": "AT", "sentido": "mas", "lineas": (2.5, 5.5), "unidad": "atajadas", "resumen": True},
+    "atajadas_menos": {"etiqueta": "Menos atajadas del arquero", "est": "AT", "sentido": "menos", "lineas": (3.5, 6.5), "unidad": "atajadas", "resumen": True},
+    "saques":         {"etiqueta": "Más saques de puerta", "est": "SP", "sentido": "mas", "lineas": (6.5, 13.5), "unidad": "saques de puerta", "resumen": True},
+    "saques_menos":   {"etiqueta": "Menos saques de puerta", "est": "SP", "sentido": "menos", "lineas": (7.5, 14.5), "unidad": "saques de puerta", "resumen": True},
 }
+# Cómo se eligen en el menú: «Equipo ganador» y «Equipo perdedor» sueltos; el resto, una opción por estadística con un
+# mini menú «Equipo con más …» / «Equipo con menos …».
+SUELTOS = ("gana", "pierde")
+GRUPOS = {"Tarjetas": ("tarj_mas", "tarj_menos"), "Córners": ("corn_mas", "corn_menos"),
+          "Tiros a puerta": ("tp", "tp_menos"), "Remates totales": ("tiros", "tiros_menos"),
+          "Fueras de juego": ("off", "off_menos"), "Faltas": ("faltas", "faltas_menos"),
+          "Atajadas del arquero": ("atajadas", "atajadas_menos"), "Saques de puerta": ("saques", "saques_menos")}
 ALCANCES = {"equipo": "Del equipo (individual)", "partido": "Del partido (general)"}
-PARTIDOS_OPCIONES = [5, 8, 10]
+PARTIDOS_OPCIONES = [5, 10, 15, 20, 25]
+PARTIDOS_DEFECTO = 10
 MIN_PARTIDOS = 4
 K_MERCADO = 8          # peso del mercado, en «partidos», al estimar la probabilidad (con pocos partidos manda la casa;
                        # además compensa que el elegido es el mejor de toda la liga, que tiende a exagerar su racha)
 UMBRAL_VALOR = 0.03    # ±3 % de valor esperado separa «rentable», «ajustada» y «no rentable»
-DIAS = 150
+MAX_RESUMENES = 300    # resúmenes nuevos por búsqueda (los más recientes primero); el resto, en la siguiente
+HILOS_RESUMEN = 6      # resúmenes en paralelo
+DIAS = 400             # ~13 meses: alcanza para los últimos 25 partidos de liga de cada equipo (pasa a la temporada anterior)
+ACTIVO_DIAS = 45       # un equipo cuyo último partido en la liga es 45 días más viejo que el último de la liga ya no está
+                       # en ella (descendió): no entra al ranking con una racha de la temporada pasada
 
 _SB_STATS = {"wonCorners": "CO", "shotsOnTarget": "TP", "totalShots": "TI", "foulsCommitted": "FA"}
 _RES_STATS = {"yellowCards": "AM", "redCards": "RO", "offsides": "OF", "saves": "AT", "blockedShots": "BL",
@@ -73,6 +100,18 @@ def _n(x, dec: int = 1) -> str:
 
 def _cuota(c: float) -> str:
     return f"{c:.2f}".replace(".", ",")
+
+
+def texto_menu(clave: str) -> str:
+    """«Equipo con más tarjetas», «Equipo con menos córners»… (las opciones sueltas, tal cual)."""
+    mk = MERCADOS[clave]
+    if clave in SUELTOS:
+        return mk["etiqueta"]
+    return f"Equipo con {'más' if mk['sentido'] == 'mas' else 'menos'} {mk['unidad']}"
+
+
+def grupo_de(clave: str) -> str | None:
+    return next((g for g, claves in GRUPOS.items() if clave in claves), None)
 
 
 def racha_actual(oks: list[bool]) -> int:
@@ -125,7 +164,7 @@ def ranking(equipos: dict[str, dict], mercado: str, alcance: str, linea: float |
     for tid, d in equipos.items():
         ev = evaluar(d["rows"], mercado, alcance, linea, n)
         if ev:
-            out.append(dict(ev, tid=tid, eq=d["eq"]))
+            out.append(dict(ev, tid=tid, eq=d["eq"], liga=d.get("liga")))
     menos = MERCADOS[mercado]["sentido"] == "menos"
     out.sort(key=lambda x: (-x["racha"], -x["hits"] / x["n"], x["prom"] if menos else -x["prom"]))
     return out
@@ -226,41 +265,114 @@ def _scoreboard_mes(slug: str, mes: str) -> list[dict]:
                 continue
             terminado = bool(tipo.get("completed")) or tipo.get("state") == "post"
             odds = comp.get("odds") or []
+            st_eq = {_equipo(c)["id"]: {_SB_STATS[s["name"]]: _f(s.get("displayValue", s.get("value")))
+                                        for s in c.get("statistics") or [] if s.get("name") in _SB_STATS}
+                     for c in (loc, vis)}
+            if terminado:
+                tarjetas_de_eventos(comp.get("details"), st_eq)
             out.append({"id": str(e.get("id")), "fecha": str(e.get("date") or comp.get("date") or ""),
                         "estado": "post" if terminado else tipo.get("state") or "pre",
                         "local": _equipo(loc), "visita": _equipo(vis), "gl": _f(loc.get("score")), "gv": _f(vis.get("score")),
-                        "st": {_equipo(c)["id"]: {_SB_STATS[s["name"]]: _f(s.get("displayValue", s.get("value")))
-                                                  for s in c.get("statistics") or [] if s.get("name") in _SB_STATS}
-                               for c in (loc, vis)},
-                        "odds": odds[0] if odds and isinstance(odds[0], dict) else {}})
+                        "st": st_eq, "odds": odds[0] if odds and isinstance(odds[0], dict) else {}})
         return out
     return fr._cacheado(("af_sb", slug, mes), 900, pedir) or []
 
 
-def _resumen(slug: str, evento: str) -> dict[str, dict]:
-    """Estadísticas completas del partido por equipo (tarjetas, fueras de juego, atajadas, tiros bloqueados…)."""
-    import football_recientes as fr
+def tarjetas_de_eventos(detalles, st_eq: dict[str, dict]) -> None:
+    """Cuenta amarillas (AM) y rojas (RO) de cada equipo con los eventos del partido del scoreboard (puro: se prueba).
+    Solo si ESPN mandó la lista de eventos; si no, quedan sin dato y se piden al resumen."""
+    if not isinstance(detalles, list):
+        return
+    for tid in st_eq:
+        st_eq[tid]["AM"], st_eq[tid]["RO"] = 0.0, 0.0
+    for d in detalles:
+        tid = str((d.get("team") or {}).get("id") or "")
+        if tid not in st_eq or not d.get("athletesInvolved"):
+            continue   # sin jugador: tarjeta al cuerpo técnico (ni la ficha del partido ni las casas la cuentan)
+        if d.get("redCard"):
+            st_eq[tid]["RO"] += 1
+        elif d.get("yellowCard"):
+            st_eq[tid]["AM"] += 1
 
-    def pedir():
-        js = _get(_RESUMEN.format(slug=slug), {"event": evento})
-        if js is None:
-            return None
-        out = {}
-        for t in (js.get("boxscore") or {}).get("teams") or []:
-            tid = str((t.get("team") or {}).get("id") or "")
-            out[tid] = {_RES_STATS[s["name"]]: _f(s.get("displayValue", s.get("value")))
-                        for s in t.get("statistics") or [] if s.get("name") in _RES_STATS}
-        return out
-    return fr._cacheado(("af_res", slug, evento), 7 * 86400, pedir) or {}
+
+# Resúmenes guardados en disco: un partido terminado no cambia, así que se pide una sola vez a ESPN.
+_RUTA_RES = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cache_box", "af_resumenes.json")
+_RES_LOCK = threading.Lock()
+_RES_MEM: dict[str, dict] | None = None
+
+
+def _res_disco() -> dict[str, dict]:
+    global _RES_MEM
+    if _RES_MEM is None:
+        try:
+            with open(_RUTA_RES, encoding="utf-8") as f:
+                data = json.load(f)
+            _RES_MEM = data if isinstance(data, dict) else {}
+        except (OSError, ValueError):
+            _RES_MEM = {}
+    return _RES_MEM
+
+
+def _guardar_res_disco() -> None:
+    try:
+        os.makedirs(os.path.dirname(_RUTA_RES), exist_ok=True)
+        tmp = _RUTA_RES + ".tmp"
+        with _RES_LOCK, open(tmp, "w", encoding="utf-8") as f:
+            json.dump(_RES_MEM or {}, f)
+        os.replace(tmp, _RUTA_RES)
+    except OSError:
+        pass
+
+
+def _resumen(slug: str, evento: str) -> dict[str, dict]:
+    """Estadísticas completas del partido por equipo (tarjetas, fueras de juego, atajadas, tiros bloqueados…).
+    Con caché en disco; {} si ESPN no respondió (no se guarda: se reintenta en otra búsqueda)."""
+    with _RES_LOCK:
+        hit = _res_disco().get(str(evento))
+    if hit is not None:
+        return hit
+    js = _get(_RESUMEN.format(slug=slug), {"event": evento})
+    if js is None:
+        return {}
+    out = {}
+    for t in (js.get("boxscore") or {}).get("teams") or []:
+        tid = str((t.get("team") or {}).get("id") or "")
+        out[tid] = {_RES_STATS[s["name"]]: _f(s.get("displayValue", s.get("value")))
+                    for s in t.get("statistics") or [] if s.get("name") in _RES_STATS}
+    if out:
+        with _RES_LOCK:
+            _res_disco()[str(evento)] = out
+    return out
 
 
 @st.cache_data(ttl=900, show_spinner=False)
 def partidos_liga(slug: str) -> tuple[list[dict], list[dict]]:
-    """(terminados, por jugar) de la liga: últimos 150 días y lo que queda de este mes y el próximo."""
+    """(terminados, por jugar) de una liga (con caché)."""
+    return _partidos_liga(slug)
+
+
+@st.cache_data(ttl=900, show_spinner=False)
+def partidos_ligas(slugs: tuple[str, ...]) -> dict[str, tuple[list[dict], list[dict]]]:
+    """{liga: (terminados, por jugar)} de varias ligas en paralelo. Una liga que falla queda fuera; si fallan todas, lanza."""
+    def una(slug):
+        try:
+            return slug, _partidos_liga(slug)
+        except Exception:  # noqa: BLE001
+            return slug, None
+    with ThreadPoolExecutor(max_workers=2) as pool:   # 2 ligas a la vez × 4 meses a la vez: pocas consultas juntas
+        res = dict(pool.map(una, slugs))
+    out = {k: v for k, v in res.items() if v}
+    if not out:
+        raise RuntimeError("ESPN no entregó partidos de ninguna liga")
+    return out
+
+
+def _partidos_liga(slug: str) -> tuple[list[dict], list[dict]]:
+    """(terminados, por jugar) de la liga: los últimos DIAS días y lo que queda de este mes y el próximo."""
     import football_recientes as fr
     hoy = _dt.date.today()
     meses = fr.meses(hoy - _dt.timedelta(days=DIAS), hoy + _dt.timedelta(days=32))
-    with ThreadPoolExecutor(max_workers=8) as pool:
+    with ThreadPoolExecutor(max_workers=4) as pool:
         listas = list(pool.map(lambda m: _scoreboard_mes(slug, m), meses))
     vistos, terminados, proximos = set(), [], []
     desde = (hoy - _dt.timedelta(days=DIAS)).isoformat()
@@ -277,29 +389,78 @@ def partidos_liga(slug: str) -> tuple[list[dict], list[dict]]:
     return sorted(terminados, key=lambda e: e["fecha"]), sorted(proximos, key=lambda e: e["fecha"])
 
 
-def series(terminados: list[dict]) -> dict[str, dict]:
-    """{id de equipo: {"eq", "rows"}} con cada partido desde su punto de vista (del más antiguo al más reciente)."""
+def series(terminados: list[dict], liga: str | None = None) -> dict[str, dict]:
+    """{id de equipo: {"eq", "rows", "liga"}} con cada partido desde su punto de vista (del más antiguo al más reciente)."""
     equipos: dict[str, dict] = {}
     for e in terminados:
         for yo, rv, gf, gc, local in ((e["local"], e["visita"], e["gl"], e["gv"], True),
                                       (e["visita"], e["local"], e["gv"], e["gl"], False)):
-            d = equipos.setdefault(yo["id"], {"eq": yo, "rows": []})
+            d = equipos.setdefault(yo["id"], {"eq": yo, "rows": [], "liga": liga})
             d["rows"].append({"id": e["id"], "fecha": e["fecha"][:10], "rival": rv, "local": local, "gf": gf, "gc": gc,
                               "yo": dict(e["st"].get(yo["id"]) or {}), "rv": dict(e["st"].get(rv["id"]) or {})})
     return equipos
 
 
-def completar_resumenes(slug: str, equipos: dict[str, dict], n: int) -> None:
-    """Agrega tarjetas, fueras de juego, atajadas y bloqueos a los últimos partidos de cada equipo (en paralelo)."""
-    ids = sorted({r["id"] for d in equipos.values() for r in d["rows"][-(n + 2):]})
-    with ThreadPoolExecutor(max_workers=12) as pool:
-        res = dict(zip(ids, pool.map(lambda e: _resumen(slug, e), ids)))
+def activos(equipos: dict[str, dict], dias: int = ACTIVO_DIAS) -> dict[str, dict]:
+    """Solo los equipos que siguen en su liga: su último partido no es más de `dias` días anterior al último de la liga
+    (así un equipo que descendió no aparece con una racha de la temporada pasada; en el receso no se descarta nadie)."""
+    ultimo_liga: dict = {}
+    for d in equipos.values():
+        if d["rows"]:
+            liga = d.get("liga")
+            ultimo_liga[liga] = max(ultimo_liga.get(liga, ""), d["rows"][-1]["fecha"])
+    out = {}
+    for tid, d in equipos.items():
+        if not d["rows"]:
+            continue
+        tope = _dt.date.fromisoformat(ultimo_liga[d.get("liga")][:10]) - _dt.timedelta(days=dias)
+        if d["rows"][-1]["fecha"][:10] >= tope.isoformat():
+            out[tid] = d
+    return out
+
+
+# qué datos del resumen necesita cada estadística (si ya están, ese partido no se pide)
+_NECESITA = {"TA": ("AM",), "OF": ("OF",), "AT": ("AT",), "SP": ("TI", "TP", "BL")}
+
+
+def resumenes_faltantes(equipos: dict[str, dict], n: int, est: str, slug: str | None = None) -> list[tuple[str, str]]:
+    """(liga, partido) de los últimos `n` partidos de cada equipo a los que les falta el dato de `est`, del más reciente
+    al más antiguo (si hay tope, se completan primero los partidos que deciden la racha actual)."""
+    claves = _NECESITA.get(est, ())
+    vistos, out = set(), []
+    filas = [(r["fecha"], d.get("liga") or slug, r) for d in equipos.values() for r in d["rows"][-n:]]
+    for _, liga, r in sorted(filas, key=lambda x: x[0], reverse=True):
+        if r["id"] in vistos or all(r["yo"].get(k) is not None and r["rv"].get(k) is not None for k in claves):
+            continue
+        vistos.add(r["id"])
+        out.append((liga, r["id"]))
+    return out
+
+
+def completar_resumenes(slug: str | None, equipos: dict[str, dict], n: int, est: str = "OF") -> dict:
+    """Agrega a los últimos `n` partidos de cada equipo los datos del resumen que faltan para `est` (tarjetas, fueras
+    de juego, atajadas o bloqueos). Cada equipo usa su propia liga (d["liga"]); `slug` es la de respaldo.
+    Devuelve {"faltaban", "pedidos", "pendientes"} (pendientes: lo que quedó para la próxima búsqueda por el tope)."""
+    faltan = resumenes_faltantes(equipos, n, est, slug)
+    with _RES_LOCK:
+        en_disco = _res_disco()
+        nuevos = [par for par in faltan if par[1] not in en_disco]
+    pedir = set(nuevos[:MAX_RESUMENES])
+    ids_nuevos = {e for _, e in nuevos}
+    pares = [par for par in faltan if par[1] not in ids_nuevos or par in pedir]   # los del disco y los que se piden
+    with ThreadPoolExecutor(max_workers=HILOS_RESUMEN) as pool:
+        res = dict(zip((e for _, e in pares), pool.map(lambda par: _resumen(*par), pares)))
+    if pedir:
+        _guardar_res_disco()
     for d in equipos.values():
         for r in d["rows"]:
             s = res.get(r["id"])
             if s:
-                r["yo"].update(s.get(d["eq"]["id"]) or {})
-                r["rv"].update(s.get(r["rival"]["id"]) or {})
+                for lado, tid in (("yo", d["eq"]["id"]), ("rv", r["rival"]["id"])):
+                    for k, v in (s.get(tid) or {}).items():
+                        if r[lado].get(k) is None:   # lo del scoreboard (p. ej. tarjetas por eventos) no se pisa
+                            r[lado][k] = v
+    return {"faltaban": len(faltan), "pedidos": len(pedir), "pendientes": max(0, len(nuevos) - len(pedir))}
 
 
 def props_corners(slug: str, evento: str) -> dict:
@@ -455,8 +616,9 @@ def tarjeta_mejor(mejor: dict, ap: dict, params: dict) -> str:
     alcance = "" if mk["est"] == "RES" else f' · {ALCANCES[params["alcance"]].split(" (")[0].lower()}'
     extra = ('<div class="af-nota">Saques de puerta estimados: ESPN no los publica; se cuentan los remates del rival que no '
              'fueron al arco ni fueron bloqueados.</div>' if mk["est"] == "SP" else "")
+    liga = LIGAS.get(mejor.get("liga") or params.get("liga") or "", "")
     return (f'<div class="af-best"><div class="af-kick">🔥 Mejor racha · {_esc(mk["etiqueta"])}{_esc(alcance)} · '
-            f'{_esc(LIGAS[params["liga"]])}</div>'
+            f'{_esc(liga)}</div>'
             f'<div class="af-hd"><img src="{_esc(eq["logo"])}" alt=""><div class="af-id"><b>{_esc(eq["nombre"])}</b>'
             f'<span>{mejor["racha"]} {_esc(_frase(mejor, params["mercado"], params["alcance"], params.get("linea")))}</span></div>'
             f'<div class="af-num"><strong>{mejor["racha"]}</strong></div></div>'
@@ -483,7 +645,8 @@ def tabla_ranking(top: list[dict], params: dict, proximos: list[dict]) -> str:
             prox = "—"
         prom = (("+" if r["prom"] > 0 else "") + _n(r["prom"])) if mk["est"] == "RES" else _n(r["prom"])
         filas.append(f'<div class="af-row"><span class="af-pos">{i}</span><img src="{_esc(r["eq"]["logo"])}" alt="">'
-                     f'<b class="af-team">{_esc(r["eq"]["corto"])}</b><span class="af-r"><strong>{r["racha"]}</strong> seguidos</span>'
+                     f'<b class="af-team">{_esc(r["eq"]["corto"])}<small>{_esc(LIGAS.get(r.get("liga") or "", ""))}</small></b>'
+                     f'<span class="af-r"><strong>{r["racha"]}</strong> seguidos</span>'
                      f'<span class="af-h">{r["hits"]}/{r["n"]}</span><span class="af-p">{prom}</span>'
                      f'<span class="af-nx">{_esc(prox)}</span></div>')
     cab = ('<div class="af-row af-cab"><span class="af-pos">#</span><span></span><span class="af-team">Equipo</span>'
@@ -492,17 +655,41 @@ def tabla_ranking(top: list[dict], params: dict, proximos: list[dict]) -> str:
     return f'<div class="af-tabla">{cab}{"".join(filas)}</div>'
 
 
+def _elegir_tipo(clave: str) -> None:
+    st.session_state["af_tipo"] = clave
+
+
+def _selector_tipo(actual: str) -> None:
+    """«¿Qué racha buscas?»: Equipo ganador / perdedor sueltos y una opción por estadística que, al pasar el mouse (o
+    tocarla en el teléfono), abre su mini menú «Equipo con más …» / «Equipo con menos …». Estilos en CSS («af-tipos»)."""
+    st.markdown('<div class="af-lbl">¿Qué racha buscas?</div>', unsafe_allow_html=True)
+    with st.container(key="af_tipos", horizontal=True, gap="small"):
+        for clave in SUELTOS:
+            st.button(texto_menu(clave), key=f"af_t_{clave}", type="primary" if actual == clave else "secondary",
+                      on_click=_elegir_tipo, args=(clave,))
+        for i, (nombre, claves) in enumerate(GRUPOS.items()):
+            elegido = actual in claves
+            etiqueta = nombre + (f" · {'más' if MERCADOS[actual]['sentido'] == 'mas' else 'menos'}" if elegido else "")
+            with st.container(key=f"af_grp_{i}{'_on' if elegido else ''}"):
+                st.markdown(f'<span class="af-chip" tabindex="0" role="button" aria-haspopup="menu">{_esc(etiqueta)}'
+                            '<i aria-hidden="true"></i></span>', unsafe_allow_html=True)
+                with st.container(key=f"af_menu_{i}"):
+                    for clave in claves:
+                        st.button(texto_menu(clave), key=f"af_t_{clave}", use_container_width=True,
+                                  type="primary" if actual == clave else "secondary", on_click=_elegir_tipo, args=(clave,))
+
+
 @st.dialog("Analizar rachas de fútbol", width="large")
 def dialogo() -> None:
-    """Menú del botón «Analizar»: liga, tipo de racha, alcance, línea y partidos a revisar."""
-    st.markdown('<div class="af-dlg-intro">Elige qué racha quieres encontrar. ScoreLine revisa todos los equipos de la liga, '
-                'te muestra el que mejor la cumple y la compara con la cuota de la casa para su próximo partido.</div>',
-                unsafe_allow_html=True)
+    """Menú del botón «Analizar»: tipo de racha, alcance, línea y partidos a revisar. Busca en todas las ligas."""
+    st.markdown('<div class="af-dlg-intro">Elige qué racha quieres encontrar. ScoreLine revisa todos los equipos de las '
+                f'{len(LIGAS)} ligas principales, te muestra el que mejor la cumple y la compara con la cuota de la casa '
+                'para su próximo partido.</div>', unsafe_allow_html=True)
     previo = st.session_state.get("af_busqueda") or {}
-    ligas = list(LIGAS)
-    liga = st.selectbox("Liga", ligas, index=ligas.index(previo.get("liga", "eng.1")), format_func=LIGAS.get, key="af_liga")
-    mercado = st.pills("¿Qué racha buscas?", list(MERCADOS), format_func=lambda k: MERCADOS[k]["etiqueta"],
-                       selection_mode="single", default=previo.get("mercado", "gana"), key="af_mercado") or "gana"
+    if st.session_state.get("af_tipo") not in MERCADOS:
+        st.session_state["af_tipo"] = previo.get("mercado") if previo.get("mercado") in MERCADOS else "gana"
+    mercado = st.session_state["af_tipo"]
+    _selector_tipo(mercado)
     mk = MERCADOS[mercado]
     alcance, linea = "equipo", None
     if mk["est"] != "RES":
@@ -514,35 +701,52 @@ def dialogo() -> None:
                                 format="%.1f", key=f"af_linea_{mercado}_{alcance}")
         st.caption(f"Se busca la racha de partidos seguidos con {'más' if mk['sentido'] == 'mas' else 'menos'} de "
                    f"{_n(linea)} {mk['unidad']} {'del equipo' if alcance == 'equipo' else 'sumando los dos equipos'}.")
-    n = st.segmented_control("Partidos a revisar", PARTIDOS_OPCIONES, default=previo.get("n", 8), key="af_n",
-                             format_func=lambda x: f"Últimos {x}") or 8
+    previo_n = previo.get("n") if previo.get("n") in PARTIDOS_OPCIONES else PARTIDOS_DEFECTO
+    n = st.segmented_control("Partidos a revisar", PARTIDOS_OPCIONES, default=previo_n, key="af_n",
+                             format_func=lambda x: f"Últimos {x}") or previo_n
     if st.button("🔍 Buscar la mejor racha", type="primary", use_container_width=True, key="af_buscar"):
-        st.session_state["af_busqueda"] = {"liga": liga, "mercado": mercado, "alcance": alcance,
+        st.session_state["af_busqueda"] = {"mercado": mercado, "alcance": alcance,
                                            "linea": float(linea) if linea is not None else None, "n": int(n)}
         st.rerun()
 
 
+def datos_ligas(n: int, con_resumen: bool, est: str = "OF") -> tuple[dict[str, dict], list[dict], int]:
+    """Equipos (activos) de todas las ligas, cada uno con su liga, todos los próximos partidos y cuántos resúmenes
+    quedaron pendientes para la próxima búsqueda (por el tope)."""
+    datos = partidos_ligas(tuple(LIGAS))
+    equipos: dict[str, dict] = {}
+    proximos: list[dict] = []
+    for slug, (terminados, prox) in datos.items():
+        equipos.update(series(terminados, slug))
+        proximos += prox
+    equipos = activos(equipos)
+    pendientes = completar_resumenes(None, equipos, n, est)["pendientes"] if con_resumen else 0
+    return equipos, sorted(proximos, key=lambda e: e["fecha"]), pendientes
+
+
 def resultados(params: dict) -> None:
-    """Mejor racha de la búsqueda, su apuesta con la cuota de la casa y el ranking de la liga."""
+    """Mejor racha de la búsqueda (en todas las ligas), su apuesta con la cuota de la casa y el ranking."""
     st.markdown(CSS, unsafe_allow_html=True)
+    if params.get("mercado") not in MERCADOS:
+        return
     mk = MERCADOS[params["mercado"]]
     try:
-        with st.spinner(f"Revisando los partidos de {LIGAS[params['liga']]}…"):
-            terminados, proximos = partidos_liga(params["liga"])
-            equipos = series(terminados)
-            if mk["resumen"]:
-                completar_resumenes(params["liga"], equipos, params["n"])
+        with st.spinner(f"Revisando los partidos de las {len(LIGAS)} ligas…"):
+            equipos, proximos, pendientes = datos_ligas(params["n"], mk["resumen"], mk["est"])
             top = ranking(equipos, params["mercado"], params["alcance"], params.get("linea"), params["n"])
-            ap = apuesta(params["liga"], top[0], equipos, proximos, params["mercado"], params["alcance"],
+            ap = apuesta(top[0]["liga"], top[0], equipos, proximos, params["mercado"], params["alcance"],
                          params.get("linea"), params["n"]) if top else None
     except Exception:  # noqa: BLE001
         st.warning("No pudimos leer los datos de ESPN ahora mismo. Intenta de nuevo en un momento.")
         return
     if not top:
-        st.info("No hay suficientes partidos con ese dato en esta liga para buscar la racha.")
+        st.info("No hay suficientes partidos con ese dato para buscar la racha.")
         return
+    if pendientes:
+        st.info(f"Primera vez con este dato: ScoreLine todavía está reuniendo las estadísticas de {pendientes} partidos. "
+                "El ranking puede cambiar un poco; vuelve a buscar en un momento para verlo completo.")
     st.markdown(tarjeta_mejor(top[0], ap, params), unsafe_allow_html=True)
-    st.markdown(f'<div class="af-sub">Ranking de {_esc(LIGAS[params["liga"]])} · últimos {params["n"]} partidos de liga</div>',
+    st.markdown(f'<div class="af-sub">Ranking · {len(LIGAS)} ligas principales · últimos {params["n"]} partidos de liga</div>',
                 unsafe_allow_html=True)
     st.markdown(tabla_ranking(top[:10], params, proximos), unsafe_allow_html=True)
     st.markdown('<div class="af-pie">Prob. ScoreLine: veces que se cumplió en los partidos recientes, ajustada hacia la '
@@ -559,6 +763,55 @@ CSS = """<style>
 .af-hero b { display: block; color: #18181B; font-size: 1rem; }
 .af-hero span { color: #52525B; font-size: .84rem; line-height: 1.4; }
 .af-dlg-intro { margin: -4px 0 6px; color: #52525B; font-size: .88rem; line-height: 1.45; }
+/* «¿Qué racha buscas?»: opciones en cápsula; las estadísticas abren un mini menú al pasar el mouse (o al tocarlas) */
+.af-lbl { margin: 4px 0 -2px; font-size: .875rem; color: var(--sl-text, #18181B); }
+html:root body .st-key-af_tipos { flex-wrap: wrap !important; gap: 8px !important; align-items: center !important; overflow: visible !important; }
+html:root body .st-key-af_tipos > * { width: auto !important; flex: 0 0 auto !important; min-width: 0 !important; }
+html:root body :is(.st-key-af_t_gana, .st-key-af_t_pierde) .stButton > button[kind], html:root body .af-chip {
+  display: inline-flex !important; align-items: center !important; gap: 7px; height: 36px !important; min-height: 36px !important;
+  padding: 0 15px !important; border-radius: 999px !important; border: 1px solid var(--sl-border, #E4E4E7) !important;
+  background: var(--sl-surface, #FFFFFF) !important; background-image: none !important; box-shadow: none !important;
+  color: var(--sl-text-2, #3F3F46) !important; -webkit-text-fill-color: var(--sl-text-2, #3F3F46) !important;
+  font-size: .88rem !important; font-weight: 500 !important; white-space: nowrap; cursor: pointer; user-select: none;
+  transition: background-color .15s ease, border-color .15s ease !important; }
+html:root body :is(.st-key-af_t_gana, .st-key-af_t_pierde) .stButton > button[kind] :is(p, span) { color: inherit !important;
+  -webkit-text-fill-color: inherit !important; font-size: inherit !important; font-weight: inherit !important; }
+html:root body :is(.st-key-af_t_gana, .st-key-af_t_pierde) .stButton > button[kind]:hover, html:root body .af-chip:hover {
+  border-color: var(--sl-border-strong, #D4D4D8) !important; background: var(--sl-hover, #F4F4F5) !important; }
+/* elegido: índigo suave */
+html:root body :is(.st-key-af_t_gana, .st-key-af_t_pierde) .stButton > button[kind="primary"],
+html:root body [class*="st-key-af_grp_"][class*="_on"] .af-chip {
+  background: var(--sl-accent-soft, #EEF2FF) !important; border-color: var(--sl-accent-line, #C7D2FE) !important;
+  color: var(--sl-accent, #4F46E5) !important; -webkit-text-fill-color: var(--sl-accent, #4F46E5) !important; font-weight: 600 !important; }
+.af-chip i { width: 7px; height: 7px; margin: -3px 0 0 1px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor;
+  transform: rotate(45deg); opacity: .55; transition: transform .15s ease; }
+html:root body [class*="st-key-af_grp_"] { position: relative !important; width: auto !important; gap: 0 !important; }
+html:root body [class*="st-key-af_grp_"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
+html:root body [class*="st-key-af_grp_"] [data-testid="stMarkdownContainer"] p { margin: 0 !important; line-height: 1 !important; }
+/* cada opción tiene su animación de entrada (aísla el z-index): la que está abierta pasa por encima de las demás */
+html:root body .st-key-af_tipos > :is(:hover, :focus-within) { position: relative !important; z-index: 61 !important; }
+html:root body [class*="st-key-af_grp_"]:is(:hover, :focus-within) .af-chip i { transform: rotate(225deg); margin-top: 3px; }
+/* el mini menú: oculto hasta pasar el mouse por la opción (o tocarla: queda enfocada) */
+html:root body [class*="st-key-af_grp_"] > [data-testid="stLayoutWrapper"]:has(> [class*="st-key-af_menu_"]) {
+  display: none !important; position: absolute !important; top: 100%; left: 0; z-index: 60; padding-top: 6px; width: max-content; }
+html:root body [class*="st-key-af_grp_"]:is(:hover, :focus-within) > [data-testid="stLayoutWrapper"]:has(> [class*="st-key-af_menu_"]) {
+  display: block !important; }
+html:root body [class*="st-key-af_menu_"] { min-width: 250px; padding: 6px !important; gap: 2px !important; border-radius: 12px;
+  background: var(--sl-ib-solid, #FFFFFF); border: 1px solid var(--sl-border, #E4E4E7);
+  box-shadow: 0 12px 32px -10px rgba(9, 9, 11, .28), 0 2px 6px rgba(9, 9, 11, .06); animation: af-menu .14s ease both; }
+@keyframes af-menu { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+html:root body [class*="st-key-af_menu_"] .stButton > button[kind] {
+  justify-content: flex-start !important; height: 38px !important; min-height: 38px !important; padding: 0 12px !important;
+  border-radius: 8px !important; border: 0 !important; background: transparent !important; background-image: none !important;
+  box-shadow: none !important; color: var(--sl-text, #18181B) !important; -webkit-text-fill-color: var(--sl-text, #18181B) !important;
+  font-size: .88rem !important; font-weight: 500 !important; text-align: left !important; }
+html:root body [class*="st-key-af_menu_"] .stButton > button[kind] > div { justify-content: flex-start !important; width: 100%; }
+html:root body [class*="st-key-af_menu_"] .stButton > button[kind] :is(p, span) { color: inherit !important;
+  -webkit-text-fill-color: inherit !important; font-size: inherit !important; font-weight: inherit !important; text-align: left !important; }
+html:root body [class*="st-key-af_menu_"] .stButton > button[kind]:hover { background: var(--sl-hover, #F4F4F5) !important; }
+html:root body [class*="st-key-af_menu_"] .stButton > button[kind="primary"] { background: var(--sl-accent-soft, #EEF2FF) !important;
+  color: var(--sl-accent, #4F46E5) !important; -webkit-text-fill-color: var(--sl-accent, #4F46E5) !important; font-weight: 600 !important; }
+.af-team small { display: block; font-size: .7rem; font-weight: 500; color: #A1A1AA; overflow: hidden; text-overflow: ellipsis; }
 .af-best { position: relative; margin: 6px 0 14px; padding: 16px 18px; border-radius: 16px; background: #FFFFFF;
   border: 1px solid #E4E4E7; box-shadow: 0 8px 24px -12px rgba(9, 9, 11, .18); overflow: hidden; }
 .af-best::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: linear-gradient(90deg, #F97316, #EF4444); }
