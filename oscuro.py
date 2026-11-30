@@ -427,7 +427,15 @@ html:root body .sl-al-row { background: rgba(255, 255, 255, .05) !important; }
 html:root body .sl-al-rnum { color: #A5B4FC !important; }
 html:root body .sl-al-rpos { color: var(--sl-muted) !important; background: rgba(255, 255, 255, .08) !important; }
 
-/* ═════════ 12. Diálogo de Rachas ═════════ */
+/* ═════════ 12. Rachas: analizadores (fútbol, NBA, tenis) y tarjetas de rachas activas ═════════ */
+/* El número grande de la racha es texto con degradado: la regla general de <strong> lo dejaba blanco */
+html:root body :is(.af-num strong, .rch-num strong) { color: transparent !important; -webkit-text-fill-color: transparent !important; }
+html:root body .af-r strong { color: #FB923C !important; -webkit-text-fill-color: #FB923C !important; }
+html:root body .af-kick { color: #FDBA74 !important; }
+html:root body :is(.af-prox span, .af-bet-t span, .af-bet-t em, .af-prox em, .af-cab, .af-r, .af-pos, .af-nota, .af-sub) { color: var(--sl-muted) !important; }
+html:root body .af-pie { color: var(--sl-faint) !important; }
+
+/* ═════════ 12b. Diálogo de Rachas ═════════ */
 html:root body .rch-intro, html:root body .rch-txt { color: var(--sl-text-2) !important; }
 html:root body .rch-card { background: rgba(255, 255, 255, .04) !important; border-color: var(--sl-border) !important; }
 html:root body .rch-av { background: rgba(255, 255, 255, .08) !important; color: var(--sl-text-2) !important; }
@@ -453,8 +461,11 @@ html:root body .sl-fj-pts { color: #A5B4FC !important; }
 html:root body :is(.sl-fj-team, .sl-fj-tr-row) { border-color: var(--sl-border) !important; }
 
 /* ═════════ 14. Generado: hojas claras de «Próximos» (NBA y fútbol), simulación y superficies del panel NBA ═════════ */
-html:root body :is([class*="st-key-nba_prox_fila_"], [class*="st-key-fut_prox_fila_"]) { background-color: #1C1848 !important; border-color: var(--sl-border) !important; }
+html:root body :is([class*="st-key-nba_prox_fila_"], [class*="st-key-ana_prox_fila_"], [class*="st-key-fut_prox_fila_"]) { background-color: #1C1848 !important; border-color: var(--sl-border) !important; }
 html:root body .px-at { background: rgba(255, 255, 255, .1) !important; color: var(--sl-muted) !important; }
+/* Analizador NBA (Rachas › NBA › Analizar): encabezados de las tablas de cuartos con algo más de contraste */
+html:root body .cq-t .h { color: var(--sl-muted) !important; }
+html:root body .cq-t .h.t, html:root body .cq-pill { color: #E0E7FF !important; }
 /*__GENERADO__*/
 
 }
@@ -558,6 +569,7 @@ def _generado() -> str:
     """Hojas claras de otros módulos que se traducen automáticamente (si un módulo falla, se omite)."""
     fuentes = []
     for modulo, nombres in (("nba_hoy", ("_CSS_PROX", "_CSS_VIVO")), ("nba_sim_jugadores", ("CSS",)),
+                            ("nba_analisis", ("_CSS_PROX", "_CSS_VIVO")), ("nba_analisis_sim", ("CSS",)),   # Rachas › NBA › Analizar
                             ("football_proximos", ("_CSS",)), ("nba_panel", ("_CSS_SUPERFICIES",))):
         try:
             mod = importlib.import_module(modulo)
