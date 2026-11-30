@@ -95,11 +95,25 @@ _LOGO_APP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "
 
 @st.cache_data(show_spinner=False)
 def _logo_base64(_mtime=0.0):
+    """Logo reducido a 2× su tamaño en pantalla (~172 px): pesa ~10 veces menos y se envía dos veces
+    (imagen + máscara del reflejo) en cada recarga del menú."""
     try:
-        with open(_LOGO_APP, "rb") as f:
-            return base64.b64encode(f.read()).decode("ascii")
-    except OSError:
-        return ""
+        from PIL import Image
+        import io
+        with Image.open(_LOGO_APP) as im:
+            im = im.convert("RGBA")
+            ancho = 360
+            if im.width > ancho:
+                im = im.resize((ancho, round(im.height * ancho / im.width)), Image.LANCZOS)
+            buf = io.BytesIO()
+            im.save(buf, format="PNG", optimize=True)
+            return base64.b64encode(buf.getvalue()).decode("ascii")
+    except Exception:
+        try:
+            with open(_LOGO_APP, "rb") as f:
+                return base64.b64encode(f.read()).decode("ascii")
+        except OSError:
+            return ""
 
 
 def _marca_sidebar():
@@ -108,7 +122,10 @@ def _marca_sidebar():
     except OSError:
         mtime = 0.0
     b64 = _logo_base64(mtime)
-    media = (f'<div class="sl-brand-logo-wrap"><img class="sl-brand-img" src="data:image/png;base64,{b64}" alt="ScoreLine"/></div>'
+    media = (f'<div class="sl-brand-logo-wrap" style="--sl-logo-mask:url(data:image/png;base64,{b64})">'
+             f'<span class="sl-brand-halo" aria-hidden="true"></span>'
+             f'<img class="sl-brand-img" src="data:image/png;base64,{b64}" alt="ScoreLine"/>'
+             f'<span class="sl-brand-sheen" aria-hidden="true"></span></div>'
              if b64 else '<span class="sl-brand-fallback">ScoreLine</span>')
     st.sidebar.markdown(
         f'<div class="sl-brand-wrap"><div class="sl-brand-card">{media}</div>'

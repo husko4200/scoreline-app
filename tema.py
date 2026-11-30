@@ -297,10 +297,33 @@ html body .pl-todo { background: var(--sl-surface) !important; color: var(--sl-t
 html body [data-testid="stSidebar"] {
   --sb-bg: #141033; --sb-surface: #1C1745; --sb-hover: rgba(255, 255, 255, .05); --sb-line: rgba(255, 255, 255, .07);
   --sb-text: #EDEBFA; --sb-muted: #9C97C2; --sb-faint: #6E6A96; --sb-accent: #A99BFF; --sb-live: #FF6B6B;
-  border-right: 1px solid var(--sb-line) !important;
+  border-right: 0 !important;
+  /* Fondo premium: índigo profundo que se oscurece hacia abajo, un resplandor lavanda detrás del logo,
+     un eco magenta muy tenue abajo a la derecha y una retícula de puntos que se desvanece. */
+  background-color: #0B0820 !important;
+  background-image:
+    radial-gradient(120% 30% at 25% -2%, rgba(140, 118, 255, .62) 0%, rgba(118, 92, 255, .22) 42%, transparent 72%),
+    linear-gradient(125deg, transparent 0%, transparent 38%, rgba(255, 255, 255, .035) 46%, transparent 54%, transparent 100%),
+    radial-gradient(110% 32% at 105% 102%, rgba(222, 84, 255, .30) 0%, rgba(160, 70, 255, .10) 45%, transparent 72%),
+    radial-gradient(70% 26% at -15% 58%, rgba(70, 110, 255, .16) 0%, transparent 70%),
+    linear-gradient(180deg, #251C63 0%, #17113E 34%, #0E0A28 70%, #0A0720 100%) !important;
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, .05), 18px 0 50px -16px rgba(4, 2, 18, .85) !important;
 }
-html body [data-testid="stSidebar"], html body [data-testid="stSidebar"] > div:first-child, html body [data-testid="stSidebarContent"] {
-  background: var(--sb-bg) !important; background-image: none !important;
+html body [data-testid="stSidebar"] > div:first-child, html body [data-testid="stSidebarContent"] {
+  background: transparent !important; background-image: none !important; position: relative; z-index: 1;
+}
+/* Retícula de puntos y filo luminoso a la derecha (decoración, sin eventos) */
+html body [data-testid="stSidebar"]::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background-image: radial-gradient(rgba(200, 190, 255, .16) 1px, transparent 1.3px);
+  background-size: 16px 16px;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, .5) 26%, transparent 55%);
+  mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, .5) 26%, transparent 55%);
+}
+html body [data-testid="stSidebar"]::after {
+  content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 1px; z-index: 2; pointer-events: none;
+  background: linear-gradient(180deg, rgba(169, 155, 255, .2) 0%, rgba(190, 176, 255, .85) 12%, rgba(169, 155, 255, .3) 45%, rgba(222, 84, 255, .45) 88%, rgba(222, 84, 255, .1) 100%);
+  box-shadow: 0 0 12px rgba(169, 155, 255, .45);
 }
 html body [data-testid="stSidebarContent"] { scrollbar-color: rgba(255, 255, 255, .14) transparent !important; }
 html body [data-testid="stSidebar"] [data-testid="stSidebarUserContent"] { padding: 18px 14px 20px !important; }
@@ -312,11 +335,26 @@ html body [data-testid="stSidebar"] [data-testid="stSidebarHeader"] button,
 html body [data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] button,
 html body [data-testid="stSidebar"] [data-testid="stSidebarHeader"] [data-testid="stIconMaterial"] { color: var(--sb-muted) !important; -webkit-text-fill-color: var(--sb-muted) !important; }
 
-/* Marca: el logo original, sin brillo animado */
-html body .sl-brand-wrap { padding: 4px 12px 22px !important; margin: 0 0 4px !important; border: 0 !important; border-bottom: 1px solid var(--sb-line) !important; background: none !important; }
-html body .sl-brand-card { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
-html body .sl-brand-logo-wrap { position: relative; display: block; }
-html body .sl-brand-img { display: block; width: 100%; max-width: 172px; height: auto; filter: none !important; }
+/* Marca: logo con resplandor lavanda que respira y un reflejo que lo cruza de vez en cuando */
+html body .sl-brand-wrap { position: relative; padding: 6px 12px 22px !important; margin: 0 0 6px !important; border: 0 !important; background: none !important; }
+html body .sl-brand-wrap::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 1px;
+  background: linear-gradient(90deg, rgba(169, 155, 255, .45), rgba(169, 155, 255, .12) 55%, transparent); }
+html body .sl-brand-card { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; overflow: visible !important; }
+html body .sl-brand-logo-wrap { position: relative; display: block; width: 100%; max-width: 172px; isolation: isolate; transform: none !important; }
+html body .sl-brand-img { position: relative; z-index: 1; display: block; width: 100%; max-width: 172px; height: auto;
+  filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, .7)) drop-shadow(0 0 8px rgba(190, 172, 255, .9)) drop-shadow(0 0 22px rgba(140, 110, 255, .75)) drop-shadow(0 0 44px rgba(120, 90, 255, .5)) !important; }
+html body .sl-brand-halo { position: absolute; z-index: 0; left: -22%; right: -22%; top: -110%; bottom: -110%; pointer-events: none; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(160, 136, 255, .75), rgba(124, 96, 255, .30) 50%, transparent 100%);
+  filter: blur(14px); animation: sl-logo-respira 4.5s ease-in-out infinite; }
+html body .sl-brand-sheen { position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  -webkit-mask-image: var(--sl-logo-mask); mask-image: var(--sl-logo-mask);
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  background: linear-gradient(105deg, transparent 0%, transparent 40%, rgba(255, 255, 255, .95) 50%, transparent 60%, transparent 100%);
+  background-size: 300% 100%; background-repeat: no-repeat; background-position: 130% 0;
+  mix-blend-mode: screen; animation: sl-logo-reflejo 6.5s cubic-bezier(.45, 0, .2, 1) 1.2s infinite; }
+@keyframes sl-logo-respira { 0%, 100% { opacity: .65; transform: scale(.96); } 50% { opacity: 1; transform: scale(1.08); } }
+@keyframes sl-logo-reflejo { 0% { background-position: 130% 0; } 30%, 100% { background-position: -30% 0; } }
+@media (prefers-reduced-motion: reduce) { html body :is(.sl-brand-halo, .sl-brand-sheen) { animation: none !important; } html body .sl-brand-sheen { display: none; } }
 html body .sl-brand-sub { margin: 10px 0 0 !important; padding: 0 !important; font-size: .74rem !important; font-weight: 400 !important;
   letter-spacing: 0 !important; text-transform: none !important; color: var(--sb-muted) !important; }
 html body .sl-brand-sub span { color: var(--sb-muted) !important; }
@@ -343,17 +381,19 @@ html body [data-testid="stSidebar"] .stButton > button svg.sl-icon { color: var(
 html body [data-testid="stSidebar"] .stButton > button:hover svg.sl-icon { color: var(--sb-muted) !important; }
 html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] .stButton > button[kind="primary"],
 html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] button[kind="primary"] {
-  background: rgba(169, 155, 255, .12) !important; background-image: none !important;
+  background: linear-gradient(90deg, rgba(169, 155, 255, .22) 0%, rgba(169, 155, 255, .08) 70%, rgba(169, 155, 255, .04) 100%) !important;
   color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important;
-  border: 0 !important; border-left: 0 !important; box-shadow: inset 2px 0 0 var(--sb-accent) !important; font-weight: 600 !important;
+  border: 0 !important; border-left: 0 !important; font-weight: 600 !important;
+  box-shadow: inset 2px 0 0 var(--sb-accent), inset 0 0 0 1px rgba(169, 155, 255, .16), inset 0 1px 0 rgba(255, 255, 255, .06), -6px 0 18px -8px rgba(169, 155, 255, .7) !important;
 }
 html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] button[kind="primary"] :is(p, span) { color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; }
 html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] button[kind="primary"] svg.sl-icon { color: var(--sb-accent) !important; }
-html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] button[kind="primary"]:hover { background: rgba(169, 155, 255, .16) !important; }
+html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] button[kind="primary"]:hover { background: linear-gradient(90deg, rgba(169, 155, 255, .26) 0%, rgba(169, 155, 255, .10) 70%, rgba(169, 155, 255, .05) 100%) !important; }
 html body [data-testid="stSidebar"] .stButton > button:focus-visible { outline: 2px solid var(--sb-accent) !important; outline-offset: 1px !important; }
 html body [data-testid="stSidebar"] .stButton > button::before, html body [data-testid="stSidebar"] .stButton > button::after { content: none !important; display: none !important; }
 html body [data-testid="stSidebar"] .stButton > button:focus:not(:focus-visible) { outline: none !important; box-shadow: none !important; }
-html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] button[kind="primary"]:focus:not(:focus-visible) { box-shadow: inset 2px 0 0 var(--sb-accent) !important; }
+html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] button[kind="primary"]:focus:not(:focus-visible) {
+  box-shadow: inset 2px 0 0 var(--sb-accent), inset 0 0 0 1px rgba(169, 155, 255, .16), inset 0 1px 0 rgba(255, 255, 255, .06), -6px 0 18px -8px rgba(169, 155, 255, .7) !important; }
 
 /* Notificaciones (expander) */
 html body [data-testid="stSidebar"] [data-testid="stExpander"] { background: transparent !important; border: 0 !important; border-radius: 8px !important; box-shadow: none !important; }
