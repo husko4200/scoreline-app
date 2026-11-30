@@ -433,7 +433,7 @@ def panel(deporte: str, prefijo: str = "rch") -> None:
                 unsafe_allow_html=True)
 
 
-SECCION_DEPORTES = {"Fútbol": "⚽ Fútbol", "NBA": "🏀 NBA", "Tenis": "🎾 Tenis"}
+SECCION_DEPORTES = {"Fútbol": "Fútbol", "NBA": "NBA", "Tenis": "Tenis"}   # el ícono lo pone tema.py (como en Favoritos)
 
 
 def pagina() -> None:
@@ -441,7 +441,8 @@ def pagina() -> None:
     una liga y la compara con la cuota de la casa, y las rachas activas de Fútbol, NBA y Tenis."""
     import analizar_futbol as af
     st.markdown(CSS + af.CSS, unsafe_allow_html=True)
-    st.markdown('<h1 class="rch-h1">Rachas</h1><p class="rch-sub">Quién llega en racha y si la cuota de la casa la paga bien.</p>',
+    import tema
+    st.markdown(tema.cabecera_html("Rachas", "Quién llega en racha y si la cuota de la casa la paga bien."),
                 unsafe_allow_html=True)
     if st.session_state.get("rch_pag_dep") not in SECCION_DEPORTES:
         st.session_state["rch_pag_dep"] = "Fútbol"
@@ -569,8 +570,6 @@ CSS = """
 .rch-fichas small { flex-basis: 100%; text-align: right; color: #A1A1AA; font-size: .66rem; margin-top: 2px; }
 .rch-txt { margin: 10px 0 0; color: #3F3F46; font-size: .82rem !important; line-height: 1.45; }
 .rch-pie { margin: 12px 0 0; color: #A1A1AA; font-size: .72rem; text-align: center; }
-.rch-h1 { margin: 0 0 .2rem; font-size: 1.75rem; font-weight: 650; letter-spacing: -.02em; }
-.rch-sub { margin: 0 0 .8rem; color: var(--sl-muted, #71717A); font-size: .9rem; }
 @media (max-width: 640px) {
   .rch-grid { grid-template-columns: 1fr; }
   .rch-num strong { font-size: 1.8rem; }
