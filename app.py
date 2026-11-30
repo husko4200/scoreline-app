@@ -36,6 +36,7 @@ import anuncios  # noqa: E402
 import analizador  # noqa: E402
 import auth  # noqa: E402
 import bienvenida  # noqa: E402
+import carga  # noqa: E402
 import chatbot_ai  # noqa: E402
 import pronostico_partido  # noqa: E402
 import rachas  # noqa: E402
@@ -475,6 +476,7 @@ estilos.cargar("deporte")  # capa global «app deportiva» (css/deporte.css o la
 efectos.aplicar(estilo)  # colores por deporte + animaciones
 pulido.aplicar(estilo)   # identidad visual ScoreLine unificada (no toca las tablas)
 tema.aplicar()           # tema claro y sobrio: la capa de estilo final
+carga.aplicar()          # animación de carga «ScoreLine AI analizando» (todos los st.spinner y st.progress)
 movimiento.aplicar(estilo, list(SECCIONES).index(seccion))  # animaciones, interacciones y sonido (va al último)
 oscuro.aplicar()         # modo oscuro con el degradado de la portada (solo si el dispositivo está en oscuro)
 _auto_abrir_sidebar_escritorio()
