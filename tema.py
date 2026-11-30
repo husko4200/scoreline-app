@@ -1210,6 +1210,89 @@ html body .sl-vh-kpis { padding-top: 12px; border-top: 1px dashed var(--sl-borde
 html body .sl-vh-kpis > div { margin-top: 0 !important; padding-top: 0 !important; border-top: 0 !important; }
 html body .stApp [class*="st-key-nba_panel_partido"] [data-testid="stExpander"] details { border-radius: 12px !important; background: var(--sl-surface) !important; }
 
+/* ═════════ Favoritos (favoritos_pagina.py): pestañas de deporte, buscador con estrellas y «Siguiendo» ═════════
+   Sobrio a propósito: tipografía, líneas finas y escudos reales; el único color es la estrella (ámbar). */
+html body .stApp .fv-cab h1 { margin: 0 0 4px !important; padding: 0 !important; font-size: 1.85rem !important; font-weight: 700 !important;
+  letter-spacing: -.025em !important; color: var(--sl-text) !important; }
+html body .stApp .fv-cab p { margin: 0 0 6px; font-size: .92rem; color: var(--sl-muted); max-width: 640px; }
+
+/* pestañas de deporte: texto con subrayado, sin cápsulas */
+html body .stApp .st-key-fv_dep [role="radiogroup"] { display: flex !important; gap: 28px !important; padding: 0 !important; background: none !important;
+  border: 0 !important; border-bottom: 1px solid var(--sl-border) !important; border-radius: 0 !important; box-shadow: none !important; width: 100%; }
+html body .stApp .st-key-fv_dep [role="radiogroup"] > button { position: relative; display: inline-flex !important; align-items: center !important; gap: 8px !important;
+  height: 44px !important; min-height: 44px !important; padding: 0 2px !important; margin: 0 0 -1px !important; border: 0 !important; border-radius: 0 !important;
+  background: none !important; box-shadow: none !important; color: var(--sl-muted) !important; transition: color .15s ease !important; }
+html body .stApp .st-key-fv_dep [role="radiogroup"] > button :is(p, span, div) { color: inherit !important; -webkit-text-fill-color: inherit !important;
+  font-size: .95rem !important; font-weight: 600 !important; margin: 0 !important; }
+html body .stApp .st-key-fv_dep [role="radiogroup"] > button::before { content: ""; width: 17px; height: 17px; flex: none; background: currentColor;
+  -webkit-mask: var(--fv-ico) center / contain no-repeat; mask: var(--fv-ico) center / contain no-repeat; }
+html body .stApp .st-key-fv_dep [role="radiogroup"] > button:nth-child(1) { --fv-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5l3.8 2.8-1.4 4.4H9.6l-1.4-4.4z'/%3E%3Cpath d='M12 3v4.5M15.8 10.3l4.4-1.6M14.4 14.7l2.7 3.9M9.6 14.7l-2.7 3.9M8.2 10.3L3.8 8.7'/%3E%3C/svg%3E"); }
+html body .stApp .st-key-fv_dep [role="radiogroup"] > button:nth-child(2) { --fv-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M3 12h18M12 3v18M5.7 5.7c3.4 3.4 3.4 9.2 0 12.6M18.3 5.7c-3.4 3.4-3.4 9.2 0 12.6'/%3E%3C/svg%3E"); }
+html body .stApp .st-key-fv_dep [role="radiogroup"] > button:nth-child(3) { --fv-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M5.6 5.6a9 9 0 0 1 0 12.8M18.4 5.6a9 9 0 0 0 0 12.8'/%3E%3C/svg%3E"); }
+html body .stApp .st-key-fv_dep [role="radiogroup"] > button:hover { color: var(--sl-text) !important; background: none !important; }
+html body .stApp .st-key-fv_dep [role="radiogroup"] > button:is([aria-checked="true"], [data-selected="true"]) { color: var(--sl-text) !important;
+  box-shadow: inset 0 -2px 0 var(--sl-text) !important; background: none !important; }
+html body .stApp .st-key-fv_dep [role="radiogroup"] > button::after { content: none !important; display: none !important; }
+
+/* buscador */
+html body .stApp .st-key-fv_q [data-testid="stTextInputRootElement"] { height: 50px !important; border-radius: 12px !important; border: 1px solid var(--sl-border-strong) !important;
+  background: var(--sl-surface) !important; box-shadow: none !important; transition: border-color .15s ease; }
+html body .stApp .st-key-fv_q:focus-within [data-testid="stTextInputRootElement"] { border-color: var(--sl-text-2) !important; }
+html body .stApp .st-key-fv_q input { font-size: .98rem !important; color: var(--sl-text) !important; -webkit-text-fill-color: var(--sl-text) !important; background: transparent !important; }
+html body .stApp .st-key-fv_q [data-testid="stTextInputIcon"] [data-testid="stIconMaterial"] { color: var(--sl-muted) !important; font-size: 1.3rem !important; }
+
+/* tarjetas: resultados y «Siguiendo» */
+html body .stApp :is(.st-key-fv_resultados, .st-key-fv_panel) { background: var(--sl-surface); border: 1px solid var(--sl-border); border-radius: 14px;
+  padding: 6px 0 8px; gap: 0 !important; box-shadow: none; }
+html body .stApp :is(.st-key-fv_resultados, .st-key-fv_panel) [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
+html body .fv-rotulo { padding: 12px 18px 8px; font-size: .72rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--sl-muted); }
+html body .fv-nota { margin: 0; padding: 10px 18px 12px; font-size: .84rem; line-height: 1.5; color: var(--sl-muted); }
+html body .fv-nota.fv-error { color: var(--sl-loss); }
+html body .fv-panel-cab { display: flex; align-items: baseline; justify-content: space-between; padding: 12px 18px 6px; }
+html body .fv-panel-cab b { font-size: 1.02rem; font-weight: 700; color: var(--sl-text); letter-spacing: -.01em; }
+html body .fv-panel-cab span { font-size: .82rem; font-weight: 600; color: var(--sl-muted); font-variant-numeric: tabular-nums; }
+html body .fv-grupo { display: flex; align-items: center; gap: 8px; padding: 16px 18px 6px; font-size: .72rem; font-weight: 600; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--sl-muted); }
+html body .fv-grupo i { font-style: normal; font-variant-numeric: tabular-nums; color: var(--sl-faint); }
+html body .fv-grupo::after { content: ""; flex: 1; height: 1px; background: var(--sl-border); }
+
+/* filas: escudo o foto, nombre, subtítulo y estrella */
+html body .stApp [class*="st-key-fv_fila_"] { flex-wrap: nowrap !important; align-items: center !important; gap: 8px !important;
+  padding: 6px 10px 6px 18px; border-top: 1px solid var(--sl-border); transition: background-color .12s ease; }
+html body .stApp [class*="st-key-fv_fila_"]:hover { background: var(--sl-hover); }
+html body .stApp [class*="st-key-fv_fila_"] > [data-testid="stElementContainer"]:first-child { flex: 1 1 auto !important; min-width: 0 !important; width: auto !important; }
+html body .stApp [class*="st-key-fv_fila_"] > [data-testid="stElementContainer"]:last-child { flex: 0 0 auto !important; width: auto !important; }
+html body .fv-fila { display: flex; align-items: center; gap: 12px; min-width: 0; }
+html body .fv-img { flex: none; width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; overflow: hidden;
+  background: var(--sl-surface-2); border: 1px solid var(--sl-border); }
+html body .fv-img img { width: 26px; height: 26px; object-fit: contain; }
+html body .fv-img.es-persona { border-radius: 50%; }
+html body .fv-img.es-persona img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+html body .fv-img span { font-size: .74rem; font-weight: 700; color: var(--sl-muted); }
+html body .fv-txt { display: flex; flex-direction: column; min-width: 0; }
+html body .fv-txt b { font-size: .92rem; font-weight: 600; color: var(--sl-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body .fv-txt small { font-size: .76rem; color: var(--sl-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body .st-key-fv_panel .fv-img { width: 30px; height: 30px; }
+html body .st-key-fv_panel .fv-img img { width: 22px; height: 22px; }
+html body .st-key-fv_panel .fv-img.es-persona img { width: 100%; height: 100%; }
+
+/* estrella: gris sin marcar, ámbar marcada; el texto del botón queda solo para lectores de pantalla */
+html body .stApp :is([class*="st-key-fv_no_"], [class*="st-key-fv_si_"]) .stButton > button {
+  position: relative; width: 38px !important; height: 38px !important; min-height: 38px !important; padding: 0 !important; border-radius: 50% !important;
+  border: 0 !important; background: transparent !important; box-shadow: none !important; transition: background-color .12s ease, transform .12s ease !important; }
+html body .stApp :is([class*="st-key-fv_no_"], [class*="st-key-fv_si_"]) .stButton > button > div { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+html body .stApp :is([class*="st-key-fv_no_"], [class*="st-key-fv_si_"]) .stButton > button::before { content: "" !important; display: block !important; position: absolute; inset: 0; margin: auto;
+  width: 21px; height: 21px; -webkit-mask: var(--fv-estrella) center / contain no-repeat; mask: var(--fv-estrella) center / contain no-repeat; }
+html body .stApp :is([class*="st-key-fv_no_"], [class*="st-key-fv_si_"]) .stButton > button::after { content: none !important; display: none !important; }
+html body .stApp [class*="st-key-fv_no_"] .stButton > button::before { --fv-estrella: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z' fill='none' stroke='%23000' stroke-width='1.7' stroke-linejoin='round'/%3E%3C/svg%3E"); background: var(--sl-faint); }
+html body .stApp [class*="st-key-fv_no_"] .stButton > button:hover::before { background: #E0A400; }
+html body .stApp [class*="st-key-fv_si_"] .stButton > button::before { --fv-estrella: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z' fill='%23000'/%3E%3C/svg%3E"); background: #F2B705; animation: fv-estrella .32s cubic-bezier(.3, 1.6, .5, 1); }
+html body .stApp :is([class*="st-key-fv_no_"], [class*="st-key-fv_si_"]) .stButton > button:hover { background: var(--sl-hover) !important; }
+html body .stApp :is([class*="st-key-fv_no_"], [class*="st-key-fv_si_"]) .stButton > button:active { transform: scale(.9); }
+html body .stApp :is([class*="st-key-fv_no_"], [class*="st-key-fv_si_"]) .stButton > button:focus-visible { outline: 2px solid var(--sl-text-2) !important; outline-offset: 1px; }
+@keyframes fv-estrella { 0% { transform: scale(.6); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { html body .stApp [class*="st-key-fv_si_"] .stButton > button::before { animation: none; } }
+
 /* ═════════ Barra superior: deporte a la izquierda; lupa, cuenta y menú ☰ a la derecha ═════════
    Los tres botones son cuadrados de 40 px con la misma superficie que las tarjetas (--sl-surface / --sl-border),
    así funcionan en claro y en oscuro sin reglas aparte. */
