@@ -296,18 +296,19 @@ html body .pl-todo { background: var(--sl-surface) !important; color: var(--sl-t
    y el estado del día como mini marcador. Sin degradados ni mayúsculas decorativas. */
 html body [data-testid="stSidebar"] {
   --sb-bg: #141033; --sb-surface: #1C1745; --sb-hover: rgba(255, 255, 255, .05); --sb-line: rgba(255, 255, 255, .07);
-  --sb-text: #EDEBFA; --sb-muted: #9C97C2; --sb-faint: #6E6A96; --sb-accent: #A99BFF; --sb-live: #FF6B6B;
+  --sb-text: #F1EFFC; --sb-muted: #A6A1CC; --sb-faint: #706B9A; --sb-accent: #B4A5FF; --sb-live: #FF6B6B;
+  --sb-violet: #8B5CF6; --sb-pink: #F472B6; --sb-cyan: #5EEAD4;
+  --sb-grad: linear-gradient(100deg, #A78BFA 0%, #F472B6 100%);
   border-right: 0 !important;
-  /* Fondo premium: índigo profundo que se oscurece hacia abajo, un resplandor lavanda detrás del logo,
-     un eco magenta muy tenue abajo a la derecha y una retícula de puntos que se desvanece. */
+  /* Fondo «aurora»: índigo profundo, luz violeta arriba, un toque turquesa a media altura
+     y un rosa suave abajo. Más limpio que la versión anterior (sin franja diagonal). */
   background-color: #0B0820 !important;
   background-image:
-    radial-gradient(120% 30% at 25% -2%, rgba(140, 118, 255, .62) 0%, rgba(118, 92, 255, .22) 42%, transparent 72%),
-    linear-gradient(125deg, transparent 0%, transparent 38%, rgba(255, 255, 255, .035) 46%, transparent 54%, transparent 100%),
-    radial-gradient(110% 32% at 105% 102%, rgba(222, 84, 255, .30) 0%, rgba(160, 70, 255, .10) 45%, transparent 72%),
-    radial-gradient(70% 26% at -15% 58%, rgba(70, 110, 255, .16) 0%, transparent 70%),
-    linear-gradient(180deg, #251C63 0%, #17113E 34%, #0E0A28 70%, #0A0720 100%) !important;
-  box-shadow: inset -1px 0 0 rgba(255, 255, 255, .05), 18px 0 50px -16px rgba(4, 2, 18, .85) !important;
+    radial-gradient(110% 26% at 20% -4%, rgba(139, 92, 246, .55) 0%, rgba(139, 92, 246, .16) 45%, transparent 72%),
+    radial-gradient(55% 18% at 112% 44%, rgba(94, 234, 212, .10) 0%, transparent 70%),
+    radial-gradient(100% 28% at 0% 104%, rgba(244, 114, 182, .22) 0%, rgba(192, 80, 220, .08) 45%, transparent 72%),
+    linear-gradient(180deg, #1F1756 0%, #150F3A 32%, #0E0A29 68%, #0A0720 100%) !important;
+  box-shadow: 18px 0 50px -16px rgba(4, 2, 18, .85) !important;
 }
 html body [data-testid="stSidebar"] > div:first-child, html body [data-testid="stSidebarContent"] {
   background: transparent !important; background-image: none !important; position: relative; z-index: 1;
@@ -315,15 +316,14 @@ html body [data-testid="stSidebar"] > div:first-child, html body [data-testid="s
 /* Retícula de puntos y filo luminoso a la derecha (decoración, sin eventos) */
 html body [data-testid="stSidebar"]::before {
   content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
-  background-image: radial-gradient(rgba(200, 190, 255, .16) 1px, transparent 1.3px);
-  background-size: 16px 16px;
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, .5) 26%, transparent 55%);
-  mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, .5) 26%, transparent 55%);
+  background-image: radial-gradient(rgba(200, 190, 255, .11) 1px, transparent 1.3px);
+  background-size: 18px 18px;
+  -webkit-mask-image: radial-gradient(120% 34% at 20% 0%, #000 0%, rgba(0, 0, 0, .4) 45%, transparent 75%);
+  mask-image: radial-gradient(120% 34% at 20% 0%, #000 0%, rgba(0, 0, 0, .4) 45%, transparent 75%);
 }
 html body [data-testid="stSidebar"]::after {
   content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 1px; z-index: 2; pointer-events: none;
-  background: linear-gradient(180deg, rgba(169, 155, 255, .2) 0%, rgba(190, 176, 255, .85) 12%, rgba(169, 155, 255, .3) 45%, rgba(222, 84, 255, .45) 88%, rgba(222, 84, 255, .1) 100%);
-  box-shadow: 0 0 12px rgba(169, 155, 255, .45);
+  background: linear-gradient(180deg, rgba(167, 139, 250, 0) 0%, rgba(167, 139, 250, .7) 14%, rgba(255, 255, 255, .08) 50%, rgba(244, 114, 182, .55) 88%, rgba(244, 114, 182, 0) 100%);
 }
 html body [data-testid="stSidebarContent"] { scrollbar-color: rgba(255, 255, 255, .14) transparent !important; }
 html body [data-testid="stSidebar"] [data-testid="stSidebarUserContent"] { padding: 18px 14px 20px !important; }
@@ -336,73 +336,93 @@ html body [data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] butt
 html body [data-testid="stSidebar"] [data-testid="stSidebarHeader"] [data-testid="stIconMaterial"] { color: var(--sb-muted) !important; -webkit-text-fill-color: var(--sb-muted) !important; }
 
 /* Marca: logo con resplandor lavanda que respira y un reflejo que lo cruza de vez en cuando */
-html body .sl-brand-wrap { position: relative; padding: 6px 12px 22px !important; margin: 0 0 6px !important; border: 0 !important; background: none !important; }
+html body .sl-brand-wrap { position: relative; padding: 8px 12px 22px !important; margin: 0 0 8px !important; border: 0 !important; background: none !important; }
 html body .sl-brand-wrap::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 1px;
-  background: linear-gradient(90deg, rgba(169, 155, 255, .45), rgba(169, 155, 255, .12) 55%, transparent); }
+  background: linear-gradient(90deg, rgba(167, 139, 250, .55), rgba(244, 114, 182, .30) 45%, transparent 90%); }
 html body .sl-brand-card { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; overflow: visible !important; }
 html body .sl-brand-logo-wrap { position: relative; display: block; width: 100%; max-width: 172px; isolation: isolate; transform: none !important; }
 html body .sl-brand-img { position: relative; z-index: 1; display: block; width: 100%; max-width: 172px; height: auto;
-  filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, .7)) drop-shadow(0 0 8px rgba(190, 172, 255, .9)) drop-shadow(0 0 22px rgba(140, 110, 255, .75)) drop-shadow(0 0 44px rgba(120, 90, 255, .5)) !important; }
-html body .sl-brand-halo { position: absolute; z-index: 0; left: -22%; right: -22%; top: -110%; bottom: -110%; pointer-events: none; border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(160, 136, 255, .75), rgba(124, 96, 255, .30) 50%, transparent 100%);
-  filter: blur(14px); animation: sl-logo-respira 4.5s ease-in-out infinite; }
+  filter: drop-shadow(0 0 .5px rgba(255, 255, 255, .6)) drop-shadow(0 0 6px rgba(196, 181, 253, .65)) drop-shadow(0 4px 18px rgba(139, 92, 246, .55)) !important; }
+html body .sl-brand-halo { position: absolute; z-index: 0; left: -12%; right: -6%; top: -70%; bottom: -70%; pointer-events: none; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(139, 92, 246, .50), rgba(244, 114, 182, .16) 55%, transparent 100%);
+  filter: blur(16px); animation: sl-logo-respira 5s ease-in-out infinite; }
 html body .sl-brand-sheen { position: absolute; inset: 0; z-index: 2; pointer-events: none;
   -webkit-mask-image: var(--sl-logo-mask); mask-image: var(--sl-logo-mask);
   -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
   background: linear-gradient(105deg, transparent 0%, transparent 40%, rgba(255, 255, 255, .95) 50%, transparent 60%, transparent 100%);
   background-size: 300% 100%; background-repeat: no-repeat; background-position: 130% 0;
   mix-blend-mode: screen; animation: sl-logo-reflejo 6.5s cubic-bezier(.45, 0, .2, 1) 1.2s infinite; }
-@keyframes sl-logo-respira { 0%, 100% { opacity: .65; transform: scale(.96); } 50% { opacity: 1; transform: scale(1.08); } }
+@keyframes sl-logo-respira { 0%, 100% { opacity: .7; transform: scale(.97); } 50% { opacity: 1; transform: scale(1.05); } }
 @keyframes sl-logo-reflejo { 0% { background-position: 130% 0; } 30%, 100% { background-position: -30% 0; } }
 @media (prefers-reduced-motion: reduce) { html body :is(.sl-brand-halo, .sl-brand-sheen) { animation: none !important; } html body .sl-brand-sheen { display: none; } }
-html body .sl-brand-sub { margin: 10px 0 0 !important; padding: 0 !important; font-size: .74rem !important; font-weight: 400 !important;
-  letter-spacing: 0 !important; text-transform: none !important; color: var(--sb-muted) !important; }
-html body .sl-brand-sub span { color: var(--sb-muted) !important; }
+html body .sl-brand-sub { margin: 12px 0 0 !important; padding: 0 !important; font-size: .66rem !important; font-weight: 600 !important;
+  letter-spacing: .14em !important; text-transform: uppercase !important; color: var(--sb-muted) !important; }
+html body .sl-brand-sub span { background: linear-gradient(90deg, #C4B5FD, #F9A8D4); -webkit-background-clip: text; background-clip: text;
+  color: transparent !important; -webkit-text-fill-color: transparent !important; }
 
 /* Grupos de navegación */
 /* Streamlit pone margin-bottom negativo a los bloques de texto: en el menú eso pegaba las etiquetas a los botones */
 html body [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
 html body [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] > div:first-child { margin-bottom: 0 !important; }
-html body .sl-nav-label { display: block; font-size: .75rem !important; font-weight: 500 !important; letter-spacing: 0 !important; text-transform: none !important;
-  color: var(--sb-faint) !important; margin: 22px 12px 8px !important; padding: 0 !important; line-height: 1 !important; }
+html body .sl-nav-label { display: flex; align-items: center; gap: 10px; font-size: .64rem !important; font-weight: 600 !important; letter-spacing: .16em !important; text-transform: uppercase !important;
+  color: var(--sb-faint) !important; margin: 24px 12px 10px !important; padding: 0 !important; line-height: 1 !important; }
+html body .sl-nav-label::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(167, 139, 250, .28), transparent); }
 
 /* Botones del menú */
 html body [data-testid="stSidebar"] .stButton > button,
 html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] .stButton > button[kind="secondary"] {
   position: relative; background: transparent !important; background-image: none !important;
   color: var(--sb-muted) !important; -webkit-text-fill-color: var(--sb-muted) !important;
-  border: 0 !important; border-left: 0 !important; border-radius: 8px !important; box-shadow: none !important;
-  font-weight: 500 !important; font-size: .9rem !important; min-height: 40px !important; padding: .5rem .8rem !important; gap: 12px !important;
-  justify-content: flex-start !important; transition: background-color .15s ease, color .15s ease !important;
+  border: 1px solid transparent !important; border-radius: 12px !important; box-shadow: none !important;
+  font-weight: 500 !important; font-size: .9rem !important; letter-spacing: .005em !important; min-height: 42px !important; padding: .5rem .8rem !important; gap: 12px !important;
+  justify-content: flex-start !important; transition: background-color .2s ease, color .2s ease, transform .2s cubic-bezier(.22, 1, .36, 1), border-color .2s ease !important;
 }
 html body [data-testid="stSidebar"] .stButton > button :is(p, span, div) { color: inherit !important; -webkit-text-fill-color: inherit !important; }
-html body [data-testid="stSidebar"] .stButton > button:hover { background: var(--sb-hover) !important; color: var(--sb-text) !important; -webkit-text-fill-color: var(--sb-text) !important; }
-html body [data-testid="stSidebar"] .stButton > button svg.sl-icon { color: var(--sb-faint) !important; transition: color .15s ease; }
-html body [data-testid="stSidebar"] .stButton > button:hover svg.sl-icon { color: var(--sb-muted) !important; }
+html body [data-testid="stSidebar"] .stButton > button:hover { background: rgba(255, 255, 255, .045) !important; border-color: rgba(255, 255, 255, .06) !important;
+  color: var(--sb-text) !important; -webkit-text-fill-color: var(--sb-text) !important; }
+html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] .stButton > button[kind="secondary"]:hover { transform: translateX(3px); }
+html body [data-testid="stSidebar"] .stButton > button svg.sl-icon { color: var(--sb-faint) !important; transition: color .2s ease, transform .2s ease; }
+html body [data-testid="stSidebar"] .stButton > button:hover svg.sl-icon { color: var(--sb-pink) !important; transform: scale(1.08); }
+/* Sección activa: píldora con degradado violeta → rosa, borde degradado y un punto de luz a la derecha */
 html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] .stButton > button[kind="primary"],
 html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] button[kind="primary"] {
-  background: linear-gradient(90deg, rgba(169, 155, 255, .22) 0%, rgba(169, 155, 255, .08) 70%, rgba(169, 155, 255, .04) 100%) !important;
-  color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important;
-  border: 0 !important; border-left: 0 !important; font-weight: 600 !important;
-  box-shadow: inset 2px 0 0 var(--sb-accent), inset 0 0 0 1px rgba(169, 155, 255, .16), inset 0 1px 0 rgba(255, 255, 255, .06), -6px 0 18px -8px rgba(169, 155, 255, .7) !important;
+  background:
+    linear-gradient(100deg, rgba(139, 92, 246, .34) 0%, rgba(236, 72, 153, .16) 100%) padding-box,
+    linear-gradient(#150F3A, #150F3A) padding-box,
+    linear-gradient(100deg, rgba(196, 181, 253, .75) 0%, rgba(244, 114, 182, .55) 100%) border-box !important;
+  border: 1px solid transparent !important; border-left: 1px solid transparent !important;
+  color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; font-weight: 600 !important;
+  box-shadow: 0 8px 22px -10px rgba(236, 72, 153, .55), 0 4px 14px -6px rgba(139, 92, 246, .55), inset 0 1px 0 rgba(255, 255, 255, .10) !important;
+}
+html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] button[kind="primary"]::after {
+  content: "" !important; display: block !important; position: absolute; right: 14px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%;
+  background: var(--sb-pink); box-shadow: 0 0 0 3px rgba(244, 114, 182, .18), 0 0 10px rgba(244, 114, 182, .9);
 }
 html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] button[kind="primary"] :is(p, span) { color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; }
-html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] button[kind="primary"] svg.sl-icon { color: var(--sb-accent) !important; }
-html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] button[kind="primary"]:hover { background: linear-gradient(90deg, rgba(169, 155, 255, .26) 0%, rgba(169, 155, 255, .10) 70%, rgba(169, 155, 255, .05) 100%) !important; }
+html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] button[kind="primary"] svg.sl-icon { color: #F9A8D4 !important; filter: drop-shadow(0 0 6px rgba(244, 114, 182, .6)); }
+html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] button[kind="primary"]:hover {
+  background:
+    linear-gradient(100deg, rgba(139, 92, 246, .42) 0%, rgba(236, 72, 153, .22) 100%) padding-box,
+    linear-gradient(#150F3A, #150F3A) padding-box,
+    linear-gradient(100deg, rgba(196, 181, 253, .9) 0%, rgba(244, 114, 182, .7) 100%) border-box !important; }
 html body [data-testid="stSidebar"] .stButton > button:focus-visible { outline: 2px solid var(--sb-accent) !important; outline-offset: 1px !important; }
 html body [data-testid="stSidebar"] .stButton > button::before, html body [data-testid="stSidebar"] .stButton > button::after { content: none !important; display: none !important; }
 html body [data-testid="stSidebar"] .stButton > button:focus:not(:focus-visible) { outline: none !important; box-shadow: none !important; }
 html body [data-testid="stSidebar"] [class*="st-key-_nav_btn_"] button[kind="primary"]:focus:not(:focus-visible) {
-  box-shadow: inset 2px 0 0 var(--sb-accent), inset 0 0 0 1px rgba(169, 155, 255, .16), inset 0 1px 0 rgba(255, 255, 255, .06), -6px 0 18px -8px rgba(169, 155, 255, .7) !important; }
+  box-shadow: 0 8px 22px -10px rgba(236, 72, 153, .55), 0 4px 14px -6px rgba(139, 92, 246, .55), inset 0 1px 0 rgba(255, 255, 255, .10) !important; }
 
 /* Notificaciones (expander) */
 html body [data-testid="stSidebar"] [data-testid="stExpander"] { background: transparent !important; border: 0 !important; border-radius: 8px !important; box-shadow: none !important; }
 html body [data-testid="stSidebar"] [data-testid="stExpander"] details, html body [data-testid="stSidebar"] [data-testid="stExpander"] summary { background: transparent !important; border: 0 !important; }
-html body [data-testid="stSidebar"] [data-testid="stExpander"] { margin-top: 18px !important; padding-top: 14px !important; border-top: 1px solid var(--sb-line) !important; border-radius: 0 !important; }
-html body [data-testid="stSidebar"] [data-testid="stExpander"] summary { padding: .5rem .8rem !important; border-radius: 8px !important; min-height: 40px; }
-html body [data-testid="stSidebar"] [data-testid="stExpander"] summary:hover { background: var(--sb-hover) !important; }
-html body [data-testid="stSidebar"] [data-testid="stExpander"] summary :is(p, span) { color: var(--sb-muted) !important; -webkit-text-fill-color: var(--sb-muted) !important; font-size: .875rem !important; font-weight: 500 !important; }
-html body [data-testid="stSidebar"] [data-testid="stExpander"] summary :is(svg.sl-icon, [data-testid="stIconMaterial"]) { color: var(--sb-faint) !important; -webkit-text-fill-color: var(--sb-faint) !important; }
+html body [data-testid="stSidebar"] [data-testid="stExpander"] { margin-top: 22px !important; padding-top: 0 !important; border-top: 0 !important; border-radius: 14px !important; overflow: hidden; }
+html body [data-testid="stSidebar"] [data-testid="stExpander"] details {
+  background: linear-gradient(135deg, rgba(139, 92, 246, .14), rgba(244, 114, 182, .06)) padding-box,
+              linear-gradient(135deg, rgba(196, 181, 253, .35), rgba(244, 114, 182, .18) 60%, rgba(255, 255, 255, .04)) border-box !important;
+  border: 1px solid transparent !important; border-radius: 14px !important; }
+html body [data-testid="stSidebar"] [data-testid="stExpander"] summary { padding: .6rem .85rem !important; border-radius: 14px !important; min-height: 44px; }
+html body [data-testid="stSidebar"] [data-testid="stExpander"] summary:hover { background: rgba(255, 255, 255, .04) !important; }
+html body [data-testid="stSidebar"] [data-testid="stExpander"] summary :is(p, span) { color: var(--sb-text) !important; -webkit-text-fill-color: var(--sb-text) !important; font-size: .875rem !important; font-weight: 600 !important; }
+html body [data-testid="stSidebar"] [data-testid="stExpander"] summary :is(svg.sl-icon, [data-testid="stIconMaterial"]) { color: #F9A8D4 !important; -webkit-text-fill-color: #F9A8D4 !important; }
 html body [data-testid="stSidebar"] [data-testid="stExpander"] [data-testid="stExpanderDetails"] :is(p, li, span, label) { color: var(--sb-muted) !important; -webkit-text-fill-color: var(--sb-muted) !important; }
 html body [data-testid="stSidebar"] [data-testid="stExpander"] .stButton > button { justify-content: center !important; background: var(--sb-surface) !important; color: var(--sb-text) !important; -webkit-text-fill-color: var(--sb-text) !important; }
 
@@ -429,7 +449,7 @@ html body .sl-profile-card { background: var(--sb-surface) !important; border: 1
 html body .sl-profile-name { color: var(--sb-text) !important; }
 html body .sl-profile-role { color: var(--sb-muted) !important; }
 html body .sl-profile-avatar { background: rgba(169, 155, 255, .18) !important; color: var(--sb-accent) !important; box-shadow: none !important; border: 0 !important; }
-html body .sl-sb-sep { height: 1px !important; background: var(--sb-line) !important; margin: 18px 0 14px !important; border: 0 !important; }
+html body .sl-sb-sep { height: 1px !important; background: linear-gradient(90deg, rgba(167, 139, 250, .35), rgba(244, 114, 182, .18) 50%, transparent) !important; margin: 18px 0 14px !important; border: 0 !important; }
 html body .sl-sb-foot { margin-top: 20px !important; padding: 0 12px !important; background: none !important; border: 0 !important; }
 html body .sl-sb-foot, html body .sl-sb-foot * { color: var(--sb-faint) !important; font-size: .7rem !important; line-height: 1.5 !important; }
 
