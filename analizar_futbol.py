@@ -755,6 +755,63 @@ def resultados(params: dict) -> None:
                 'resultado. +18</div>', unsafe_allow_html=True)
 
 
+
+# Estilos del selector «¿Qué racha buscas?» (opciones sueltas en cápsula y mini menú al pasar el mouse). Plantilla con el
+# prefijo de las claves de Streamlit: «af» (este analizador) y «anba» / «anbj» (NBA: equipos y jugadores).
+_CSS_MENU = """/* «¿Qué racha buscas?»: opciones en cápsula; las estadísticas abren un mini menú al pasar el mouse (o al tocarlas) */
+.af-lbl {{ margin: 4px 0 -2px; font-size: .875rem; color: var(--sl-text, #18181B); }}
+html:root body .st-key-{P}_tipos {{ flex-wrap: wrap !important; gap: 8px !important; align-items: center !important; overflow: visible !important; }}
+html:root body .st-key-{P}_tipos > * {{ width: auto !important; flex: 0 0 auto !important; min-width: 0 !important; }}
+html:root body .st-key-{P}_tipos > [data-testid="stElementContainer"] .stButton > button[kind], html:root body .af-chip {{
+  display: inline-flex !important; align-items: center !important; gap: 7px; height: 36px !important; min-height: 36px !important;
+  padding: 0 15px !important; border-radius: 999px !important; border: 1px solid var(--sl-border, #E4E4E7) !important;
+  background: var(--sl-surface, #FFFFFF) !important; background-image: none !important; box-shadow: none !important;
+  color: var(--sl-text-2, #3F3F46) !important; -webkit-text-fill-color: var(--sl-text-2, #3F3F46) !important;
+  font-size: .88rem !important; font-weight: 500 !important; white-space: nowrap; cursor: pointer; user-select: none;
+  transition: background-color .15s ease, border-color .15s ease !important; }}
+html:root body .st-key-{P}_tipos > [data-testid="stElementContainer"] .stButton > button[kind] :is(p, span) {{ color: inherit !important;
+  -webkit-text-fill-color: inherit !important; font-size: inherit !important; font-weight: inherit !important; }}
+html:root body .st-key-{P}_tipos > [data-testid="stElementContainer"] .stButton > button[kind]:hover, html:root body .af-chip:hover {{
+  border-color: var(--sl-border-strong, #D4D4D8) !important; background: var(--sl-hover, #F4F4F5) !important; }}
+/* elegido: índigo suave */
+html:root body .st-key-{P}_tipos > [data-testid="stElementContainer"] .stButton > button[kind="primary"],
+html:root body [class*="st-key-{P}_grp_"][class*="_on"] .af-chip {{
+  background: var(--sl-accent-soft, #EEF2FF) !important; border-color: var(--sl-accent-line, #C7D2FE) !important;
+  color: var(--sl-accent, #4F46E5) !important; -webkit-text-fill-color: var(--sl-accent, #4F46E5) !important; font-weight: 600 !important; }}
+.af-chip i {{ width: 7px; height: 7px; margin: -3px 0 0 1px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor;
+  transform: rotate(45deg); opacity: .55; transition: transform .15s ease; }}
+html:root body [class*="st-key-{P}_grp_"] {{ position: relative !important; width: auto !important; gap: 0 !important; }}
+html:root body [class*="st-key-{P}_grp_"] [data-testid="stMarkdownContainer"] {{ margin-bottom: 0 !important; }}
+html:root body [class*="st-key-{P}_grp_"] [data-testid="stMarkdownContainer"] p {{ margin: 0 !important; line-height: 1 !important; }}
+/* cada opción tiene su animación de entrada (aísla el z-index): la que está abierta pasa por encima de las demás */
+html:root body .st-key-{P}_tipos > :is(:hover, :focus-within) {{ position: relative !important; z-index: 61 !important; }}
+html:root body [class*="st-key-{P}_grp_"]:is(:hover, :focus-within) .af-chip i {{ transform: rotate(225deg); margin-top: 3px; }}
+/* el mini menú: oculto hasta pasar el mouse por la opción (o tocarla: queda enfocada) */
+html:root body [class*="st-key-{P}_grp_"] > [data-testid="stLayoutWrapper"]:has(> [class*="st-key-{P}_menu_"]) {{
+  display: none !important; position: absolute !important; top: 100%; left: 0; z-index: 60; padding-top: 6px; width: max-content; }}
+html:root body [class*="st-key-{P}_grp_"]:is(:hover, :focus-within) > [data-testid="stLayoutWrapper"]:has(> [class*="st-key-{P}_menu_"]) {{
+  display: block !important; }}
+html:root body [class*="st-key-{P}_menu_"] {{ min-width: 250px; padding: 6px !important; gap: 2px !important; border-radius: 12px;
+  background: var(--sl-ib-solid, #FFFFFF); border: 1px solid var(--sl-border, #E4E4E7);
+  box-shadow: 0 12px 32px -10px rgba(9, 9, 11, .28), 0 2px 6px rgba(9, 9, 11, .06); animation: {P}-menu .14s ease both; }}
+@keyframes {P}-menu {{ from {{ opacity: 0; transform: translateY(-4px); }} to {{ opacity: 1; transform: none; }} }}
+html:root body [class*="st-key-{P}_menu_"] .stButton > button[kind] {{
+  justify-content: flex-start !important; height: 38px !important; min-height: 38px !important; padding: 0 12px !important;
+  border-radius: 8px !important; border: 0 !important; background: transparent !important; background-image: none !important;
+  box-shadow: none !important; color: var(--sl-text, #18181B) !important; -webkit-text-fill-color: var(--sl-text, #18181B) !important;
+  font-size: .88rem !important; font-weight: 500 !important; text-align: left !important; }}
+html:root body [class*="st-key-{P}_menu_"] .stButton > button[kind] > div {{ justify-content: flex-start !important; width: 100%; }}
+html:root body [class*="st-key-{P}_menu_"] .stButton > button[kind] :is(p, span) {{ color: inherit !important;
+  -webkit-text-fill-color: inherit !important; font-size: inherit !important; font-weight: inherit !important; text-align: left !important; }}
+html:root body [class*="st-key-{P}_menu_"] .stButton > button[kind]:hover {{ background: var(--sl-hover, #F4F4F5) !important; }}
+html:root body [class*="st-key-{P}_menu_"] .stButton > button[kind="primary"] {{ background: var(--sl-accent-soft, #EEF2FF) !important;
+  color: var(--sl-accent, #4F46E5) !important; -webkit-text-fill-color: var(--sl-accent, #4F46E5) !important; font-weight: 600 !important; }}
+"""
+
+
+def css_menu(prefijo: str) -> str:
+    return _CSS_MENU.format(P=prefijo)
+
 CSS = """<style>
 .af-hero { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 16px; margin: 4px 0 10px;
   background: linear-gradient(135deg, #FFF7ED, #FFFFFF 60%); border: 1px solid #FED7AA; }
@@ -763,55 +820,7 @@ CSS = """<style>
 .af-hero b { display: block; color: #18181B; font-size: 1rem; }
 .af-hero span { color: #52525B; font-size: .84rem; line-height: 1.4; }
 .af-dlg-intro { margin: -4px 0 6px; color: #52525B; font-size: .88rem; line-height: 1.45; }
-/* «¿Qué racha buscas?»: opciones en cápsula; las estadísticas abren un mini menú al pasar el mouse (o al tocarlas) */
-.af-lbl { margin: 4px 0 -2px; font-size: .875rem; color: var(--sl-text, #18181B); }
-html:root body .st-key-af_tipos { flex-wrap: wrap !important; gap: 8px !important; align-items: center !important; overflow: visible !important; }
-html:root body .st-key-af_tipos > * { width: auto !important; flex: 0 0 auto !important; min-width: 0 !important; }
-html:root body :is(.st-key-af_t_gana, .st-key-af_t_pierde) .stButton > button[kind], html:root body .af-chip {
-  display: inline-flex !important; align-items: center !important; gap: 7px; height: 36px !important; min-height: 36px !important;
-  padding: 0 15px !important; border-radius: 999px !important; border: 1px solid var(--sl-border, #E4E4E7) !important;
-  background: var(--sl-surface, #FFFFFF) !important; background-image: none !important; box-shadow: none !important;
-  color: var(--sl-text-2, #3F3F46) !important; -webkit-text-fill-color: var(--sl-text-2, #3F3F46) !important;
-  font-size: .88rem !important; font-weight: 500 !important; white-space: nowrap; cursor: pointer; user-select: none;
-  transition: background-color .15s ease, border-color .15s ease !important; }
-html:root body :is(.st-key-af_t_gana, .st-key-af_t_pierde) .stButton > button[kind] :is(p, span) { color: inherit !important;
-  -webkit-text-fill-color: inherit !important; font-size: inherit !important; font-weight: inherit !important; }
-html:root body :is(.st-key-af_t_gana, .st-key-af_t_pierde) .stButton > button[kind]:hover, html:root body .af-chip:hover {
-  border-color: var(--sl-border-strong, #D4D4D8) !important; background: var(--sl-hover, #F4F4F5) !important; }
-/* elegido: índigo suave */
-html:root body :is(.st-key-af_t_gana, .st-key-af_t_pierde) .stButton > button[kind="primary"],
-html:root body [class*="st-key-af_grp_"][class*="_on"] .af-chip {
-  background: var(--sl-accent-soft, #EEF2FF) !important; border-color: var(--sl-accent-line, #C7D2FE) !important;
-  color: var(--sl-accent, #4F46E5) !important; -webkit-text-fill-color: var(--sl-accent, #4F46E5) !important; font-weight: 600 !important; }
-.af-chip i { width: 7px; height: 7px; margin: -3px 0 0 1px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor;
-  transform: rotate(45deg); opacity: .55; transition: transform .15s ease; }
-html:root body [class*="st-key-af_grp_"] { position: relative !important; width: auto !important; gap: 0 !important; }
-html:root body [class*="st-key-af_grp_"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
-html:root body [class*="st-key-af_grp_"] [data-testid="stMarkdownContainer"] p { margin: 0 !important; line-height: 1 !important; }
-/* cada opción tiene su animación de entrada (aísla el z-index): la que está abierta pasa por encima de las demás */
-html:root body .st-key-af_tipos > :is(:hover, :focus-within) { position: relative !important; z-index: 61 !important; }
-html:root body [class*="st-key-af_grp_"]:is(:hover, :focus-within) .af-chip i { transform: rotate(225deg); margin-top: 3px; }
-/* el mini menú: oculto hasta pasar el mouse por la opción (o tocarla: queda enfocada) */
-html:root body [class*="st-key-af_grp_"] > [data-testid="stLayoutWrapper"]:has(> [class*="st-key-af_menu_"]) {
-  display: none !important; position: absolute !important; top: 100%; left: 0; z-index: 60; padding-top: 6px; width: max-content; }
-html:root body [class*="st-key-af_grp_"]:is(:hover, :focus-within) > [data-testid="stLayoutWrapper"]:has(> [class*="st-key-af_menu_"]) {
-  display: block !important; }
-html:root body [class*="st-key-af_menu_"] { min-width: 250px; padding: 6px !important; gap: 2px !important; border-radius: 12px;
-  background: var(--sl-ib-solid, #FFFFFF); border: 1px solid var(--sl-border, #E4E4E7);
-  box-shadow: 0 12px 32px -10px rgba(9, 9, 11, .28), 0 2px 6px rgba(9, 9, 11, .06); animation: af-menu .14s ease both; }
-@keyframes af-menu { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-html:root body [class*="st-key-af_menu_"] .stButton > button[kind] {
-  justify-content: flex-start !important; height: 38px !important; min-height: 38px !important; padding: 0 12px !important;
-  border-radius: 8px !important; border: 0 !important; background: transparent !important; background-image: none !important;
-  box-shadow: none !important; color: var(--sl-text, #18181B) !important; -webkit-text-fill-color: var(--sl-text, #18181B) !important;
-  font-size: .88rem !important; font-weight: 500 !important; text-align: left !important; }
-html:root body [class*="st-key-af_menu_"] .stButton > button[kind] > div { justify-content: flex-start !important; width: 100%; }
-html:root body [class*="st-key-af_menu_"] .stButton > button[kind] :is(p, span) { color: inherit !important;
-  -webkit-text-fill-color: inherit !important; font-size: inherit !important; font-weight: inherit !important; text-align: left !important; }
-html:root body [class*="st-key-af_menu_"] .stButton > button[kind]:hover { background: var(--sl-hover, #F4F4F5) !important; }
-html:root body [class*="st-key-af_menu_"] .stButton > button[kind="primary"] { background: var(--sl-accent-soft, #EEF2FF) !important;
-  color: var(--sl-accent, #4F46E5) !important; -webkit-text-fill-color: var(--sl-accent, #4F46E5) !important; font-weight: 600 !important; }
-.af-team small { display: block; font-size: .7rem; font-weight: 500; color: #A1A1AA; overflow: hidden; text-overflow: ellipsis; }
+""" + css_menu("af") + """.af-team small { display: block; font-size: .7rem; font-weight: 500; color: #A1A1AA; overflow: hidden; text-overflow: ellipsis; }
 .af-best { position: relative; margin: 6px 0 14px; padding: 16px 18px; border-radius: 16px; background: #FFFFFF;
   border: 1px solid #E4E4E7; box-shadow: 0 8px 24px -12px rgba(9, 9, 11, .18); overflow: hidden; }
 .af-best::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: linear-gradient(90deg, #F97316, #EF4444); }

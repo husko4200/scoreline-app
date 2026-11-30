@@ -1,4 +1,5 @@
-"""Sección NBA: un solo lugar con dos grupos (Equipos y Jugadores) y sus vistas.
+"""Sección NBA: un solo lugar con dos grupos (Equipos y Jugadores) y sus vistas. El grupo se elige en el submenú
+«Estadísticas» del menú lateral (app.py); aquí arriba solo van las vistas del grupo.
 
 Cada herramienta aparece una sola vez.
 """
@@ -13,14 +14,14 @@ import streamlit as st
 import auth
 import ficha_equipos
 import nba
-import nba_equipos
 import nba_extra as nx
 import nba_hoy
 import nba_jugadores
 import pulido
+from secciones import EST_GRUPO, EST_JUGADORES
 
 # Etiquetas de las vistas (un solo lugar para editar nombres)
-LINEAS, PLANTELES = "🎯 Líneas", "🛡️ Planteles"   # «Próximos» pasó a su propia sección: Simulaciones IA (app.py)
+LINEAS = "🎯 Líneas"   # «Próximos» pasó a Simulaciones IA y «Planteles» a su propia sección del menú lateral (app.py)
 JUG_STATS = "📈 Estadísticas"
 COMBINADAS = "💎 Combinadas con IA (PRO)"
 
@@ -77,7 +78,6 @@ def _combinadas():
 VISTAS = {
     G_EQUIPOS: {
         LINEAS:     Vista(_lineas),
-        PLANTELES:  Vista(nba_equipos.render),
     },
     G_JUGADORES: {
         JUG_STATS:   Vista(nba_jugadores.render),
@@ -167,10 +167,9 @@ def _css_fondo() -> str:
             '.stApp::before,.stApp::after,[data-testid="stAppViewContainer"]::before,[data-testid="stAppViewContainer"]::after,'
             '[data-testid="stMain"]::before,[data-testid="stMain"]::after{{background:none !important;background-image:none !important;'
             'animation:none !important}}'
-            # Grupo y vista: cada grupo de botones ocupa todo el ancho de su columna, en una sola línea y con las opciones centradas
-            '[data-testid="stMain"] .st-key-nba_grupo [role="radiogroup"],[data-testid="stMain"] [class*="st-key-nba_vista_"] [role="radiogroup"]'
+            # Vista: el grupo de botones ocupa todo el ancho de su columna, en una sola línea y con las opciones centradas
+            '[data-testid="stMain"] [class*="st-key-nba_vista_"] [role="radiogroup"]'
             '{width:100% !important;flex-wrap:nowrap !important;justify-content:center !important}'
-            '[data-testid="stMain"] .st-key-nba_grupo [role="radiogroup"] label,'
             '[data-testid="stMain"] [class*="st-key-nba_vista_"] [role="radiogroup"] label'
             '{flex:1 1 auto !important;justify-content:center !important;white-space:nowrap}'
             # Menos aire vertical: el título de cada vista pegado a la barra de herramientas
@@ -182,17 +181,18 @@ def render():
     st.markdown(f"<style>{_css_fondo()}</style>", unsafe_allow_html=True)
     pulido.cabecera("NBA", "Equipos y jugadores")
     if st.session_state.pop("nba_ir_a_lineas", False):   # lo pone el botón «Analizar» de Simulaciones IA
-        st.session_state["nba_grupo"] = G_EQUIPOS
-        st.session_state[f"nba_vista_{G_EQUIPOS}"] = LINEAS
-    if st.session_state.get("nba_grupo") not in VISTAS:
-        st.session_state.pop("nba_grupo", None)   # un grupo que ya no existe (p. ej. «Liga», de una sesión anterior)
-    # Una sola fila compacta: grupo, vista y «Actualizar datos»
-    c_grupo, c_vista, _, c_btn = st.columns([2.2, 3.4, 0.2, 1.6], vertical_alignment="center", gap="small")
-    grupo = c_grupo.radio("Grupo", list(VISTAS), horizontal=True, label_visibility="collapsed", key="nba_grupo")
+        st.session_state[f"nba_vista_{G_EQUIPOS}"] = LINEAS   # el grupo (Equipos) ya lo fijó app.py antes del menú
+    # El grupo (Equipos o Jugadores) se elige en el submenú «Estadísticas» del menú lateral (app.py).
+    grupo = G_JUGADORES if st.session_state.get(EST_GRUPO) == EST_JUGADORES else G_EQUIPOS
+    # Una sola fila compacta: vista y «Actualizar datos»
+    c_vista, _, c_btn = st.columns([3.4, 2.4, 1.6], vertical_alignment="center", gap="small")
     if st.session_state.get(f"nba_vista_{grupo}") not in VISTAS[grupo]:
         st.session_state.pop(f"nba_vista_{grupo}", None)   # una vista que ya no existe (p. ej. de una sesión anterior)
-    nombre = c_vista.radio("Vista", list(VISTAS[grupo]), horizontal=True, label_visibility="collapsed",
-                           key=f"nba_vista_{grupo}")
+    if len(VISTAS[grupo]) > 1:   # con una sola vista (Equipos: Líneas) no hace falta el selector
+        nombre = c_vista.radio("Vista", list(VISTAS[grupo]), horizontal=True, label_visibility="collapsed",
+                               key=f"nba_vista_{grupo}")
+    else:
+        nombre = next(iter(VISTAS[grupo]))
     vista = VISTAS[grupo][nombre]
     _boton_actualizar(c_btn)
     if grupo == G_JUGADORES:

@@ -69,6 +69,49 @@ def guardar(prefs: dict) -> bool:
         return False
 
 
+# ---------------------------------------------------------------- modo oscuro / claro
+TEMAS = ("oscuro", "claro")
+TEMA_DEFECTO = "oscuro"          # la app se ve en oscuro mientras el usuario no elija otra cosa (modo_tema.py)
+_K_TEMA = "sl_tema_cuenta"       # (correo, modo) leído de la cuenta en esta sesión
+
+
+def tema() -> str | None:
+    """El modo que la persona guardó en su cuenta («oscuro» | «claro»), o None si no inició sesión o nunca eligió.
+    Se lee de la cuenta una vez por sesión."""
+    email = _email()
+    if not email:
+        return None
+    guardado = st.session_state.get(_K_TEMA)
+    if guardado and guardado[0] == email:
+        return guardado[1]
+    try:
+        import auth
+        valor = (auth._obtener_usuario(email) or {}).get("tema")
+    except Exception:  # noqa: BLE001
+        valor = None
+    valor = valor if valor in TEMAS else None
+    st.session_state[_K_TEMA] = (email, valor)
+    return valor
+
+
+def guardar_tema(modo: str) -> bool:
+    """Guarda en la cuenta el modo elegido con el interruptor del menú ☰ (lo llama el botón oculto que pulsa
+    modo_tema.py). Sin sesión no hace nada: el navegador ya lo recuerda. Devuelve si quedó guardado en la cuenta."""
+    email = _email()
+    if modo not in TEMAS or not email:
+        return False
+    st.session_state[_K_TEMA] = (email, modo)
+    try:
+        import auth
+        registro = dict(auth._obtener_usuario(email) or {})
+        if not registro:
+            return False
+        registro["tema"] = modo
+        return bool(auth._guardar_usuario(email, registro))
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def aplicar(prefs: dict, abrir_seccion: bool = True) -> None:
     """Ajusta la app a las preferencias: deporte de la barra superior y, al salir de la portada, abre Inicio
     (siempre Inicio, elija lo que elija en «¿Qué buscas?»)."""

@@ -225,8 +225,21 @@ html body .stApp .st-key-bv_cuenta :is(.st-key-bv_siguiente button, button[kind=
 html body .stApp .st-key-bv_cuenta :is(.st-key-bv_siguiente button, button[kind="primaryFormSubmit"]):hover { filter: brightness(1.08); }
 /* Formularios en oscuro */
 html body .stApp .st-key-bv_cuenta [data-testid="stForm"] { border: 0 !important; padding: 0 !important; background: none !important; }
+/* Campos: un color sólido (--bv-campo), el mismo con el que se tapa el autocompletado del navegador (abajo) */
+html body .stApp .st-key-bv_cuenta { --bv-campo: #221E4B; }
 html body .stApp .st-key-bv_cuenta :is([data-baseweb="input"], [data-baseweb="base-input"], [data-testid="stTextInputRootElement"]) {
-  background: rgba(255, 255, 255, .06) !important; border-color: rgba(255, 255, 255, .14) !important; border-radius: 10px !important; }
+  background: var(--bv-campo) !important; border-color: rgba(255, 255, 255, .14) !important; border-radius: 10px !important; }
+/* Autocompletado (Chrome, Edge, Safari): al rellenar el correo y la contraseña el navegador pinta el campo celeste claro y el
+   texto blanco no se leía. Ese color no se cambia con «background»: se tapa con una sombra interior del color del campo.
+   Cada regla va sola: un pseudo que el navegador no conoce anularía la regla entera. */
+html body .stApp .st-key-bv_cuenta input:-webkit-autofill,
+html body .stApp .st-key-bv_cuenta input:-webkit-autofill:hover,
+html body .stApp .st-key-bv_cuenta input:-webkit-autofill:focus,
+html body .stApp .st-key-bv_cuenta input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px var(--bv-campo) inset !important; box-shadow: 0 0 0 1000px var(--bv-campo) inset !important;
+  -webkit-text-fill-color: #FFFFFF !important; caret-color: #FFFFFF !important; transition: background-color 600000s 0s, color 600000s 0s; }
+html body .stApp .st-key-bv_cuenta input:autofill {
+  box-shadow: 0 0 0 1000px var(--bv-campo) inset !important; -webkit-text-fill-color: #FFFFFF !important; caret-color: #FFFFFF !important; }
 html body .stApp .st-key-bv_cuenta [data-testid="stTextInputRootElement"] > div { background: transparent !important; }
 /* el formulario va más apretado que el resto (la portada es fija) */
 html body .stApp .st-key-bv_cuenta [data-testid="stForm"] [data-testid="stVerticalBlock"] { gap: 8px !important; }

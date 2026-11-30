@@ -13,7 +13,7 @@ Este archivo solo arma el menú y enruta a cada página:
   calendario.py  página Calendario (partidos por día de fútbol, NBA y tenis ATP/WTA, con tus favoritos)
   nba_hoy.py     página Simulaciones IA (partidos NBA de hoy y mañana, pronóstico y simulación de jugadores)
   opiniones_pagina.py / opiniones.py   página Opiniones (estrellas y comentarios; los administradores las moderan)
-  sesiones.py    la sesión sigue al recargar la página (cookie con token) e id del navegador para quien no entró
+  sesiones.py    la sesión sigue al recargar la página (token guardado en el navegador) e id del navegador
   auth_google.py «Continuar con Google» (st.login): entra o crea la cuenta con el correo de Google
   favoritos.py / favoritos_datos.py   favoritos globales y sus datos
   tema.py        tema claro y sobrio (capa de estilo final)
@@ -50,6 +50,7 @@ import pronostico_partido  # noqa: E402
 import rachas  # noqa: E402
 import diagnostico  # noqa: E402
 import diseno  # noqa: E402
+import en_vivo  # noqa: E402
 import efectos  # noqa: E402
 import estilos  # noqa: E402
 import franja  # noqa: E402
@@ -58,7 +59,8 @@ import football  # noqa: E402
 import inicio  # noqa: E402
 import modo_tema  # noqa: E402
 import movimiento  # noqa: E402
-import nba  # noqa: E402
+
+import nba_equipos  # noqa: E402
 import nba_hoy  # noqa: E402
 import opiniones_pagina  # noqa: E402
 import sesiones  # noqa: E402
@@ -71,7 +73,8 @@ import favoritos_pagina  # noqa: E402
 import pulido  # noqa: E402
 import tema  # noqa: E402
 import tennis_lineas  # noqa: E402
-from secciones import DESCRIPCIONES, DIAGNOSTICO, FUTBOL, INICIO, NBA, VIVO  # noqa: E402
+from secciones import (DESCRIPCIONES, DIAGNOSTICO, EST_EQUIPOS, EST_GRUPO, EST_JUGADORES, FUTBOL, INICIO,  # noqa: E402
+                       NBA, VIVO)
 import recarga  # noqa: E402
 
 # Tras un push, Streamlit Cloud relee app.py pero puede dejar en memoria la versión vieja de los módulos
@@ -86,11 +89,12 @@ ANALIZADOR = "📈 Analizador"   # ya no está en el menú (lo abre el buscador 
 RACHAS = "🔥 Rachas"
 FAVORITOS = "★ Favoritos"
 CALENDARIO = "📅 Calendario"
-SIMULACIONES = "🧠 Simulaciones IA"   # antes era la vista «Próximos» de NBA en Más herramientas
+SIMULACIONES = "🧠 Simulaciones IA"   # antes era la vista «Próximos» de NBA en Estadísticas
+PLANTELES = "👥 Planteles"            # antes era la vista «Planteles» de NBA › Equipos (nba_equipos.py)
 OPINIONES = "💬 Opiniones"            # estrellas y comentarios de los usuarios registrados (opiniones_pagina.py)
 DEPORTES = ["NBA", "Fútbol", "Tenis"]
-# «sl_deporte»: el último deporte elegido (en las pestañas de En vivo y Más herramientas, en las preferencias o al buscar).
-# Ya no hay selector en la barra superior; lo leen En vivo, Más herramientas, el Analizador, Favoritos y Calendario.
+# «sl_deporte»: el último deporte elegido (en las pestañas de En vivo y Estadísticas, en las preferencias o al buscar).
+# Ya no hay selector en la barra superior; lo leen En vivo, Estadísticas, el Analizador, Favoritos y Calendario.
 if st.session_state.get("sl_deporte") not in DEPORTES:
     st.session_state["sl_deporte"] = "NBA"
 
@@ -103,6 +107,7 @@ for _nombre, _desc in DESCRIPCIONES.items():
         SECCIONES[FAVORITOS] = "Tus equipos y jugadores guardados."
         SECCIONES[CALENDARIO] = "Partidos por día de las ligas más populares, la NBA y el tenis ATP/WTA."
         SECCIONES[SIMULACIONES] = "Partidos NBA de hoy y mañana: pronóstico, simulación de jugadores y rotaciones."
+        SECCIONES[PLANTELES] = "Los 30 equipos de la NBA y el plantel actual de cada uno."
         SECCIONES[OPINIONES] = "Puntuaciones y comentarios de quienes usan ScoreLine."
     if _nombre == FUTBOL:
         SECCIONES[TENIS] = "Líneas ATP/WTA: games, tie-breaks, superficie y desgaste físico."
@@ -245,8 +250,7 @@ def pagina_inicio():
     inicio.pagina_inicio()   # la portada de favoritos ahora vive en su propia sección (pagina_favoritos)
 
 
-_VIVO_CADA_SEG = 30
-_PESTANAS = ["Fútbol", "NBA", "Tenis"]   # mismo orden (e íconos, en tema.py) que las pestañas de Favoritos y Calendario
+_PESTANAS = ["Fútbol", "NBA", "Tenis"]   # mismo orden (e íconos, en tema.py) que las pestañas del Calendario
 
 
 def _elegir_deporte(clave, al_elegir=None):
@@ -270,18 +274,8 @@ def _pestanas_deporte(clave, actual, al_elegir=None):
 
 
 def pagina_vivo():
-    """Marcadores en vivo de un deporte (pestañas Fútbol · NBA · Tenis); el panel se actualiza solo cada 30 s."""
-    st.markdown(tema.cabecera_html("En vivo", vivo=True), unsafe_allow_html=True)
-    deporte = _pestanas_deporte("vivo_dep", st.session_state.get("sl_deporte", "NBA"))
-    paneles = {"NBA": nba.live_panel, "Fútbol": football.live_panel}
-    if deporte not in paneles:
-        st.markdown('<div class="vc vc-vacio" style="background:#fff;border:1px solid var(--sl-border);border-radius:16px;'
-                    'padding:40px 24px;text-align:center"><b>Los marcadores de tenis en vivo llegarán pronto</b>'
-                    '<p style="margin:.4rem 0 0;color:var(--sl-muted)">Por ahora puedes revisar NBA y fútbol, '
-                    'o revisar las rachas de tenis en Rachas.</p></div>', unsafe_allow_html=True)
-        return
-    # st.fragment vuelve a ejecutar solo el panel, sin recargar toda la página ni perder los controles.
-    st.fragment(paneles[deporte], run_every=_VIVO_CADA_SEG)()
+    """Todos los partidos en vivo de las ligas más populares, en secciones Fútbol · NBA · Tenis (en_vivo.py)."""
+    en_vivo.render()
 
 
 def pagina_favoritos():
@@ -289,13 +283,52 @@ def pagina_favoritos():
     favoritos_pagina.render()
 
 
+# Simulaciones IA tiene dos vistas de los partidos NBA de hoy y mañana: {nombre: descripción de la cabecera}
+_SIM_VISTAS = {
+    "Simulaciones": "Partidos NBA de hoy y mañana: pronóstico del modelo, simulación de jugadores y rotaciones y cómo "
+                    "sería la paliza más probable.",
+    "Analizador de partidos": "Partidos NBA de hoy y mañana con su pronóstico, las líneas recomendadas (hándicap, total "
+                              "y jugadores), las casas de apuestas frente al modelo, ritmo, fatiga, cara a cara y cuánto "
+                              "acierta el modelo.",
+}
+
+
+def _sim_restaurar():
+    """Tocar la vista que ya estaba elegida la desmarca: aquí se vuelve a marcar."""
+    if st.session_state.get("sim_vista") not in _SIM_VISTAS:
+        st.session_state["sim_vista"] = st.session_state.get("_sim_vista_ok", "Simulaciones")
+    st.session_state["_sim_vista_ok"] = st.session_state["sim_vista"]
+
+
 def pagina_simulaciones():
-    """Simulaciones IA: partidos NBA de hoy y mañana con su pronóstico, la simulación de jugadores y rotaciones y la
-    paliza más probable (nba_hoy.proximos). «Analizar» lleva a NBA › Líneas con los dos equipos cargados."""
-    st.markdown(tema.cabecera_html("Simulaciones IA", "Partidos NBA de hoy y mañana: pronóstico del modelo, simulación "
-                                   "de jugadores y rotaciones y cómo sería la paliza más probable."), unsafe_allow_html=True)
+    """Simulaciones IA, con dos vistas de los partidos NBA de hoy y mañana:
+    · Simulaciones (nba_hoy.proximos): pronóstico, simulación de jugadores y rotaciones y la paliza más probable;
+      «Analizar» lleva a NBA › Líneas con los dos equipos cargados.
+    · Analizador de partidos (nba_analisis.proximos): líneas recomendadas, casas frente al modelo, ritmo, fatiga, cara a
+      cara e historial de aciertos (antes estaba en Rachas › NBA)."""
+    if st.session_state.get("sim_vista") not in _SIM_VISTAS:
+        st.session_state["sim_vista"] = st.session_state.get("_sim_vista_ok", "Simulaciones")
+    vista = st.session_state["sim_vista"]
+    st.markdown(tema.cabecera_html("Simulaciones IA", _SIM_VISTAS[vista]), unsafe_allow_html=True)
     st.markdown(f"<style>{nba_panel._CSS_SUPERFICIES}</style>", unsafe_allow_html=True)   # tablas como en NBA
-    nba_hoy.proximos()
+    st.segmented_control("Vista", list(_SIM_VISTAS), key="sim_vista", label_visibility="collapsed",
+                         on_change=_sim_restaurar)
+    if vista == "Simulaciones":
+        nba_hoy.proximos()
+        return
+    import nba_analisis
+    try:
+        nba_analisis.proximos()
+    except Exception:  # noqa: BLE001
+        import logging
+        logging.getLogger(__name__).exception("analizador de partidos NBA")
+        st.warning("El analizador de partidos no pudo cargar los datos ahora mismo. Inténtalo de nuevo en un momento.")
+
+
+def pagina_planteles():
+    """Planteles: los escudos de los 30 equipos NBA y, al tocar uno, su plantel actual con la ficha de cada jugador."""
+    st.markdown(f"<style>{nba_panel._CSS_SUPERFICIES}</style>", unsafe_allow_html=True)   # tablas como en NBA
+    nba_equipos.render()
 
 
 def _abrir_favoritos(deporte):
@@ -317,24 +350,45 @@ _ETIQUETAS_MENU = {
     FAVORITOS: "Favoritos",
     CALENDARIO: "Calendario",
     SIMULACIONES: "Simulaciones IA",
+    PLANTELES: "Planteles",
     OPINIONES: "Opiniones",
     NBA: "NBA",
     FUTBOL: "Fútbol",
     TENIS: "Tenis",
 }
-# Seis destinos. Las herramientas propias de cada deporte (líneas, planteles, combinadas…) siguen disponibles en
-# «Más herramientas»: abre las del último deporte elegido y, arriba, unas pestañas pasan a las de otro deporte.
+# Seis destinos. Las herramientas propias de cada deporte (líneas, combinadas…) siguen disponibles en
+# «Estadísticas»: un submenú del menú lateral con Equipos y Jugadores, que abre ese grupo en el último deporte elegido;
+# arriba, unas pestañas pasan a otro deporte. El tenis no tiene equipos: siempre va en Jugadores.
 _SECCIONES_NAV = [INICIO, VIVO, RACHAS, FAVORITOS, CALENDARIO, SIMULACIONES]
 _HERRAMIENTAS = {"NBA": NBA, "Fútbol": FUTBOL, "Tenis": TENIS}
+_EST_ABIERTO = "_sl_est_abierto"   # submenú «Estadísticas»: None = abierto solo dentro de la sección; True/False = a mano
 
 
 def _ir_a(seccion_destino):
     st.session_state["seccion"] = seccion_destino
+    st.session_state.pop(_EST_ABIERTO, None)   # al cambiar de sección el submenú vuelve a abrirse o cerrarse solo
+
+
+def _alternar_estadisticas(abierto):
+    """«Estadísticas» del menú lateral: abre o cierra su submenú (Equipos y Jugadores) sin cambiar de página."""
+    st.session_state[_EST_ABIERTO] = not abierto
+
+
+def _abrir_estadisticas(grupo):
+    """Equipos o Jugadores del submenú: ese grupo en el deporte abierto (o el último elegido). Equipos en tenis → NBA."""
+    deporte = next((d for d, s in _HERRAMIENTAS.items() if s == st.session_state.get("seccion")),
+                   st.session_state.get("sl_deporte", "NBA"))
+    if grupo == EST_EQUIPOS and deporte == "Tenis":
+        deporte = "NBA"
+    st.session_state[EST_GRUPO] = grupo
+    _ir_a(_HERRAMIENTAS.get(deporte, NBA))
 
 
 def _abrir_herramientas(deporte):
-    """Pestaña de «Más herramientas»: pasa a las herramientas de ese deporte."""
+    """Pestaña de «Estadísticas»: pasa a las herramientas de ese deporte (el tenis solo tiene Jugadores)."""
     st.session_state["seccion"] = _HERRAMIENTAS[deporte]
+    if deporte == "Tenis":
+        st.session_state[EST_GRUPO] = EST_JUGADORES
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -392,7 +446,7 @@ def _buscar():
 def _barra_superior(seccion_actual):
     """Botones cuadrados a la derecha: lupa (se despliega en el buscador al tocarla), campana de notificaciones
     (alertas.py), cuenta («Conectar» o el nombre completo del usuario) y menú ☰ (Ajustes y el interruptor de modo
-    oscuro). En «Más herramientas» las pestañas Fútbol · NBA · Tenis van a la izquierda de la misma fila, alineadas con
+    oscuro). En «Estadísticas» las pestañas Fútbol · NBA · Tenis van a la izquierda de la misma fila, alineadas con
     los botones (en el móvil bajan a una fila propia). Las demás páginas ponen sus pestañas en su contenido."""
     with st.container(key="sl_topbar"):
         with st.container(key="sl_top_acc", horizontal=True, horizontal_alignment="right",
@@ -409,10 +463,21 @@ def _barra_superior(seccion_actual):
                 usr = auth.usuario_actual() or {}
                 nombre = " ".join(str(usr.get("nombre") or "Cuenta").split())
                 with st.popover(nombre, icon=":material/person:", key="sl_top_cuenta"):
+                    es_pro = planes.es_pro()
                     st.markdown(f'<div class="sl-cuenta-cab"><b>{html.escape(nombre)}</b>'
-                                f'<span>{"Plan Pro" if planes.es_pro() else "Plan gratuito"}</span></div>',
+                                f'<span>{"Plan Pro" if es_pro else "Plan gratuito"}</span></div>',
                                 unsafe_allow_html=True)
-                    if not planes.es_pro() and st.button("Hazte Pro", key="sl_top_pro", type="primary",
+                    if es_pro:   # cuánto le queda a la suscripción (campo «vence» de la cuenta, auth.py)
+                        vence = usr.get("vence")
+                        detalle = planes.fecha_vence_txt(vence)
+                        resta = planes.tiempo_restante(vence) or ("Suscripción vencida" if detalle else "Sin vencimiento")
+                        st.markdown('<div class="sl-cuenta-vence"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" '
+                                    'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" '
+                                    'aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/>'
+                                    '<path d="M3.5 10h17M8 3v4M16 3v4"/></svg>'
+                                    f'<div><b>{resta}</b><span>{detalle or "Tu plan Pro no tiene fecha de término"}</span>'
+                                    '</div></div>', unsafe_allow_html=True)
+                    if not es_pro and st.button("Hazte Pro", key="sl_top_pro", type="primary",
                                                          icon=":material/workspace_premium:", use_container_width=True):
                         st.session_state["_abrir_modal_pro"] = "Analiza hasta 25 partidos y todos los mercados con ScoreLine Pro."
                         st.rerun()
@@ -451,10 +516,17 @@ def _fin_carga(vista):
     st.session_state["_sl_vista"] = vista
 
 
-# Recargar la página es una sesión nueva de Streamlit: si la persona entró con Google (auth_google.py) o el navegador
-# trae la cookie de una sesión vigente (sesiones.py), se vuelve a entrar solo. Va antes de decidir si se muestra la portada.
-auth_google.sincronizar()
+# Recargar la página es una sesión nueva de Streamlit: si el navegador guarda una sesión vigente (sesiones.py) o la
+# persona entró con Google (auth_google.py), se vuelve a entrar solo. Va antes de decidir si se muestra la portada.
+# En la primera ejecución el navegador aún no dijo qué guarda: se espera con la pantalla de carga (una fracción de
+# segundo), así no se ve la portada antes de que vuelva a entrar.
 sesiones.restaurar()
+if sesiones.esperando():
+    _mostrar_carga("espera", "Preparando tu ScoreLine…", marca=True)
+    modo_tema.instalar()
+    sesiones.esperar_navegador()
+    st.stop()
+auth_google.sincronizar()
 if (_aviso_google := auth_google.aviso()):
     st.toast(_aviso_google, icon=":material/error:")
 
@@ -462,7 +534,6 @@ if (_aviso_google := auth_google.aviso()):
 if bienvenida.debe_mostrarse():
     _mostrar_carga("bienvenida", "Preparando tu ScoreLine…", marca=True)
     modo_tema.instalar()   # el tema elegido en el menú ☰ queda puesto antes de entrar a la app
-    sesiones.sincronizar()   # cookies: id del navegador y sesión
     tema.aplicar()
     try:
         _, _partidos_bv = inicio._resumen_dia()
@@ -478,7 +549,7 @@ if bienvenida.debe_mostrarse():
 
 # Si quedó guardada una sección que ya no existe, se vuelve al inicio.
 _MAP_QUERY = {"inicio": INICIO, "vivo": VIVO, "analizador": RACHAS, "rachas": RACHAS,
-              "favoritos": FAVORITOS, "calendario": CALENDARIO, "simulaciones": SIMULACIONES, "opiniones": OPINIONES, "nba": NBA, "futbol": FUTBOL, "tenis": TENIS, "diag": DIAGNOSTICO}
+              "favoritos": FAVORITOS, "calendario": CALENDARIO, "simulaciones": SIMULACIONES, "planteles": PLANTELES, "opiniones": OPINIONES, "nba": NBA, "futbol": FUTBOL, "tenis": TENIS, "diag": DIAGNOSTICO}
 _q_sec = str(st.query_params.get("sec", "") or "").lower()
 _q_partido = str(st.query_params.get("partido", "") or "").strip()
 if _q_sec in _MAP_QUERY:
@@ -497,8 +568,7 @@ if st.session_state.get(auth.MODAL_KEY, False):
 else:
     _mostrar_carga(st.session_state["seccion"],
                    f"Cargando {_ETIQUETAS_MENU.get(st.session_state['seccion'], 'ScoreLine')}…")
-modo_tema.instalar()   # al principio: el tema elegido en el menú ☰ se aplica antes de que lleguen las hojas de estilo
-sesiones.sincronizar()   # cookies: id del navegador y sesión (la sesión sigue aunque se recargue la página)
+modo_tema.instalar(preferencias.tema())   # al principio: oscuro por defecto, o el modo de la cuenta / del navegador
 _marca_sidebar()
 
 # Navegación por botones nativos (sin radio circle). Los iconos SVG se montan con ScoreLineIcons.
@@ -510,6 +580,7 @@ _ICONS_NAV = {
     FAVORITOS: "favoritos",
     CALENDARIO: "calendario",
     SIMULACIONES: "simulaciones",
+    PLANTELES: "planteles",
     OPINIONES: "opiniones",
     NBA:      "nba",
     FUTBOL:   "futbol",
@@ -523,10 +594,25 @@ for _sec in _SECCIONES_NAV:
                       type="primary" if seccion == _sec else "secondary", on_click=_ir_a, args=(_sec,))
 
 st.sidebar.markdown('<div class="sl-nav-label">Más</div>', unsafe_allow_html=True)
-# Sin help=: el tooltip envuelve el botón y rompe los selectores del menú en tema.py.
-st.sidebar.button("Más herramientas", key="_nav_btn_herr", use_container_width=True,
-                  type="primary" if seccion in _HERRAMIENTAS.values() else "secondary",
-                  on_click=_ir_a, args=(_HERRAMIENTAS.get(st.session_state.get("sl_deporte", "NBA"), NBA),))
+# «Estadísticas»: abre o cierra un submenú con Equipos y Jugadores (estilos en tema.py, bloque «Submenú Estadísticas»).
+# Los «Analizar» de Simulaciones IA y Próximos llevan a Líneas, que está en Equipos: se fija aquí, antes de dibujar el menú.
+if st.session_state.get("nba_ir_a_lineas") or st.session_state.get("f_ir_a_lineas"):
+    st.session_state[EST_GRUPO] = EST_EQUIPOS
+_en_est = seccion in _HERRAMIENTAS.values()
+_est_abierto = st.session_state.get(_EST_ABIERTO)
+_est_abierto = _en_est if _est_abierto is None else _est_abierto
+_est_grupo = EST_JUGADORES if seccion == TENIS else st.session_state.get(EST_GRUPO, EST_EQUIPOS)
+with st.sidebar.container(key="sl_nav_est"):
+    # Sin help=: el tooltip envuelve el botón y rompe los selectores del menú en tema.py.
+    st.button("Estadísticas", key="_nav_btn_herr", use_container_width=True, type="secondary",
+              on_click=_alternar_estadisticas, args=(_est_abierto,))
+    if _est_abierto:
+        for _g in (EST_EQUIPOS, EST_JUGADORES):
+            st.button(_g, key=f"_nav_btn_est_{_g.lower()}", use_container_width=True,
+                      type="primary" if _en_est and _est_grupo == _g else "secondary",
+                      on_click=_abrir_estadisticas, args=(_g,))
+st.sidebar.button("Planteles", key="_nav_btn_planteles", use_container_width=True,
+                  type="primary" if seccion == PLANTELES else "secondary", on_click=_ir_a, args=(PLANTELES,))
 st.sidebar.button("Opiniones", key="_nav_btn_opiniones", use_container_width=True,
                   type="primary" if seccion == OPINIONES else "secondary", on_click=_ir_a, args=(OPINIONES,))
 
@@ -546,7 +632,7 @@ st.sidebar.markdown(
 )
 
 # Tenis usa los colores de Fútbol (verde), porque diseno.py y efectos.py solo conocen las secciones de secciones.py.
-estilo = FUTBOL if seccion == TENIS else NBA if seccion == SIMULACIONES else (
+estilo = FUTBOL if seccion == TENIS else NBA if seccion in (SIMULACIONES, PLANTELES) else (
     INICIO if seccion in (ANALIZADOR, RACHAS, FAVORITOS, CALENDARIO, OPINIONES) else seccion)
 diseno.aplicar_estilos(list(DESCRIPCIONES).index(estilo))
 estilos.cargar("deporte")  # capa global «app deportiva» (css/deporte.css o la copia incluida en estilos.py)
@@ -575,6 +661,9 @@ _comp.html(
       "opiniones": '<path d="M20.5 12.2c0 4.2-3.8 7.3-8.5 7.3-1.2 0-2.3-.2-3.3-.5L4 20.5l1.3-3.7C4.2 15.6 3.5 14 3.5 12.2 3.5 8 7.3 4.7 12 4.7s8.5 3.3 8.5 7.5z"/><path d="M12 8.6l1.1 2.3 2.5.3-1.8 1.7.5 2.5-2.3-1.3-2.3 1.3.5-2.5-1.8-1.7 2.5-.3z" fill="currentColor" stroke="none"/>',
       "calendario": '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/>',
       "herramientas": '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+      "equipos": '<path d="M12 3l7.5 2.8V12c0 4.2-3.1 7-7.5 9-4.4-2-7.5-4.8-7.5-9V5.8z"/>',
+      "jugadores": '<circle cx="12" cy="8" r="3.6"/><path d="M4.8 20.2c.9-3.7 3.7-5.8 7.2-5.8s6.3 2.1 7.2 5.8"/>',
+      "planteles": '<circle cx="9" cy="8.2" r="3.2"/><path d="M3 19.6c.7-3.3 3-5.1 6-5.1s5.3 1.8 6 5.1"/><circle cx="16.8" cy="9" r="2.6"/><path d="M15.9 14.6c2.6-.1 4.5 1.6 5.1 4.6"/>',
       "inicio": '<path d="M3.5 11.2L12 4l8.5 7.2"/><path d="M5.8 9.8V19a1 1 0 0 0 1 1h3.4v-5.2h3.6V20h3.4a1 1 0 0 0 1-1V9.8"/>',
       "nba": '<circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/><path d="M5.4 5.4C8.6 8.6 8.6 15.4 5.4 18.6M18.6 5.4C15.4 8.6 15.4 15.4 18.6 18.6"/>',
       "pro": '<polygon points="12.00,3.20 14.35,9.36 20.94,9.70 15.80,13.84 17.53,20.20 12.00,16.60 6.47,20.20 8.20,13.84 3.06,9.70 9.65,9.36" fill="currentColor"/>',
@@ -606,7 +695,10 @@ _comp.html(
       "Calendario": "calendario",
       "Simulaciones IA": "simulaciones",
       "Opiniones": "opiniones",
-      "Más herramientas": "herramientas",
+      "Estadísticas": "herramientas",
+      "Equipos": "equipos",
+      "Jugadores": "jugadores",
+      "Planteles": "planteles",
       "NBA": "nba",
       "Fútbol": "futbol",
       "Tenis": "tenis",
@@ -724,6 +816,10 @@ if st.session_state.get(auth.MODAL_KEY, False):
 
 anuncios.banner_superior()   # espacio publicitario arriba de todo (solo plan gratis)
 _barra_superior(seccion)
+if auth.esta_autenticado():   # el interruptor de modo (menú ☰) pulsa uno de estos al cambiar: se guarda en la cuenta
+    with st.container(key="sl_tema_puente"):
+        st.button("Guardar modo oscuro", key="sl_tema_a_oscuro", on_click=preferencias.guardar_tema, args=("oscuro",))
+        st.button("Guardar modo claro", key="sl_tema_a_claro", on_click=preferencias.guardar_tema, args=("claro",))
 _est_marc = inicio.estado_marcadores()
 if seccion == INICIO:   # la franja de partidos de hoy (que se desplaza sola) va solo en Inicio, bajo la barra superior
     franja.render(_partidos_ticker, ir_a_vivo=lambda: _ir_a(VIVO),
@@ -751,6 +847,7 @@ PAGINAS = {
     FAVORITOS: pagina_favoritos,
     CALENDARIO: pagina_calendario,
     SIMULACIONES: pagina_simulaciones,
+    PLANTELES: pagina_planteles,
     OPINIONES: opiniones_pagina.render,
     NBA: nba_panel.render,
     FUTBOL: football.render,
@@ -790,7 +887,7 @@ if auth.es_admin():
 _pg_slug = _ETIQUETAS_MENU.get(seccion, "diag").lower().replace(" ", "_")
 with st.container(key=f"sl_pg_{_pg_slug}"):
     try:
-        PAGINAS[seccion]()   # en «Más herramientas», las pestañas de deporte ya están en la barra superior
+        PAGINAS[seccion]()   # en «Estadísticas», las pestañas de deporte ya están en la barra superior
     finally:   # la página ya se dibujó (o se cortó con st.rerun/st.stop/un error): fuera la pantalla de carga
         _fin_carga(seccion)
 

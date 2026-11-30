@@ -1,5 +1,5 @@
-"""Sesión que sobrevive a recargar: tokens (solo su hash en el servidor), vencimiento, revocación y restauración;
-y el cupo gratis de ScoreLine AI, que no vuelve a cero al recargar."""
+"""Sesión que sobrevive a recargar: tokens (solo su hash en el servidor), vencimiento, revocación y restauración desde
+lo que guarda el navegador (localStorage o cookie); y el cupo gratis de ScoreLine AI, que no vuelve a cero al recargar."""
 from datetime import timedelta
 
 import pytest
@@ -7,7 +7,8 @@ import pytest
 import auth
 import sesiones as ses
 
-_CLAVES_ST = (ses._K_REVISADO, ses._K_TOKEN, ses._K_BORRAR, ses._K_DISP, auth.CLAVE_SESION, "_ai_anon_id")
+_CLAVES_ST = (ses._K_REVISADO, ses._K_TOKEN, ses._K_BORRAR, ses._K_DISP, ses._K_NAV, ses._K_ESPERAS, ses._K_USO_AI,
+              auth.CLAVE_SESION, "_ai_anon_id")
 
 
 def _limpiar():
@@ -31,10 +32,12 @@ def cuentas(monkeypatch):
     return usuarios
 
 
-def _nueva_sesion_streamlit(monkeypatch, cookies: dict):
-    """Simula recargar la página: la sesión de Streamlit empieza vacía y llegan las cookies del navegador."""
+def _nueva_sesion_streamlit(monkeypatch, cookies: dict, guardado: dict | None = None):
+    """Simula recargar la página: la sesión de Streamlit empieza vacía; llegan las cookies (si el navegador las manda) y
+    el componente contesta con lo que guarda el navegador (`guardado`; None = todavía no contestó)."""
     _limpiar()
     monkeypatch.setattr(ses, "_cookie", lambda nombre: cookies.get(nombre))
+    monkeypatch.setattr(ses, "_ALMACEN", lambda **kw: guardado)
 
 
 def test_el_servidor_guarda_solo_el_hash_del_token():
@@ -90,11 +93,35 @@ def test_id_del_navegador_se_mantiene(monkeypatch):
     assert ses.id_dispositivo() != "<script>"
 
 
-def test_script_de_cookies():
-    js = ses.script_cookies("a" * 32, "T" * 43, False)
-    assert "sl_disp=" + "a" * 32 in js and "sl_sesion=" + "T" * 43 in js and "Partitioned" in js
-    assert "sl_sesion=; max-age=0" in ses.script_cookies("a" * 32, None, True)
-    assert "sl_sesion" not in ses.script_cookies("a" * 32, None, False)
+def test_recargar_dentro_del_marco_sin_cookies(monkeypatch, cuentas):
+    """La app dentro de la web .web.app: el navegador no manda cookies, pero guarda el token en localStorage."""
+    ses.al_iniciar("ana@test.com")
+    token = ses.st.session_state[ses._K_TOKEN]
+    assert ses.pendiente()[ses.COOKIE_SESION] == token            # el componente lo guarda en el navegador
+    _nueva_sesion_streamlit(monkeypatch, {}, guardado=None)       # recarga: el componente aún no contesta
+    assert ses.restaurar() is False and ses.esperando()           # app.py espera con la pantalla de carga
+    _nueva_sesion_streamlit(monkeypatch, {}, guardado={ses.COOKIE_SESION: token, ses.COOKIE_DISP: "b" * 32})
+    assert ses.restaurar() is True and not ses.esperando()
+    assert auth.usuario_actual()["email"] == "ana@test.com" and ses.id_dispositivo() == "b" * 32
+
+
+def test_si_el_navegador_no_contesta_se_sigue_sin_sesion(monkeypatch, cuentas):
+    _nueva_sesion_streamlit(monkeypatch, {}, guardado=None)
+    assert ses.restaurar() is False and ses.esperando()
+    ses.st.session_state[ses._K_ESPERAS] = 2                       # el reloj de espera dio dos vueltas
+    assert ses.restaurar() is False and not ses.esperando() and not auth.esta_autenticado()
+
+
+def test_lo_que_se_guarda_en_el_navegador(monkeypatch):
+    _nueva_sesion_streamlit(monkeypatch, {}, guardado={})
+    assert ses.pendiente() == {}                                   # nada que tocar todavía
+    disp = ses.id_dispositivo()
+    ses.guardar_uso_ai(2)
+    assert ses.pendiente() == {ses.COOKIE_DISP: disp, ses.CLAVE_USO_AI: 2}
+    ses.guardar_uso_ai(1)                                          # nunca baja
+    assert ses.uso_ai_local() == 2
+    ses.al_cerrar()
+    assert ses.pendiente()[ses.COOKIE_SESION] is None              # al salir se borra el token del navegador
 
 
 def test_cupo_gratis_no_vuelve_a_cero_al_recargar(monkeypatch, tmp_path):
@@ -114,3 +141,21 @@ def test_cupo_gratis_no_vuelve_a_cero_al_recargar(monkeypatch, tmp_path):
     ca._incrementar_uso()
     _nueva_sesion_streamlit(monkeypatch, {})
     assert ca.consultas_usadas() == 1
+
+
+def test_cupo_gratis_sigue_aunque_el_servidor_lo_pierda(monkeypatch, tmp_path):
+    """Sin Firestore, reiniciar el servidor borra ai_uso.json: vale lo que anotó el navegador (3 de 3 usadas)."""
+    import chatbot_ai as ca
+    monkeypatch.setattr(ca, "_USO_LOCAL_PATH", str(tmp_path / "uso.json"))
+    monkeypatch.setattr(ca.planes, "_obtener_firestore", lambda: None)
+    monkeypatch.setattr(ca.planes, "uid_actual", lambda: None)
+    monkeypatch.setattr(ca.planes, "es_pro", lambda *a: False)
+    _nueva_sesion_streamlit(monkeypatch, {}, guardado={})
+    for _ in range(ca.LIMITE_GRATIS):
+        ca._incrementar_uso()
+    assert ca.consultas_restantes() == 0
+    anotado = ses.pendiente()[ses.CLAVE_USO_AI]
+    (tmp_path / "uso.json").unlink()                               # el servidor perdió el conteo
+    _nueva_sesion_streamlit(monkeypatch, {}, guardado={ses.CLAVE_USO_AI: str(anotado)})
+    ses.restaurar()                                                # app.py: lee lo que guarda el navegador
+    assert ca.consultas_restantes() == 0

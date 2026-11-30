@@ -1,6 +1,6 @@
-# Tema: claro u oscuro según el dispositivo («Custom Theme Auto» de Streamlit). Los widgets nativos (campos, diálogos,
-# tablas) siguen al sistema; el resto del diseño lo pinta tema.py (claro) y oscuro.py (oscuro, con el degradado de la
-# portada), que usa la misma condición: @media (prefers-color-scheme: dark).
+# Tema: claro u oscuro («Custom Theme Auto» de Streamlit). La app se ve en oscuro por defecto y cada usuario puede pasar
+# a claro desde el menú ☰ (se guarda en el navegador y en su cuenta): modo_tema.py hace que los widgets nativos y las
+# hojas con @media (prefers-color-scheme: dark) sigan esa elección. tema.py pinta el claro y oscuro.py el oscuro.
 [theme]
 primaryColor = "#4F46E5"
 

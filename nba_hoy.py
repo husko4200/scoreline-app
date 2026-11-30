@@ -238,7 +238,7 @@ def _a_lineas(local_id, visita_id, total):
     """
     ss = st.session_state
     ss["nba_ir_a_lineas"] = True                    # nba_panel lleva a la vista «Líneas», donde está el análisis
-    ss["seccion"] = secciones.NBA                   # Simulaciones IA es otra sección: se pasa a NBA (Más herramientas)
+    ss["seccion"] = secciones.NBA                   # Simulaciones IA es otra sección: se pasa a NBA (Estadísticas)
     ss["sl_deporte"] = "NBA"
     ss["fe_a"], ss["fe_b"] = str(local_id), str(visita_id)
     ss.pop("fe_voz_msg", None)                      # el aviso de la voz ya no describe lo elegido

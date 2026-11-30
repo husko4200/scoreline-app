@@ -1,24 +1,29 @@
 """Modo oscuro / claro a elección del usuario (interruptor del menú ☰ de la barra superior).
 
-Sin elección guardada la app sigue al dispositivo, como siempre: oscuro.py y otras hojas pintan el oscuro dentro de
-@media (prefers-color-scheme: dark). Cuando el usuario elige en el menú, un script que vive en la página reescribe esas
-condiciones al vuelo, sin tocar ninguna hoja ni recargar:
+La app se ve en OSCURO por defecto (DEFECTO), sea cual sea el modo del dispositivo; el usuario puede pasar a claro.
+oscuro.py y otras hojas pintan el oscuro dentro de @media (prefers-color-scheme: dark), y un script que vive en la página
+reescribe esas condiciones al vuelo, sin tocar ninguna hoja ni recargar:
   - forzar oscuro: (prefers-color-scheme: dark) → (min-width: 0px)   (siempre se cumple)
   - forzar claro:  (prefers-color-scheme: dark) → (max-width: 0px)   (nunca se cumple)
 Si Streamlit vuelve a dibujar un <style>, un MutationObserver reaplica el cambio antes de pintar (sin parpadeo).
 
-La elección se guarda en localStorage («sl-tema»: «oscuro» | «claro»), así que se recuerda entre visitas.
+Dónde se guarda la elección:
+  - En el navegador (localStorage «sl-tema»: «oscuro» | «claro»), así que se recuerda entre visitas.
+  - Con sesión, además en la cuenta (preferencias.guardar_tema): al tocar el interruptor, el script pulsa un botón oculto
+    de app.py («sl_tema_a_oscuro» / «sl_tema_a_claro») y Python lo guarda. Al abrir la app en otro dispositivo,
+    instalar(preferencias.tema()) deja ese modo en el navegador y lo aplica.
 
 El interruptor es HTML (no un widget de Streamlit): el script lo atiende por delegación de eventos y su estado visual
 sale del atributo data-sl-tema de <html>, así que nunca se desincroniza con lo que se ve.
 
 Uso en app.py:
-    modo_tema.instalar()                                   # una vez por ejecución, en cualquier parte
+    modo_tema.instalar(preferencias.tema())                # una vez por ejecución; None sin sesión o sin elección
     st.markdown(modo_tema.interruptor_html(), unsafe_allow_html=True)   # dentro del menú
 """
 import streamlit.components.v1 as _comp
 
-_VERSION = "4"
+_VERSION = "5"
+DEFECTO = "oscuro"   # sin elección guardada
 
 # Se ejecuta en la ventana de la app (no en el iframe del componente), para que siga vivo entre ejecuciones.
 _JS_PAGINA = r"""
@@ -26,7 +31,7 @@ _JS_PAGINA = r"""
   var W = window, D = document, VERSION = '__V__';
   if (W.__slTema && W.__slTema.v === VERSION) { W.__slTema.aplicar(); return; }
   if (W.__slTema && W.__slTema.quitar) { try { W.__slTema.quitar(); } catch (e) {} }   // versión anterior: sin dobles
-  var CLAVE = 'sl-tema';
+  var CLAVE = 'sl-tema', DEFECTO = '__DEFECTO__';
   var mmReal = W.__slMMReal || W.matchMedia.bind(W);
   W.__slMMReal = mmReal;
   var MQ = mmReal('(prefers-color-scheme: dark)');
@@ -35,8 +40,8 @@ _JS_PAGINA = r"""
   // recalcula con el evento «afterprint». Se responde con la elección del usuario y se dispara ese evento al cambiar,
   // así campos, popovers y botones nativos cambian en vivo junto con el resto.
   W.matchMedia = function (q) {
-    var p = leer(), real = mmReal(q);
-    if (!p || String(q).indexOf('prefers-color-scheme') === -1) return real;
+    var p = preferido(), real = mmReal(q);
+    if (String(q).indexOf('prefers-color-scheme') === -1) return real;
     var quiereOscuro = /dark/i.test(q);
     return {
       matches: (p === 'oscuro') === quiereOscuro, media: real.media, onchange: null,
@@ -53,7 +58,8 @@ _JS_PAGINA = r"""
   function leer() {
     try { var v = W.localStorage.getItem(CLAVE); return v === 'oscuro' || v === 'claro' ? v : null; } catch (e) { return null; }
   }
-  function esOscuro() { var p = leer(); return p ? p === 'oscuro' : MQ.matches; }
+  function preferido() { return leer() || DEFECTO; }   // sin elección: el modo por defecto (oscuro)
+  function esOscuro() { return preferido() === 'oscuro'; }
 
   function reescribir(reglas, forzar, oscuro) {
     for (var i = 0; i < reglas.length; i++) {
@@ -72,7 +78,7 @@ _JS_PAGINA = r"""
   }
 
   function aplicar() {
-    var p = leer(), oscuro = p ? p === 'oscuro' : MQ.matches, forzar = !!p && (p === 'oscuro') !== MQ.matches;
+    var oscuro = esOscuro(), forzar = oscuro !== MQ.matches;
     var html = D.documentElement;
     if (html.getAttribute('data-sl-tema') !== (oscuro ? 'oscuro' : 'claro')) html.setAttribute('data-sl-tema', oscuro ? 'oscuro' : 'claro');
     html.style.colorScheme = forzar ? (oscuro ? 'dark' : 'light') : '';
@@ -105,11 +111,23 @@ _JS_PAGINA = r"""
     }, 700);
   }
 
-  function cambiar() {
-    try { W.localStorage.setItem(CLAVE, esOscuro() ? 'claro' : 'oscuro'); } catch (e) {}
+  function fijar(modo) {   // el modo guardado en la cuenta (lo pasa instalar al abrir la app)
+    if ((modo !== 'oscuro' && modo !== 'claro') || leer() === modo) return;
+    try { W.localStorage.setItem(CLAVE, modo); } catch (e) {}
     sinTransiciones();
     aplicar();
     avisarStreamlit();
+  }
+
+  function cambiar() {
+    var nuevo = esOscuro() ? 'claro' : 'oscuro';
+    try { W.localStorage.setItem(CLAVE, nuevo); } catch (e) {}
+    sinTransiciones();
+    aplicar();
+    avisarStreamlit();
+    // con sesión, app.py dibuja dos botones ocultos: pulsar el del modo nuevo lo guarda en la cuenta
+    var b = D.querySelector('[class*="st-key-sl_tema_a_' + nuevo + '"] button');
+    if (b) { try { b.click(); } catch (e) {} }
   }
 
   function alClic(e) {
@@ -148,9 +166,9 @@ _JS_PAGINA = r"""
     D.removeEventListener('keydown', alTecla, true);
     try { MQ.removeEventListener('change', aplicar); } catch (e) {}
   }
-  W.__slTema = { v: VERSION, aplicar: aplicar, cambiar: cambiar, quitar: quitar };
+  W.__slTema = { v: VERSION, aplicar: aplicar, cambiar: cambiar, fijar: fijar, quitar: quitar };
   aplicar();
-  if (leer()) avisarStreamlit();
+  avisarStreamlit();
 })();
 """
 
@@ -159,13 +177,15 @@ _INSTALADOR = """<script>
   try {
     var P = window.parent;
     if (!P || !P.document) return;
-    if (P.__slTema && P.__slTema.v === %(v)s) { P.__slTema.aplicar(); return; }
+    var modo = %(modo)s;
+    if (P.__slTema && P.__slTema.v === %(v)s) { if (modo) P.__slTema.fijar(modo); P.__slTema.aplicar(); return; }
     var s = P.document.createElement('script');
     s.id = 'sl-modo-tema';
     s.textContent = %(codigo)s;
     var viejo = P.document.getElementById('sl-modo-tema');
     if (viejo) viejo.remove();
     (P.document.head || P.document.documentElement).appendChild(s);
+    if (modo && P.__slTema) P.__slTema.fijar(modo);
   } catch (e) {}
 })();
 </script>"""
@@ -175,11 +195,14 @@ _LUNA = ('<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="cu
          '6.8 6.8 0 0 0 20.5 14.2z"/></svg>')
 
 
-def instalar() -> None:
-    """Deja el script del tema en la página (solo la primera vez o si cambió de versión) y lo reaplica."""
+def instalar(preferido: str | None = None) -> None:
+    """Deja el script del tema en la página (solo la primera vez o si cambió de versión) y lo reaplica.
+    `preferido`: el modo guardado en la cuenta («oscuro» | «claro»); si viene, se deja en el navegador y se aplica."""
     import json
-    codigo = _JS_PAGINA.replace("__V__", _VERSION)
-    _comp.html(_INSTALADOR % {"v": json.dumps(_VERSION), "codigo": json.dumps(codigo)}, height=0, width=0)
+    codigo = _JS_PAGINA.replace("__V__", _VERSION).replace("__DEFECTO__", DEFECTO)
+    modo = preferido if preferido in ("oscuro", "claro") else None
+    _comp.html(_INSTALADOR % {"v": json.dumps(_VERSION), "codigo": json.dumps(codigo), "modo": json.dumps(modo)},
+               height=0, width=0)
 
 
 def interruptor_html() -> str:

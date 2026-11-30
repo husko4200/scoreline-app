@@ -31,8 +31,8 @@ import chatbot_datos as cd
 import chatbot_estilo
 import planes
 
-LIMITE_GRATIS = 5
-CICLO_CUPO = "total"      # "total": 5 preguntas en total · "mes": 5 cada mes · "dia": 5 cada día
+LIMITE_GRATIS = 3
+CICLO_CUPO = "total"      # "total": 3 preguntas en total · "mes": 3 cada mes · "dia": 3 cada día
 _SEC_ANALIZADOR = "📈 Analizador"   # misma clave que app.ANALIZADOR
 
 # Lo que cambia entre planes
@@ -117,8 +117,9 @@ def _h(raw: str) -> str:
 def _claves_uso() -> list[str]:
     """Contra qué se cuentan las preguntas gratis.
     · Con sesión: la cuenta (sigue igual aunque recargue la página, porque la sesión se restaura).
-    · Sin sesión: el navegador (cookie «sl_disp» de sesiones.py) y, además, IP + navegador. Se usa el mayor de los
-      dos conteos: recargar o abrir otra pestaña no devuelve las preguntas, y borrar la cookie tampoco basta."""
+    · Sin sesión: el navegador (id «sl_disp» de sesiones.py) y, además, IP + navegador. Se usa el mayor de los
+      conteos (más lo que guarda el propio navegador, ver consultas_usadas): recargar, salir y volver o abrir otra
+      pestaña no devuelve las preguntas, y borrar lo guardado en el navegador tampoco basta."""
     periodo = _periodo()
     uid = planes.uid_actual()
     if uid:
@@ -182,15 +183,38 @@ def _usadas_en(clave: str) -> int:
         return int(_leer_uso_local().get(clave, 0))
 
 
+def _uso_navegador() -> int:
+    """Sin sesión: las preguntas que el navegador anotó como usadas (sesiones.uso_ai_local). Con sesión cuenta la cuenta."""
+    if planes.uid_actual():
+        return 0
+    try:
+        import sesiones
+        return sesiones.uso_ai_local()
+    except Exception:  # noqa: BLE001
+        return 0
+
+
 def consultas_usadas() -> int:
-    """Preguntas gratis ya usadas: el mayor conteo entre las claves de quien pregunta (ver _claves_uso)."""
-    return max((_usadas_en(c) for c in _claves_uso()), default=0)
+    """Preguntas gratis ya usadas: el mayor conteo entre las claves de quien pregunta (ver _claves_uso) y lo que anotó
+    el navegador. Así no vuelven a cero aunque se pierda uno de los dos (p. ej. el servidor se reinicia sin Firestore)."""
+    return max([_usadas_en(c) for c in _claves_uso()] + [_uso_navegador()])
+
+
+def _anotar_en_navegador(n: int) -> None:
+    if planes.uid_actual():
+        return
+    try:
+        import sesiones
+        sesiones.guardar_uso_ai(n)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def _incrementar_uso() -> int:
     """Suma una pregunta. Todas las claves quedan en el mismo valor (el mayor + 1), así ninguna se queda atrás."""
     claves = _claves_uso()
     nuevo = consultas_usadas() + 1
+    _anotar_en_navegador(nuevo)
     db = planes._obtener_firestore()
     if db is not None:
         try:
