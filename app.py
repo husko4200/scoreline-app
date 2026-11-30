@@ -79,8 +79,10 @@ ANALIZADOR = "📈 Analizador"   # ya no está en el menú (lo abre el buscador 
 RACHAS = "🔥 Rachas"
 FAVORITOS = "★ Favoritos"
 CALENDARIO = "📅 Calendario"
-DEPORTES = ["NBA", "Fútbol", "Tenis"]          # selector global de la barra superior
-if st.session_state.get("sl_deporte") not in DEPORTES:   # valor inicial del selector (sin default= en el widget)
+DEPORTES = ["NBA", "Fútbol", "Tenis"]
+# «sl_deporte»: el último deporte elegido (en las pestañas de En vivo y Más herramientas, en las preferencias o al buscar).
+# Ya no hay selector en la barra superior; lo leen En vivo, Más herramientas, el Analizador, Favoritos y Calendario.
+if st.session_state.get("sl_deporte") not in DEPORTES:
     st.session_state["sl_deporte"] = "NBA"
 
 EXPECTED = expected.EXPECTED
@@ -230,10 +232,31 @@ def pagina_inicio():
 
 
 _VIVO_CADA_SEG = 30
+_PESTANAS = ["Fútbol", "NBA", "Tenis"]   # mismo orden (e íconos, en tema.py) que las pestañas de Favoritos y Calendario
+
+
+def _elegir_deporte(clave, al_elegir=None):
+    """Al tocar una pestaña de deporte: queda como el último deporte elegido. Si se toca la que ya estaba elegida (el
+    control la desmarca), no cambia nada: la página vuelve a marcarla al dibujarse."""
+    dep = st.session_state.get(clave)
+    if dep not in _PESTANAS:
+        return
+    st.session_state["sl_deporte"] = st.session_state["_sl_deporte_prev"] = dep
+    if al_elegir:
+        al_elegir(dep)
+
+
+def _pestanas_deporte(clave, actual, al_elegir=None):
+    """Pestañas Fútbol · NBA · Tenis de una página (reemplazan al selector que había en la barra superior).
+    `actual` es el deporte marcado; `al_elegir(deporte)` se llama al cambiar de pestaña. Devuelve `actual`."""
+    st.session_state[clave] = actual
+    st.segmented_control("Deporte", _PESTANAS, key=clave, label_visibility="collapsed",
+                         on_change=_elegir_deporte, args=(clave, al_elegir))
+    return actual
 
 
 def pagina_vivo():
-    """Marcadores en vivo de un deporte; el panel se actualiza solo cada 30 s."""
+    """Marcadores en vivo de un deporte (pestañas Fútbol · NBA · Tenis); el panel se actualiza solo cada 30 s."""
     st.markdown(
         '<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding:2px 0 6px;">'
         '<span style="font-size:1.35rem;font-weight:650;color:var(--sl-text);letter-spacing:-.015em;line-height:1.1;">Centro en vivo</span>'
@@ -241,7 +264,7 @@ def pagina_vivo():
         '</div>',
         unsafe_allow_html=True,
     )
-    deporte = st.session_state.get("sl_deporte", "NBA")
+    deporte = _pestanas_deporte("vivo_dep", st.session_state.get("sl_deporte", "NBA"))
     paneles = {"NBA": nba.live_panel, "Fútbol": football.live_panel}
     if deporte not in paneles:
         st.markdown('<div class="vc vc-vacio" style="background:#fff;border:1px solid var(--sl-border);border-radius:16px;'
@@ -282,13 +305,18 @@ _ETIQUETAS_MENU = {
     TENIS: "Tenis",
 }
 # Seis destinos. Las herramientas propias de cada deporte (próximos, planteles, combinadas…) siguen disponibles en
-# «Más herramientas», que abre la del deporte elegido en la barra superior.
+# «Más herramientas»: abre las del último deporte elegido y, arriba, unas pestañas pasan a las de otro deporte.
 _SECCIONES_NAV = [INICIO, VIVO, RACHAS, EXPECTED, FAVORITOS, CALENDARIO]
 _HERRAMIENTAS = {"NBA": NBA, "Fútbol": FUTBOL, "Tenis": TENIS}
 
 
 def _ir_a(seccion_destino):
     st.session_state["seccion"] = seccion_destino
+
+
+def _abrir_herramientas(deporte):
+    """Pestaña de «Más herramientas»: pasa a las herramientas de ese deporte."""
+    st.session_state["seccion"] = _HERRAMIENTAS[deporte]
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -343,32 +371,18 @@ def _buscar():
     st.session_state["_sl_busqueda_sin"] = q
 
 
-def _cambiar_deporte():
-    """Al cambiar de deporte: no permite quedar sin ninguno y, si se está en las herramientas de un deporte,
-    salta a las del nuevo."""
-    dep = st.session_state.get("sl_deporte")
-    if dep not in DEPORTES:   # se deseleccionó el botón activo
-        st.session_state["sl_deporte"] = dep = st.session_state.get("_sl_deporte_prev", "NBA")
-    st.session_state["_sl_deporte_prev"] = dep
-    if st.session_state.get("seccion") in _HERRAMIENTAS.values():
-        st.session_state["seccion"] = _HERRAMIENTAS[dep]
-
-
 def _nombre_corto(nombre, largo=14):
     nombre = " ".join(str(nombre or "").split())
     return nombre if len(nombre) <= largo else nombre[:largo - 1].rstrip() + "…"
 
 
 def _barra_superior(seccion_actual):
-    """Selector de deporte a la izquierda y, a la derecha, botones cuadrados:
-    lupa (se despliega en el buscador al tocarla), campana de notificaciones (alertas.py), cuenta («Conectar» o el
-    nombre del usuario) y menú ☰ (Ajustes y el interruptor de modo oscuro)."""
+    """Botones cuadrados a la derecha: lupa (se despliega en el buscador al tocarla), campana de notificaciones
+    (alertas.py), cuenta («Conectar» o el nombre del usuario) y menú ☰ (Ajustes y el interruptor de modo oscuro).
+    El deporte ya no se elige aquí: cada página que lo necesita tiene sus propias pestañas (_pestanas_deporte)."""
     with st.container(key="sl_topbar"):
-        c_dep, c_acc = st.columns([1, 1.4], vertical_alignment="center")
-        c_dep.segmented_control("Deporte", DEPORTES, key="sl_deporte", label_visibility="collapsed",
-                                on_change=_cambiar_deporte)
-        with c_acc.container(key="sl_top_acc", horizontal=True, horizontal_alignment="right",
-                             vertical_alignment="center", gap="small"):
+        with st.container(key="sl_top_acc", horizontal=True, horizontal_alignment="right",
+                          vertical_alignment="center", gap="small"):
             # Buscador plegado: solo se ve la lupa; al tocarla se abre a la izquierda (CSS en tema.py).
             st.text_input("Buscar", key="sl_q", placeholder="Buscar equipo, liga o jugador", label_visibility="collapsed",
                           on_change=_buscar, icon=":material/search:")
@@ -463,11 +477,10 @@ for _sec in _SECCIONES_NAV:
         st.session_state["seccion"] = _sec
         _nav_changed = True
 
-_dep_actual = st.session_state.get("sl_deporte", "NBA")
-_herr = _HERRAMIENTAS.get(_dep_actual, NBA)
+_herr = _HERRAMIENTAS.get(st.session_state.get("sl_deporte", "NBA"), NBA)
 st.sidebar.markdown('<div class="sl-nav-label">Más</div>', unsafe_allow_html=True)
-if st.sidebar.button(f"Más herramientas de {_dep_actual if _dep_actual != 'NBA' else 'la NBA'}", key="_nav_btn_herr",
-                     type="primary" if seccion == _herr else "secondary", use_container_width=True):
+if st.sidebar.button("Más herramientas", key="_nav_btn_herr",
+                     type="primary" if seccion in _HERRAMIENTAS.values() else "secondary", use_container_width=True):
     # Sin help=: el tooltip envuelve el botón y rompe los selectores del menú en tema.py.
     st.session_state["seccion"] = _herr
     _nav_changed = True
@@ -556,9 +569,7 @@ _comp.html(
       "Destacadas": "destacadas",
       "Favoritos": "favoritos",
       "Calendario": "calendario",
-      "Más herramientas de la NBA": "herramientas",
-      "Más herramientas de Fútbol": "herramientas",
-      "Más herramientas de Tenis": "herramientas",
+      "Más herramientas": "herramientas",
       "Top Expected": "top-expected",
       "NBA": "nba",
       "Fútbol": "futbol",
@@ -754,6 +765,8 @@ if _cambio_seccion:
 
 _pg_slug = _ETIQUETAS_MENU.get(seccion, "diag").lower().replace(" ", "_")
 with st.container(key=f"sl_pg_{_pg_slug}"):
+    if seccion in _HERRAMIENTAS.values():   # «Más herramientas»: pestañas para pasar a las de otro deporte
+        _pestanas_deporte("herr_dep", next(d for d, s in _HERRAMIENTAS.items() if s == seccion), _abrir_herramientas)
     PAGINAS[seccion]()
 
 st.markdown('<p class="sl-pie">+18 · Juega con responsabilidad · La frecuencia es histórica, no una predicción</p>',
