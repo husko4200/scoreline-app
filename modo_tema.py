@@ -18,7 +18,7 @@ Uso en app.py:
 """
 import streamlit.components.v1 as _comp
 
-_VERSION = "3"
+_VERSION = "4"
 
 # Se ejecuta en la ventana de la app (no en el iframe del componente), para que siga vivo entre ejecuciones.
 _JS_PAGINA = r"""
@@ -85,8 +85,29 @@ _JS_PAGINA = r"""
     for (var k = 0; k < sws.length; k++) sws[k].setAttribute('aria-checked', oscuro ? 'true' : 'false');
   }
 
+  // Muchas piezas animan background/color/borde: al cambiar de tema, el texto pasaba al color nuevo al instante
+  // mientras el fondo seguía a mitad de camino (texto blanco sobre gris claro, ilegible). Mientras dura el cambio se
+  // apagan las transiciones (menos la del propio interruptor) y todo cambia de golpe.
+  var tSinTrans = null;
+  function sinTransiciones() {
+    var st = D.getElementById('sl-tema-sin-trans');
+    if (!st) {
+      st = D.createElement('style');
+      st.id = 'sl-tema-sin-trans';
+      st.textContent = '*:not(.sl-sw):not(.sl-sw *),*::before,*::after{transition:none!important}';
+      (D.head || D.documentElement).appendChild(st);
+    }
+    clearTimeout(tSinTrans);
+    // Streamlit vuelve a pintar sus widgets nativos un poco después (evento afterprint): se espera a que termine
+    tSinTrans = setTimeout(function () {
+      var s = D.getElementById('sl-tema-sin-trans');
+      if (s) s.remove();
+    }, 700);
+  }
+
   function cambiar() {
     try { W.localStorage.setItem(CLAVE, esOscuro() ? 'claro' : 'oscuro'); } catch (e) {}
+    sinTransiciones();
     aplicar();
     avisarStreamlit();
   }
