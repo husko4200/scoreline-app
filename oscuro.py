@@ -427,7 +427,15 @@ html:root body .sl-al-row { background: rgba(255, 255, 255, .05) !important; }
 html:root body .sl-al-rnum { color: #A5B4FC !important; }
 html:root body .sl-al-rpos { color: var(--sl-muted) !important; background: rgba(255, 255, 255, .08) !important; }
 
-/* ═════════ 12. Diálogo de Rachas ═════════ */
+/* ═════════ 12. Rachas: analizadores (fútbol, NBA, tenis) y tarjetas de rachas activas ═════════ */
+/* El número grande de la racha es texto con degradado: la regla general de <strong> lo dejaba blanco */
+html:root body :is(.af-num strong, .rch-num strong) { color: transparent !important; -webkit-text-fill-color: transparent !important; }
+html:root body .af-r strong { color: #FB923C !important; -webkit-text-fill-color: #FB923C !important; }
+html:root body .af-kick { color: #FDBA74 !important; }
+html:root body :is(.af-prox span, .af-bet-t span, .af-bet-t em, .af-prox em, .af-cab, .af-r, .af-pos, .af-nota, .af-sub) { color: var(--sl-muted) !important; }
+html:root body .af-pie { color: var(--sl-faint) !important; }
+
+/* ═════════ 12b. Diálogo de Rachas ═════════ */
 html:root body .rch-intro, html:root body .rch-txt { color: var(--sl-text-2) !important; }
 html:root body .rch-card { background: rgba(255, 255, 255, .04) !important; border-color: var(--sl-border) !important; }
 html:root body .rch-av { background: rgba(255, 255, 255, .08) !important; color: var(--sl-text-2) !important; }
