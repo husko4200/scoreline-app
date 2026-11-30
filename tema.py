@@ -519,8 +519,13 @@ html body .sl-live-band.is-empty { border-left-color: var(--sl-border-strong) !i
 html body .sl-live-pill { background: var(--sl-live-soft) !important; color: var(--sl-live) !important; border: 0 !important; box-shadow: none !important; font-weight: 600 !important; }
 html body .sl-live-meta { color: var(--sl-muted) !important; font-size: .85rem !important; }
 html body .sl-empty { padding: 28px 16px; text-align: center; color: var(--sl-muted); background: var(--sl-surface); border: 1px dashed var(--sl-border-strong); border-radius: var(--sl-r); }
-html body .sl-sec-title, html body .sl-sec-title > span:first-child { color: var(--sl-text) !important; font-weight: 600 !important; }
-html body .sl-sec-sub { color: var(--sl-muted) !important; font-weight: 400 !important; }
+/* Títulos de sección de Inicio («Partidos de hoy», «Jugadores destacados»): la voz de la cabecera de página
+   (cabecera_html: Archivo expandido), un escalón más chica. Solo el nombre: sin emoji ni texto secundario. */
+html body .stApp .sl-sec-title { display: block !important; margin: 0 !important; padding: 0 !important; background: none !important;
+  font-family: 'Archivo', var(--sl-font) !important; font-stretch: 115%; font-weight: 700 !important;
+  font-size: clamp(1.35rem, 1.15rem + .55vw, 1.6rem) !important; line-height: 1.1 !important; letter-spacing: -.025em !important;
+  color: var(--sl-text) !important; -webkit-text-fill-color: var(--sl-text) !important; text-transform: none !important; }
+@media (max-width: 640px) { html body .stApp .sl-sec-title { font-stretch: 110%; } }
 
 /* Tarjetas de partido, contenido Pro y portada */
 html body .sl-mcard { background: var(--sl-surface) !important; border: 1px solid var(--sl-border) !important; box-shadow: var(--sl-shadow) !important; background-image: none !important; }

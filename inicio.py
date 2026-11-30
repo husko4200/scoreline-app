@@ -393,7 +393,7 @@ def _render_jugadores_destacados(filtro_texto=""):
     c_head, c_btn = st.columns([4.5, 1.3], vertical_alignment="center")
     c_head.markdown(
         '<div class="sl-sec-head" style="margin:0">'
-        '<div class="sl-sec-title"><span>✨ Jugadores destacados</span><span class="sl-sec-sub">· Desliza para ver los últimos 5 partidos</span></div>'
+        '<div class="sl-sec-title" role="heading" aria-level="2">Jugadores destacados</div>'
         '</div>',
         unsafe_allow_html=True,
     )
@@ -1037,8 +1037,7 @@ def _render_explorador_partidos(partidos, filtro_texto=""):
 
     st.markdown(
         '<div class="sl-sec-head">'
-        '<div class="sl-sec-title"><span>📅 Partidos de hoy</span>'
-        f'<span class="sl-sec-sub">· Actualizado {_ahora_chile():%d/%m/%Y %H:%M} (hora Chile)</span></div>'
+        '<div class="sl-sec-title" role="heading" aria-level="2">Partidos de hoy</div>'
         '</div>',
         unsafe_allow_html=True,
     )
