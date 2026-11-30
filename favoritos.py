@@ -5,6 +5,7 @@ Listas (todas de textos):
   · «equipos»:   equipos NBA (id de ESPN)                       · sesión «fav_equipos»
   · «jugadores»: jugadores NBA (id de ESPN)                     · sesión «jug_favoritos» (la de nba_jugadores.py)
   · «futbol»:    equipos de fútbol («liga:id», p. ej. esp.1:83)  · sesión «fav_futbol»
+  · «futbol_jug»: jugadores de fútbol (id de ESPN)              · sesión «fav_futbol_jug»
   · «tenis»:     tenistas («ATP:Sinner J.»)                     · sesión «fav_tenis»
 Además, «meta» guarda nombre, imagen y subtítulo de cada favorito marcado desde la página Favoritos, para dibujar la
 lista sin volver a pedir los catálogos.
@@ -16,7 +17,8 @@ Dónde se guardan (nada se comparte entre usuarios):
 """
 import streamlit as st
 
-LISTAS = {"equipos": "fav_equipos", "jugadores": "jug_favoritos", "futbol": "fav_futbol", "tenis": "fav_tenis"}
+LISTAS = {"equipos": "fav_equipos", "jugadores": "jug_favoritos", "futbol": "fav_futbol", "futbol_jug": "fav_futbol_jug",
+          "tenis": "fav_tenis"}
 CLAVE_EQUIPOS = LISTAS["equipos"]
 CLAVE_JUGADORES = LISTAS["jugadores"]
 CLAVE_META = "fav_meta"            # {"tipo:id": {"n": nombre, "img": url, "s": subtítulo}}

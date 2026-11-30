@@ -1,8 +1,12 @@
 """Página «Favoritos»: eliges el deporte, buscas y marcas con la estrella. Al lado, lo que sigues, ordenado por deporte.
 
-  · Fútbol: equipos de las ligas del analizador (escudos de ESPN).
-  · NBA: los 30 equipos y los jugadores de la vista Jugadores.
-  · Tenis: tenistas activos del top 150 de ATP y WTA (foto de fotos_jugadores).
+  · Fútbol: equipos de las ligas del analizador (escudos de ESPN) y, al escribir, cualquier equipo o jugador de ESPN.
+  · NBA: los 30 equipos y los jugadores de la vista Jugadores, más los que encuentre la búsqueda de ESPN.
+  · Tenis: tenistas activos del top 150 de ATP y WTA, más los que encuentre la búsqueda de ESPN (fotos de
+    fotos_jugadores).
+
+La búsqueda junta el catálogo propio (por palabras, en cualquier orden, sin tildes y tolerando erratas) con la búsqueda
+de ESPN (site.web.api.espn.com/apis/search/v2), filtrada por deporte.
 
 Todo va dentro de un fragmento: escribir (con sugerencias al vuelo), cambiar de deporte o tocar una estrella no recarga
 el resto de la app. Los favoritos se guardan con favoritos.py (en la cuenta o, sin sesión, en la sesión).
@@ -10,6 +14,7 @@ Estilos en tema.py (bloque «Favoritos»).
 """
 from __future__ import annotations
 
+import difflib
 import hashlib
 import re
 import unicodedata
@@ -22,12 +27,12 @@ import favoritos
 import favoritos_datos as fd
 
 DEPORTES = ["Fútbol", "NBA", "Tenis"]
-GRUPOS = [("Fútbol", ("futbol",)), ("NBA", ("equipos", "jugadores")), ("Tenis", ("tenis",))]
-MAX_RESULTADOS = 8
+GRUPOS = [("Fútbol", ("futbol", "futbol_jug")), ("NBA", ("equipos", "jugadores")), ("Tenis", ("tenis",))]
+MAX_RESULTADOS = 10
 VERSION_CATALOGO = 3   # súbela si cambia cómo se arma un catálogo: así la caché no devuelve el formato viejo
-_PLACEHOLDER = {"Fútbol": "Busca un equipo de fútbol", "NBA": "Busca un equipo o jugador de la NBA",
+_PLACEHOLDER = {"Fútbol": "Busca un equipo o jugador de fútbol", "NBA": "Busca un equipo o jugador de la NBA",
                 "Tenis": "Busca un tenista de la ATP o la WTA"}
-_VACIO_GRUPO = {"Fútbol": "Aún no sigues equipos de fútbol.", "NBA": "Aún no sigues equipos ni jugadores de la NBA.",
+_VACIO_GRUPO = {"Fútbol": "Aún no sigues equipos ni jugadores de fútbol.", "NBA": "Aún no sigues equipos ni jugadores de la NBA.",
                 "Tenis": "Aún no sigues tenistas."}
 
 
@@ -107,20 +112,136 @@ def _catalogo(dep: str) -> list[dict]:
     return {"Fútbol": catalogo_futbol, "NBA": catalogo_nba, "Tenis": catalogo_tenis}[dep]()
 
 
+# ---------------------------------------------------------------- búsqueda en ESPN (todo lo que no está en el catálogo)
+_ESPN_BUSCA = "https://site.web.api.espn.com/apis/search/v2"
+_DEPORTE_ESPN = {"Fútbol": "soccer", "NBA": "basketball", "Tenis": "tennis"}
+MIN_LETRAS_ESPN = 3
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def _espn_buscar(q: str) -> list[dict]:
+    """Jugadores y equipos (de todos los deportes) que ESPN encuentra para «q». Lanza si falla (no se guarda en caché)."""
+    from common import get_json
+    js = get_json(_ESPN_BUSCA, params={"query": q, "limit": 40}, timeout=5, retries=0)
+    return [c for r in js.get("results") or [] if r.get("type") in ("player", "team") for c in r.get("contents") or []]
+
+
+def desde_espn(dep: str, contenidos: list[dict]) -> list[dict]:
+    """Resultados de la búsqueda de ESPN convertidos a filas del deporte elegido (con los ids que usa el resto de la app)."""
+    out = []
+    for c in contenidos:
+        if c.get("sport") != _DEPORTE_ESPN[dep]:
+            continue
+        m = re.search(r"~([at]):(\d+)$", str(c.get("uid") or ""))
+        nombre = str(c.get("displayName") or "").strip()
+        if not m or not nombre:
+            continue
+        clase, num = m.groups()
+        liga = str(c.get("defaultLeagueSlug") or "")
+        img = str((c.get("image") or {}).get("default") or "")
+        sub, desc = str(c.get("subtitle") or "").strip(), str(c.get("description") or "").strip()
+        if dep == "NBA":
+            if liga != "nba":
+                continue
+            if clase == "t":
+                it = {"tipo": "equipos", "id": num, "n": nombre, "s": "Equipo NBA", "img": img}
+            else:
+                it = {"tipo": "jugadores", "id": num, "n": nombre, "s": f"Jugador · {sub}" if sub else "Jugador",
+                      "img": img or fd.foto(num)}
+        elif dep == "Fútbol":
+            if clase == "t":
+                it = {"tipo": "futbol", "id": f"{liga}:{num}", "n": nombre, "s": sub or desc, "img": img}
+            else:
+                it = {"tipo": "futbol_jug", "id": num, "n": nombre, "s": f"Jugador · {sub or desc}" if sub or desc else "Jugador",
+                      "img": ""}
+        else:
+            if clase != "a" or liga not in ("atp", "wta"):
+                continue
+            it = {"tipo": "tenis", "id": f"{liga.upper()}:{nombre}", "n": nombre, "s": liga.upper(), "img": img}
+        it["busca"] = _norm(f'{nombre} {it["s"]}')
+        out.append(it)
+    return out
+
+
+def _claves_tenis(nombre: str) -> set[tuple[str, str]]:
+    """«Sinner J.» → {("sinner", "j")}; «Jannik Sinner» → {("sinner", "j")}: así se cruza ESPN con el catálogo."""
+    m = re.fullmatch(r"(.+?)\s+([A-Za-z])\.?", str(nombre).strip())
+    if m:
+        return {(_norm(m.group(1)), m.group(2).lower())}
+    t = _norm(nombre).split()
+    return {(" ".join(t[i:]), t[0][0]) for i in range(1, len(t))}
+
+
+def combinar(dep: str, locales: list[dict], remotos: list[dict], catalogo: list[dict], n: int = MAX_RESULTADOS) -> list[dict]:
+    """Primero lo del catálogo; después lo que suma ESPN, sin repetir (si ESPN trae algo que ya está en el catálogo con
+    otro id, se usa la versión del catálogo para que la estrella coincida)."""
+    por_clave: dict = {}
+    if dep == "Tenis":
+        for it in catalogo:
+            for k in _claves_tenis(it["n"]):
+                por_clave.setdefault((it["id"].split(":")[0], k), it)
+    elif dep == "Fútbol":
+        por_clave = {it["id"].split(":")[-1]: it for it in catalogo if it["tipo"] == "futbol"}
+    out, vistos = [], set()
+    for it in [*locales, *remotos]:
+        if it in remotos and dep == "Tenis":
+            tour = it["id"].split(":")[0]
+            it = next((por_clave[(tour, k)] for k in _claves_tenis(it["n"]) if (tour, k) in por_clave), it)
+        elif it in remotos and dep == "Fútbol" and it["tipo"] == "futbol":
+            it = por_clave.get(it["id"].split(":")[-1], it)
+        if (it["tipo"], it["id"]) not in vistos:
+            vistos.add((it["tipo"], it["id"]))
+            out.append(it)
+    return out[:n]
+
+
 # ---------------------------------------------------------------- búsqueda y sugerencias (puras: se prueban)
+def _palabras_coinciden(tokens: list[str], palabras: list[str]) -> bool:
+    """Cada palabra escrita empieza alguna palabra del nombre (en cualquier orden). Una inicial del nombre («Sinner J.»)
+    vale para un nombre de pila escrito entero, pero solo si otra palabra coincide de verdad."""
+    de_verdad = False
+    for t in tokens:
+        if any(w.startswith(t) for w in palabras):
+            de_verdad = True
+        elif not any(len(w) == 1 and t.startswith(w) for w in palabras):
+            return False
+    return de_verdad
+
+
+def _parecido(q: str, b: str) -> float:
+    """Qué tanto se parece lo escrito al nombre o a alguna de sus palabras (para perdonar erratas)."""
+    palabras = b.split()
+    cand = [b, *palabras]
+    if len(q.split()) > 1:
+        cand += [" ".join(p) for p in zip(palabras, palabras[1:])]
+    return max(difflib.SequenceMatcher(None, q, c).ratio() for c in cand)
+
+
 def buscar(items: list[dict], q: str, n: int = MAX_RESULTADOS) -> list[dict]:
-    """Coincidencias sin tildes ni mayúsculas: primero las que empiezan por lo escrito (el nombre o una palabra)."""
+    """Coincidencias sin tildes, mayúsculas ni signos. Orden: el nombre o una palabra empieza por lo escrito; todas las
+    palabras escritas empiezan palabras del nombre (en cualquier orden); lo escrito aparece dentro; y, si nada de eso
+    coincide, los nombres parecidos (erratas como «lebrom» o «barcelna»)."""
     q = _norm(q)
     if not q:
         return []
-    al_inicio, dentro = [], []
+    tokens = q.split()
+    al_inicio, por_palabras, dentro = [], [], []
     for it in items:
         b = it["busca"]
-        if b.startswith(q) or any(w.startswith(q) for w in b.split()):
+        palabras = b.split()
+        if b.startswith(q) or any(w.startswith(q) for w in palabras):
             al_inicio.append(it)
-        elif q in b:
+        elif _palabras_coinciden(tokens, palabras):
+            por_palabras.append(it)
+        elif q in b or q.replace(" ", "") in b.replace(" ", ""):
             dentro.append(it)
-    return (al_inicio + dentro)[:n]
+    hallados = al_inicio + por_palabras + dentro
+    if not hallados and len(q) >= 4:
+        ya = {id(x) for x in hallados}
+        parecidos = sorted(((r, i, it) for i, it in enumerate(items) if id(it) not in ya
+                            for r in [_parecido(q, it["busca"])] if r >= 0.78), key=lambda x: (-x[0], x[1]))
+        hallados += [it for _, _, it in parecidos]
+    return hallados[:n]
 
 
 def sugerencias(dep: str, items: list[dict], nombres_hoy: list[str], n: int = MAX_RESULTADOS) -> list[dict]:
@@ -166,16 +287,23 @@ def _item_favorito(tipo: str, ident: str) -> dict:
     return it
 
 
-def _con_fotos_tenis(items: list[dict]) -> list[dict]:
-    faltan = [it["n"] for it in items if it["tipo"] == "tenis" and not it.get("img")]
-    if not faltan:
+_FOTOS_WIKI = {"tenis": "tenis", "futbol_jug": "futbol"}
+
+
+def _con_fotos(items: list[dict]) -> list[dict]:
+    """Tenistas y futbolistas sin foto de ESPN: la buscan en Wikipedia (fotos_jugadores, con caché en disco)."""
+    fotos: dict[str, dict] = {}
+    for tipo, deporte in _FOTOS_WIKI.items():
+        faltan = [it["n"] for it in items if it["tipo"] == tipo and not it.get("img")]
+        if faltan:
+            try:
+                import fotos_jugadores
+                fotos[tipo] = fotos_jugadores.fotos(faltan, deporte)
+            except Exception:  # noqa: BLE001
+                fotos[tipo] = {}
+    if not fotos:
         return items
-    try:
-        import fotos_jugadores
-        fotos = fotos_jugadores.fotos(faltan, "tenis")
-    except Exception:  # noqa: BLE001
-        fotos = {}
-    return [{**it, "img": it.get("img") or fotos.get(it["n"], "")} for it in items]
+    return [{**it, "img": it.get("img") or fotos.get(it["tipo"], {}).get(it["n"], "")} for it in items]
 
 
 # ---------------------------------------------------------------- dibujo
@@ -185,7 +313,7 @@ def _iniciales(nombre: str) -> str:
 
 
 def _fila_html(it: dict) -> str:
-    redondo = " es-persona" if it["tipo"] in ("jugadores", "tenis") else ""
+    redondo = " es-persona" if it["tipo"] in ("jugadores", "futbol_jug", "tenis") else ""
     img = (f'<img src="{_esc(it["img"])}" alt="" loading="lazy">' if it.get("img")
            else f'<span>{_esc(_iniciales(it["n"]))}</span>')
     sub = f'<small>{_esc(it["s"])}</small>' if it.get("s") else ""
@@ -223,12 +351,18 @@ def _resultados(dep: str) -> None:
             return
         if q.strip():
             encontrados = buscar(items, q)
+            if len(_norm(q)) >= MIN_LETRAS_ESPN:
+                try:
+                    remotos = desde_espn(dep, _espn_buscar(_norm(q)))
+                except Exception:  # noqa: BLE001
+                    remotos = []
+                encontrados = combinar(dep, encontrados, remotos, items)
             titulo = f"Resultados para «{_esc(q.strip())}»" if encontrados else f"Sin resultados para «{_esc(q.strip())}»"
         else:
             encontrados = sugerencias(dep, items, _nombres_hoy())
             titulo = "Sugerencias"
         st.markdown(f'<div class="fv-rotulo">{titulo}</div>', unsafe_allow_html=True)
-        for it in _con_fotos_tenis(encontrados):
+        for it in _con_fotos(encontrados):
             _fila(it, "r")
         if q.strip() and not encontrados:
             st.markdown('<p class="fv-nota">Prueba con otra parte del nombre, sin tildes da igual.</p>', unsafe_allow_html=True)
@@ -241,7 +375,7 @@ def _siguiendo() -> None:
             items = sorted((_item_favorito(t, i) for t in tipos for i in favoritos.lista(t)), key=lambda x: _norm(x["n"]))
             st.markdown(f'<div class="fv-grupo"><span>{nombre}</span><i>{len(items)}</i></div>', unsafe_allow_html=True)
             if items:
-                for it in _con_fotos_tenis(items):
+                for it in _con_fotos(items):
                     _fila(it, "p")
             else:
                 st.markdown(f'<p class="fv-nota">{_VACIO_GRUPO[nombre]}</p>', unsafe_allow_html=True)
