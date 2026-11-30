@@ -305,7 +305,9 @@ def _administrar():
         else:
             st.caption("La lista de jugadores no está disponible ahora; los favoritos de jugadores se conservan.")
         if st.session_state.get("jug_fav_error"):
-            st.warning("No se pudo escribir el archivo de favoritos; se conservan solo mientras dure la sesión.")
+            st.warning("No se pudieron guardar tus favoritos en tu cuenta; se conservan solo mientras dure la sesión.")
+        elif not favoritos.en_la_cuenta():
+            st.caption("Sin sesión, tus favoritos duran mientras tengas la app abierta. Inicia sesión para guardarlos en tu cuenta.")
 
 
 # ---------------------------------------------------------------- portada

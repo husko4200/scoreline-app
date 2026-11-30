@@ -49,8 +49,8 @@ La aplicación **no requiere bases de datos SQL tradicionales ni credenciales pa
 - **`st.cache_data(ttl=...)`**: Para datos volátiles (marcadores en vivo: 10-60 seg; estadísticas: 1 hora; calendarios: 24 horas).
 - **Caché en Disco (`.cache_box/`):** Almacenamiento local de JSONs con los box scores de partidos de la NBA terminados para evitar peticiones redundantes.
 - **Archivos JSON de Estado Local:**
-  - `favoritos_equipos.json`: IDs de equipos favoritos del usuario.
-  - `favoritos_jugadores.json`: IDs de jugadores favoritos del usuario.
+  - `favoritos_equipos.json` / `favoritos_jugadores.json`: ya no se usan. Los favoritos son de cada usuario: en su cuenta
+    (campo `favoritos`) o, sin sesión, en la sesión del navegador.
   - Alertas (campana de la barra superior): los ajustes van en la cuenta de cada usuario (campo `alertas`) o en su sesión,
     y lo ya visto (lesiones, líneas de referencia) en la sesión. `alertas_config.json` y `alertas_estado.json` ya no se usan.
 
@@ -78,7 +78,7 @@ La interfaz pasa por una cascada de capas especializadas para lograr un aspecto 
 ### 4.3. Inicio, Favoritos y Alertas
 - **`inicio.py`**: Portada de la app. Ofrece un resumen del día (partidos en vivo, por jugar y finalizados por deporte) descargados concurrentemente con `ThreadPoolExecutor`, accesos directos y comprobación de estado de fuentes.
 - **`portada.py`**: Cuadrícula de tarjetas personalizadas en la página de inicio que muestra los equipos y jugadores favoritos del usuario, su forma reciente, bajas médicas y próximos compromisos.
-- **`favoritos.py`**: Módulo de persistencia y gestión de equipos y jugadores guardados en `favoritos_equipos.json` y `favoritos_jugadores.json`.
+- **`favoritos.py`**: Favoritos de cada usuario (equipos y jugadores): en su cuenta (campo `favoritos`) o en su sesión si no inició sesión.
 - **`favoritos_datos.py`**: Descarga asíncrona y paralela de estadísticas recientes, lesiones y calendarios específicos para los favoritos seleccionados.
 - **`alertas.py`**: Monitor en segundo plano que se ejecuta cada 60 s en el menú lateral. Detecta partidos próximos a empezar, cambios en el parte de lesionados y movimientos significativos en las líneas de cuotas.
 
