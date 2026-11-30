@@ -536,6 +536,45 @@ def resumen(registros: dict[str, dict], hoy: str, dias: int = DIAS_HISTORIAL) ->
     return {"total": len(cal), "cumplidos": ok, "pct": round(100 * ok / len(cal)) if cal else 0}
 
 
+def deporte_corto(r: dict) -> str:
+    d = f'{r.get("deporte", "")} {r.get("liga", "")}'
+    if "NBA" in d:
+        return "NBA"
+    if any(x in d for x in ("Tenis", "ATP", "WTA", "🎾")):
+        return "Tenis"
+    return "Fútbol"
+
+
+def rendimiento(registros: dict[str, dict], hoy: str, dias: int = DIAS_HISTORIAL) -> dict:
+    """Para la tarjeta «Así acierta ScoreLine» de Inicio (solo pronósticos calificados de los últimos `dias` días):
+    aciertos por día (del más antiguo a hoy), por deporte y la racha actual de aciertos seguidos."""
+    base = datetime.fromisoformat(hoy).date()
+    fechas = [(base - timedelta(days=i)).isoformat() for i in range(dias - 1, -1, -1)]
+    cal = [r for r in registros.values() if r.get("dia") in fechas and r.get("estado") in ("cumplido", "fallado")]
+    por_dia = [{"dia": f, "cumplidos": sum(1 for r in cal if r["dia"] == f and r["estado"] == "cumplido"),
+                "fallados": sum(1 for r in cal if r["dia"] == f and r["estado"] == "fallado")} for f in fechas]
+    deps = []
+    for nombre in ("NBA", "Fútbol", "Tenis"):
+        del_dep = [r for r in cal if deporte_corto(r) == nombre]
+        if del_dep:
+            ok = sum(1 for r in del_dep if r["estado"] == "cumplido")
+            deps.append({"nombre": nombre, "cumplidos": ok, "total": len(del_dep), "pct": round(100 * ok / len(del_dep))})
+    racha = 0
+    for r in sorted(cal, key=lambda r: (r.get("fecha") or r.get("dia") or ""), reverse=True):
+        if r["estado"] != "cumplido":
+            break
+        racha += 1
+    ok = sum(1 for r in cal if r["estado"] == "cumplido")
+    return {"dias": por_dia, "deportes": deps, "racha": racha, "total": len(cal), "cumplidos": ok,
+            "pct": round(100 * ok / len(cal)) if cal else 0}
+
+
+def datos_rendimiento() -> dict:
+    """rendimiento() con los registros guardados (la misma caché de 2 min que usa la tarjeta de pronósticos)."""
+    hoy = datetime.now(_TZ).date().isoformat()
+    return rendimiento(_cargar(hoy), hoy)
+
+
 # ---------------------------------------------------------------- almacenamiento
 def _leer_local() -> dict:
     try:

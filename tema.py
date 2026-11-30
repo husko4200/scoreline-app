@@ -47,6 +47,8 @@ _CSS = """
   --sl-shadow: 0 1px 2px rgba(9, 9, 11, .04);
   /* botones cuadrados de la barra superior (lupa, cuenta, menú) */
   --sl-ib-bg: #FFFFFF; --sl-ib-bd: #E4E4E7; --sl-ib-hover: #F4F4F5; --sl-ib-solid: #FFFFFF;
+  /* gráfico «Así acierta ScoreLine» (validado: daltonismo y contraste en claro) */
+  --sl-chart-ok: #15803D; --sl-chart-no: #818CF8;
   --sl-shadow-md: 0 4px 16px -4px rgba(9, 9, 11, .08), 0 1px 2px rgba(9, 9, 11, .04);
   --sl-font: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
@@ -1005,6 +1007,99 @@ html body .stApp [data-testid="stMain"] [class*="st-key-btn_prono_pro"] .stButto
   padding: 2px 7px; border-radius: 999px; font-size: .62rem; font-weight: 800; letter-spacing: .08em; line-height: 1.4;
   background: linear-gradient(135deg, #F8E7AE, #E7BE62 45%, #B98A32) !important; color: #241A06; -webkit-text-fill-color: #241A06;
   width: auto !important; height: auto !important; -webkit-mask: none !important; mask: none !important; }
+
+/* ═════════ Inicio: «Analizadores» (bajo Marcadores) y «Así acierta ScoreLine» (bajo Resumen de hoy) ═════════ */
+html body .stApp :is(.st-key-sl_an_card, .st-key-sl_rd_card) {
+  background: var(--sl-surface); border: 1px solid var(--sl-border); border-radius: var(--sl-r); box-shadow: var(--sl-shadow);
+  padding: 16px 18px 18px; gap: 10px !important; }
+html body .stApp :is(.st-key-sl_an_card, .st-key-sl_rd_card) [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
+html body .stApp :is(.st-key-sl_an_card, .st-key-sl_rd_card) .dp-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+html body .stApp :is(.st-key-sl_an_card, .st-key-sl_rd_card) .dp-kicker { display: inline-flex; align-items: center; gap: 6px; }
+html body .an-titulo { font-size: 1.08rem !important; line-height: 1.25; }
+html body .an-sub { margin: 4px 0 2px; font-size: .8rem; line-height: 1.45; color: var(--sl-muted); }
+html body .an-gratis { font-size: .66rem; font-weight: 700; letter-spacing: .04em; padding: 3px 8px; border-radius: 999px;
+  color: var(--sl-accent); background: var(--sl-accent-soft); }
+
+/* Tarjetas de deporte: toda la tarjeta es el botón (el botón real va encima, invisible) */
+html body .stApp [class*="st-key-sl_an_an-"] { position: relative; gap: 0 !important; }
+html body .stApp [class*="st-key-sl_an_an-"] [data-testid="stElementContainer"]:has(.stButton) {
+  position: absolute !important; inset: 0; z-index: 2; margin: 0 !important; width: 100% !important; height: 100% !important; }
+html body .stApp [class*="st-key-sl_an_an-"] .stButton, html body .stApp [class*="st-key-sl_an_an-"] .stButton > button,
+html body .stApp [class*="st-key-sl_an_an-"] [data-testid="stTooltipHoverTarget"] { width: 100% !important; height: 100% !important; }
+html body .stApp [class*="st-key-sl_an_an-"] .stButton > button {
+  opacity: 0 !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; cursor: pointer; border-radius: 14px !important; }
+html body .stApp [class*="st-key-sl_an_an-"] .stButton > button:focus-visible { opacity: 1 !important; background: transparent !important;
+  outline: 2px solid var(--an-c) !important; outline-offset: 2px; }
+html body .an-tile { --an-c: #F97316; --an-g: linear-gradient(135deg, #FDBA74, #F97316 45%, #C2410C); --an-soft: rgba(249, 115, 22, .10);
+  position: relative; display: grid; grid-template-columns: 46px 1fr auto; grid-template-areas: "ico txt go" "ico meta go";
+  align-items: center; column-gap: 12px; row-gap: 2px; padding: 12px 14px; border-radius: 14px; overflow: hidden;
+  background: linear-gradient(100deg, var(--an-soft), transparent 70%), var(--sl-surface-2); border: 1px solid var(--sl-border);
+  transition: transform .18s cubic-bezier(.22, 1, .36, 1), border-color .18s ease, box-shadow .18s ease; }
+html body .an-tile.an-fut { --an-c: #10B981; --an-g: linear-gradient(135deg, #6EE7B7, #10B981 45%, #047857); --an-soft: rgba(16, 185, 129, .10); }
+html body .an-tile.an-ten { --an-c: #65A30D; --an-g: linear-gradient(135deg, #ECFCCB, #A3E635 45%, #4D7C0F); --an-soft: rgba(132, 204, 22, .12); }
+html body .an-ico { grid-area: ico; width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center; color: #FFFFFF;
+  background: var(--an-g); box-shadow: 0 8px 18px -10px var(--an-c), inset 0 1px 0 rgba(255, 255, 255, .35); transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+html body .an-ten .an-ico { color: #1A2E05; }
+html body .an-txt { grid-area: txt; display: flex; flex-direction: column; min-width: 0; }
+html body .an-txt b { font-size: .95rem; font-weight: 700; color: var(--sl-text); letter-spacing: -.01em; }
+html body .an-txt small { font-size: .76rem; line-height: 1.35; color: var(--sl-muted); }
+html body .an-meta { grid-area: meta; justify-self: start; font-size: .68rem; font-weight: 700; letter-spacing: .02em; padding: 2px 8px; border-radius: 999px;
+  color: var(--sl-text-2); background: var(--sl-hover); }
+html body .an-go { grid-area: go; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: var(--sl-muted);
+  background: var(--sl-hover); transition: transform .18s ease, background .18s ease, color .18s ease; }
+html body .stApp [class*="st-key-sl_an_an-"]:hover .an-tile { transform: translateY(-2px); border-color: var(--an-c);
+  box-shadow: 0 14px 28px -18px var(--an-c); }
+html body .stApp [class*="st-key-sl_an_an-"]:hover .an-ico { transform: rotate(-14deg) scale(1.05); }
+html body .stApp [class*="st-key-sl_an_an-"]:hover .an-go { transform: translateX(3px); background: var(--an-c); color: #FFFFFF; }
+
+/* Así acierta ScoreLine: barras por día (verde = cumplidos desde la base, índigo = fallados encima) */
+html body .rd-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+html body .rd-racha { flex: none; font-size: .72rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; color: var(--sl-text);
+  background: linear-gradient(135deg, rgba(251, 146, 60, .18), rgba(239, 68, 68, .12)); border: 1px solid rgba(251, 146, 60, .35); }
+html body .rd-resumen { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 2px; }
+html body .rd-resumen b { font-size: 1.9rem; font-weight: 750; line-height: 1; letter-spacing: -.03em; color: var(--sl-text); font-variant-numeric: tabular-nums; }
+html body .rd-resumen span { font-size: .8rem; color: var(--sl-muted); }
+html body .rd-chart { display: flex; align-items: stretch; gap: 6px; height: 118px; margin: 10px 0 4px; padding-bottom: 2px;
+  background: linear-gradient(var(--sl-border), var(--sl-border)) 0 calc(100% - 20px) / 100% 1px no-repeat; }
+html body .rd-col { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: default; outline: none; }
+html body .rd-pila { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; }
+html body .rd-bar { width: min(22px, 70%); display: flex; flex-direction: column; gap: 2px; border-radius: 4px 4px 0 0; overflow: hidden;
+  transition: filter .15s ease; }
+html body .rd-bar i { display: block; min-height: 3px; }
+html body .rd-ok { background: var(--sl-chart-ok); }
+html body .rd-no { background: var(--sl-chart-no); }
+html body .rd-vacia { height: 3px; background: var(--sl-border-strong); border-radius: 2px; }
+html body .rd-lbl { font-size: .66rem; font-weight: 600; color: var(--sl-muted); line-height: 14px; }
+html body .rd-col.es-hoy .rd-lbl { color: var(--sl-accent); }
+html body .rd-col:is(:hover, :focus-visible) .rd-bar { filter: brightness(1.12); }
+html body .rd-col::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translate(-50%, 4px);
+  white-space: nowrap; pointer-events: none; opacity: 0; z-index: 3; padding: 5px 9px; border-radius: 8px; font-size: .72rem; font-weight: 600;
+  color: var(--sl-text); background: var(--sl-ib-solid, var(--sl-surface)); border: 1px solid var(--sl-border-strong); box-shadow: var(--sl-shadow-md);
+  transition: opacity .12s ease, transform .12s ease; }
+html body .rd-col:first-child::after { left: 0; transform: translate(0, 4px); }
+html body .rd-col:last-child::after { left: auto; right: 0; transform: translate(0, 4px); }
+html body .rd-col:is(:hover, :focus-visible)::after { opacity: 1; transform: translate(-50%, 0); }
+html body .rd-col:first-child:is(:hover, :focus-visible)::after, html body .rd-col:last-child:is(:hover, :focus-visible)::after { transform: none; }
+html body .rd-leyenda { display: flex; gap: 14px; font-size: .72rem; color: var(--sl-muted); }
+html body .rd-leyenda span { display: inline-flex; align-items: center; gap: 6px; }
+html body .rd-leyenda i { width: 10px; height: 10px; border-radius: 3px; }
+html body .rd-deps { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--sl-border-strong); display: flex; flex-direction: column; gap: 8px; }
+html body .rd-deps-t { font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--sl-muted); }
+html body .rd-dep { display: grid; grid-template-columns: 78px 1fr auto; align-items: center; gap: 10px; }
+html body .rd-dep-n { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; font-weight: 600; color: var(--sl-text-2); }
+html body .rd-dep-n svg { color: var(--sl-muted); }
+html body .rd-dep-track { height: 6px; border-radius: 999px; background: var(--sl-hover); overflow: hidden; }
+html body .rd-dep-track i { display: block; height: 100%; border-radius: 999px; background: var(--sl-accent); }
+html body .rd-dep-v { font-size: .74rem; color: var(--sl-muted); font-variant-numeric: tabular-nums; }
+html body .rd-dep-v b { color: var(--sl-text); }
+html body .sl-sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* botón «Ver pronósticos destacados» */
+html body .stApp .st-key-btn_rd_destacadas .stButton > button { min-height: 40px !important; border-radius: 10px !important; font-weight: 600 !important;
+  background: var(--sl-accent-soft) !important; color: var(--sl-accent) !important; -webkit-text-fill-color: var(--sl-accent) !important;
+  border: 1px solid var(--sl-accent-line) !important; box-shadow: none !important; }
+html body .stApp .st-key-btn_rd_destacadas .stButton > button :is(p, span, div) { color: inherit !important; -webkit-text-fill-color: inherit !important; }
+html body .stApp .st-key-btn_rd_destacadas .stButton > button:hover { filter: brightness(1.05); transform: translateY(-1px); }
+@media (prefers-reduced-motion: reduce) { html body :is(.an-tile, .an-ico, .an-go, .rd-col::after) { transition: none !important; } }
 
 /* ═════════ Inicio: en pantallas angostas «Partido del día» va antes que «Marcadores» ═════════ */
 @media (max-width: 768px) {

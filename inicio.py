@@ -1160,6 +1160,7 @@ def _paneles_destacados(partidos):
         </div>
         """).strip()
         st.markdown(html_col1, unsafe_allow_html=True)
+        _tarjeta_analizadores(partidos)   # llena el espacio bajo «Partidos destacados» (escritorio)
 
     foco = partidos[0]
     h_nom = foco["home"]["nombre"]
@@ -1268,6 +1269,7 @@ def _paneles_destacados(partidos):
         </div>
         """).strip()
         st.markdown(html_col3, unsafe_allow_html=True)
+        _tarjeta_rendimiento()            # «Así acierta ScoreLine»: 7 días por día y por deporte
 
 
 _SEC_RACHAS = "🔥 Rachas"   # misma clave que app.RACHAS (reemplazó al Analizador en el menú)
@@ -1275,6 +1277,124 @@ _SEC_RACHAS = "🔥 Rachas"   # misma clave que app.RACHAS (reemplazó al Analiz
 
 def _ir_rachas():
     st.session_state["seccion"] = _SEC_RACHAS
+
+
+# ---------------------------------------------------------------- Inicio · tarjetas bajo «Marcadores» y «Resumen de hoy»
+_SEC_DESTACADAS = "🎯 Top Expected"   # misma clave que expected.EXPECTED («Destacadas» en el menú)
+
+_ICO_DEP = {
+    "NBA": '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.7 5.7c3.4 3.4 3.4 9.2 0 12.6M18.3 5.7c-3.4 3.4-3.4 9.2 0 12.6"/>',
+    "Fútbol": '<circle cx="12" cy="12" r="9"/><path d="M12 7.5l3.8 2.8-1.4 4.4H9.6l-1.4-4.4z"/>'
+              '<path d="M12 3v4.5M15.8 10.3l4.4-1.6M14.4 14.7l2.7 3.9M9.6 14.7l-2.7 3.9M8.2 10.3L3.8 8.7"/>',
+    "Tenis": '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6a9 9 0 0 1 0 12.8M18.4 5.6a9 9 0 0 0 0 12.8"/>',
+}
+# Analizadores de Rachas: qué mira cada uno (gancho) y el color de su deporte (el mismo del selector de la barra)
+_ANALIZADORES = [
+    ("NBA", "Puntos, rebotes, triples y hándicap: cuántas veces pasó la línea", "an-nba"),
+    ("Fútbol", "Goles, córners, tarjetas y tiros, con la cuota de la casa", "an-fut"),
+    ("Tenis", "Games, sets y tie-breaks por superficie, ATP y WTA", "an-ten"),
+]
+
+
+def _svg_dep(dep: str, tam: int = 22) -> str:
+    return (f'<svg viewBox="0 0 24 24" width="{tam}" height="{tam}" fill="none" stroke="currentColor" stroke-width="1.9" '
+            f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{_ICO_DEP[dep]}</svg>')
+
+
+def _abrir_analizador(dep: str) -> None:
+    """Va a Rachas con el deporte elegido y abre su analizador (rachas.pagina lo lee de «rch_abrir_analizador»)."""
+    st.session_state["seccion"] = _SEC_RACHAS
+    st.session_state["rch_pag_dep"] = dep
+    st.session_state["rch_nba_analizar"] = False
+    st.session_state["rch_abrir_analizador"] = dep
+
+
+def _tarjeta_analizadores(partidos) -> None:
+    """Columna izquierda, bajo «Partidos destacados»: un acceso grande a cada analizador de rachas."""
+    hoy_por_dep = {}
+    for m in partidos:
+        d = pronosticos.deporte_corto(m)
+        hoy_por_dep[d] = hoy_por_dep.get(d, 0) + 1
+    with st.container(key="sl_an_card"):
+        st.markdown(
+            '<div class="dp-header"><span class="dp-kicker"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" '
+            'stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>'
+            '</svg>ANALIZADORES</span><span class="an-gratis">Rachas + cuotas</span></div>'
+            '<div class="dp-title an-titulo">Encuentra la racha antes que la casa</div>'
+            '<p class="an-sub">Elige un deporte y mira cuántas veces se cumplió cada línea y si la cuota la paga.</p>',
+            unsafe_allow_html=True)
+        for dep, gancho, clase in _ANALIZADORES:
+            n = hoy_por_dep.get(dep, 0)
+            meta = f"{n} partido{'s' if n != 1 else ''} hoy" if n else ("ATP · WTA" if dep == "Tenis" else "Próximos partidos")
+            with st.container(key=f"sl_an_{clase}"):
+                st.markdown(
+                    f'<div class="an-tile {clase}"><span class="an-ico">{_svg_dep(dep)}</span>'
+                    f'<span class="an-txt"><b>{dep}</b><small>{_esc(gancho)}</small></span>'
+                    f'<span class="an-meta">{_esc(meta)}</span><span class="an-go" aria-hidden="true">'
+                    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" '
+                    'stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></div>',
+                    unsafe_allow_html=True)
+                # botón invisible sobre toda la tarjeta (CSS en tema.py): la tarjeta entera es el enlace
+                if st.button(f"Abrir el analizador de {dep}", key=f"btn_an_{clase}", use_container_width=True):
+                    _abrir_analizador(dep)
+                    st.rerun()
+
+
+_DIAS_CORTOS = ["L", "M", "M", "J", "V", "S", "D"]
+_DIAS_LARGOS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+
+
+def _grafico_dias(dias: list[dict]) -> str:
+    """Barras apiladas por día: aciertos (verde, desde la base) y fallos (índigo) encima; altura = pronósticos del día.
+    Cada columna entera es el objetivo del tooltip. Va con tabla oculta para lectores de pantalla."""
+    tope = max((d["cumplidos"] + d["fallados"] for d in dias), default=0) or 1
+    cols, filas_tabla = [], []
+    for d in dias:
+        f = date.fromisoformat(d["dia"])
+        ok, no = d["cumplidos"], d["fallados"]
+        tot = ok + no
+        cuando = "Hoy" if d is dias[-1] else f"{_DIAS_LARGOS[f.weekday()].capitalize()} {f.day}"
+        tip = f"{cuando}: {ok} de {tot} cumplidos" if tot else f"{cuando}: sin pronósticos calificados"
+        barra = (f'<span class="rd-bar" style="height:{max(8, round(100 * tot / tope))}%">'
+                 + (f'<i class="rd-no" style="flex:{no}"></i>' if no else "")
+                 + (f'<i class="rd-ok" style="flex:{ok}"></i>' if ok else "") + '</span>') if tot else '<span class="rd-bar rd-vacia"></span>'
+        cols.append(f'<span class="rd-col{" es-hoy" if d is dias[-1] else ""}" data-tip="{_esc(tip)}" tabindex="0" aria-label="{_esc(tip)}">'
+                    f'<span class="rd-pila">{barra}</span><span class="rd-lbl">{"Hoy" if d is dias[-1] else _DIAS_CORTOS[f.weekday()]}</span></span>')
+        filas_tabla.append(f"<tr><th>{_esc(cuando)}</th><td>{ok}</td><td>{no}</td></tr>")
+    tabla = ('<table class="sl-sr"><caption>Pronósticos por día</caption><tr><th>Día</th><th>Cumplidos</th><th>Fallados</th></tr>'
+             + "".join(filas_tabla) + "</table>")
+    return f'<div class="rd-chart" aria-hidden="true">{"".join(cols)}</div>{tabla}'
+
+
+def _tarjeta_rendimiento() -> None:
+    """Columna derecha, bajo «Resumen de hoy»: cómo le fue a ScoreLine estos 7 días (por día, por deporte y racha)."""
+    try:
+        r = pronosticos.datos_rendimiento()
+    except Exception:  # noqa: BLE001
+        return
+    racha = (f'<span class="rd-racha" title="Pronósticos cumplidos seguidos, del más reciente hacia atrás">🔥 {r["racha"]} seguidos</span>'
+             if r["racha"] >= 2 else "")
+    if r["total"]:
+        cuerpo = (f'<div class="rd-resumen"><b>{r["cumplidos"]}</b><span>de {r["total"]} pronósticos cumplidos</span></div>'
+                  + _grafico_dias(r["dias"])
+                  + '<div class="rd-leyenda"><span><i class="rd-ok"></i>✓ Cumplidos</span><span><i class="rd-no"></i>✕ Fallados</span></div>')
+        filas = "".join(
+            f'<div class="rd-dep"><span class="rd-dep-n">{_svg_dep(d["nombre"], 15)}{d["nombre"]}</span>'
+            f'<span class="rd-dep-track"><i style="width:{d["pct"]}%"></i></span>'
+            f'<span class="rd-dep-v"><b>{d["pct"]}%</b> · {d["cumplidos"]}/{d["total"]}</span></div>' for d in r["deportes"])
+        cuerpo += f'<div class="rd-deps"><div class="rd-deps-t">Acierto por deporte</div>{filas}</div>' if filas else ""
+    else:
+        cuerpo = '<p class="an-sub">Aún no hay pronósticos calificados esta semana. Vuelve cuando terminen los partidos de hoy.</p>'
+    with st.container(key="sl_rd_card"):
+        st.markdown(
+            '<div class="dp-header"><span class="dp-kicker"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" '
+            'stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'
+            f'</svg>ASÍ ACIERTA SCORELINE</span><span class="dp-time-tag">7 días</span></div>'
+            f'<div class="rd-cab"><div class="dp-title">Aciertos de la semana</div>{racha}</div>{cuerpo}',
+            unsafe_allow_html=True)
+        if st.button("Ver pronósticos destacados", key="btn_rd_destacadas", use_container_width=True):
+            st.session_state["seccion"] = _SEC_DESTACADAS
+            st.rerun()
 
 
 def _estado_sin_partidos(error: bool) -> None:
