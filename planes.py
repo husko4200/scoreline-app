@@ -304,7 +304,6 @@ def modal_pro(motivo: str = ""):
                 <div>✓ Marcadores en vivo y agenda diaria</div>
                 <div>✓ Planteles completos y reporte de lesiones</div>
                 <div>✓ Posiciones y rachas básicas de equipos</div>
-                <div>✓ Top Expected pasados + 1 partido gratis</div>
                 <div>✓ Ficha individual (últimos 5 partidos)</div>
                 <div>✓ ScoreLine AI: {cupo_ai} preguntas gratis</div>
                 <div>✓ Análisis de partidos con IA</div>
@@ -326,7 +325,6 @@ def modal_pro(motivo: str = ""):
                 <div><b style="color:#4F46E5;">★</b> <b>Comparador total</b> y autoanálisis (5 a 20 PJ)</div>
                 <div><b style="color:#4F46E5;">★</b> <b>Simulación estadística</b> frente al rival reciente</div>
                 <div><b style="color:#4F46E5;">★</b> <b>Cuotas con valor real (EV/ROI)</b> + análisis IA</div>
-                <div><b style="color:#4F46E5;">★</b> <b>Top Expected próximos</b> y alertas de favoritos</div>
                 <div><b style="color:#4F46E5;">★</b> <b>Verificación ilimitada</b>, boletas IA y métricas</div>
                 <div><b style="color:#B98A32;">★</b> <b>ScoreLine AI ilimitado</b>, con memoria y análisis profundo</div>
               </div>

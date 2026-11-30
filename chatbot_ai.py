@@ -624,8 +624,6 @@ def _sugerencias(seccion: str) -> list[str]:
         return ["¿Qué partidos están en vivo?", "¿Quién es favorito hoy?", "¿Cómo vienen los Lakers?"]
     if "analizador" in s:
         return ["¿Cuántas veces los Celtics pasaron 115 puntos?", "¿Qué es la línea sugerida?", "¿Cuántos puntos promedia Stephen Curry?"]
-    if "expected" in s or "destacad" in s:
-        return ["¿Quién es favorito hoy?", "¿Cómo interpreto una racha?", "¿Cuántas veces los Knicks pasaron 110 puntos?"]
     if "nba" in s:
         return ["¿Cuántos puntos promedia LeBron James?", "¿Cuántas veces los Warriors pasaron 115 puntos?", "¿Qué partidos hay hoy?"]
     return ["¿Qué partidos hay hoy?", "¿Quién es favorito hoy?", "¿Cuántas veces los Lakers pasaron 115 puntos?"]
