@@ -9,7 +9,7 @@ Este archivo solo arma el menú y enruta a cada página:
   football.py    sección de fútbol                         diseno.py        estilos globales
   tennis_lineas.py  sección de tenis (líneas de jugadores)
   pulido.py      identidad visual ScoreLine (navegación en tres niveles)
-  portada.py     portada personalizada (favoritos)         alertas.py    avisos de favoritos
+  favoritos_pagina.py  página Favoritos (buscar y seguir)  alertas.py    avisos de favoritos
   favoritos.py / favoritos_datos.py   favoritos globales y sus datos
   tema.py        tema claro y sobrio (capa de estilo final)
   modo_tema.py   interruptor de modo oscuro/claro del menú ☰ de la barra superior
@@ -58,7 +58,7 @@ import nba_panel  # noqa: E402
 import oscuro  # noqa: E402
 import planes  # noqa: E402
 import preferencias  # noqa: E402
-import portada  # noqa: E402
+import favoritos_pagina  # noqa: E402
 import pulido  # noqa: E402
 import tema  # noqa: E402
 import tennis_lineas  # noqa: E402
@@ -250,15 +250,8 @@ def pagina_vivo():
 
 
 def pagina_favoritos():
-    """Tus equipos y jugadores guardados (la misma portada que antes iba al final de Inicio)."""
-    st.markdown('<h1 style="margin:0 0 .2rem;font-size:1.75rem;font-weight:650;letter-spacing:-.02em">Favoritos</h1>'
-                '<p style="margin:0 0 1rem;color:var(--sl-muted);font-size:.9rem">Tus equipos y jugadores, '
-                'su forma reciente y su próximo partido.</p>', unsafe_allow_html=True)
-    deps = " · ".join(f"{preferencias.ICONOS[d]} {d}" for d in preferencias.deportes())
-    with st.container(key="sl_fav_prefs_fila"):   # fila flexible (sin columnas: en el celular no se montan)
-        st.markdown(f'<div class="sl-invita">Tus deportes: <b>{deps}</b></div>', unsafe_allow_html=True)
-        st.button("⚙ Personalizar", key="sl_fav_prefs", on_click=_pedir_preferencias)
-    portada.render()
+    """Favoritos por deporte: buscar, marcar con la estrella y ver lo que sigues (favoritos_pagina.py)."""
+    favoritos_pagina.render()
 
 
 _ETIQUETAS_MENU = {
@@ -664,9 +657,10 @@ if st.session_state.get(auth.MODAL_KEY, False):
 anuncios.banner_superior()   # espacio publicitario arriba de todo (solo plan gratis)
 _barra_superior(seccion)
 _est_marc = inicio.estado_marcadores()
-franja.render(_partidos_ticker, ir_a_vivo=lambda: _ir_a(VIVO),   # partidos de hoy, bajo la barra superior
-              aviso=(f"Datos de hace {max(1, _est_marc['hace_min'])} min" if _est_marc["respaldo"] else ""),
-              preferidos=preferencias.deportes())
+if seccion != FAVORITOS:   # en Favoritos no va la franja de partidos: la página es solo buscar y seguir
+    franja.render(_partidos_ticker, ir_a_vivo=lambda: _ir_a(VIVO),   # partidos de hoy, bajo la barra superior
+                  aviso=(f"Datos de hace {max(1, _est_marc['hace_min'])} min" if _est_marc["respaldo"] else ""),
+                  preferidos=preferencias.deportes())
 if st.session_state.pop("_abrir_prefs", False):   # «Mis preferencias» / «Personalizar» piden el diálogo
     bienvenida.dialogo_preferencias()
 try:   # autocompletado con escudos y fotos para el buscador único de la barra superior

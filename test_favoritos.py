@@ -3,7 +3,7 @@ import pytest
 
 import favoritos as fv
 
-_CLAVES = (fv.CLAVE_EQUIPOS, fv.CLAVE_JUGADORES, fv.CLAVE_DUENO, fv.CLAVE_ERROR)
+_CLAVES = (*fv.LISTAS.values(), fv.CLAVE_META, fv.CLAVE_DUENO, fv.CLAVE_ERROR)
 
 
 @pytest.fixture(autouse=True)
@@ -76,3 +76,17 @@ def test_si_la_cuenta_falla_se_avisa(monkeypatch, cuentas):
     monkeypatch.setattr(auth, "_guardar_usuario", lambda email, datos: False)
     assert fv.guardar_jugadores(["9"]) is False
     assert fv.jugadores() == ["9"] and fv.st.session_state.get(fv.CLAVE_ERROR) is True
+
+
+def test_futbol_y_tenis_con_su_nombre_y_escudo(monkeypatch, cuentas):
+    _como(monkeypatch, "ana@test")
+    fv.agregar("futbol", "esp.1:83", {"n": "Barcelona", "img": "https://x/barca.png", "s": "LaLiga"})
+    fv.agregar("tenis", "ATP:Sinner J.", {"n": "Sinner J.", "s": "ATP · #1"})
+    assert fv.futbol() == ["esp.1:83"] and fv.tenis() == ["ATP:Sinner J."] and fv.total() == 2
+    guardado = cuentas["ana@test"]["favoritos"]
+    assert guardado["futbol"] == ["esp.1:83"] and guardado["meta"]["futbol:esp.1:83"]["n"] == "Barcelona"
+    _nueva_sesion()
+    assert fv.meta("tenis", "ATP:Sinner J.")["s"] == "ATP · #1"            # vuelve desde la cuenta
+    fv.quitar("futbol", "esp.1:83")
+    assert fv.futbol() == [] and fv.meta("futbol", "esp.1:83") == {}
+    assert fv.es_favorito("tenis", "ATP:Sinner J.") and not fv.es_favorito("futbol", "esp.1:83")

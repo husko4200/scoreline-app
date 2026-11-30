@@ -1237,7 +1237,7 @@ def _paneles_destacados(partidos):
 
     with col3:
         try:
-            n_favs = len(favoritos.equipos()) + len(favoritos.jugadores())
+            n_favs = favoritos.total()
         except Exception:  # noqa: BLE001
             n_favs = 0
         total = len(partidos)
