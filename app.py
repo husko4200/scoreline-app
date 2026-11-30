@@ -225,7 +225,7 @@ def _pedir_preferencias():
 
 
 def pagina_inicio():
-    """Inicio: panel principal (la franja de partidos va bajo la barra superior en todas las secciones)."""
+    """Inicio: panel principal (la franja de partidos de hoy va bajo la barra superior, solo en esta sección)."""
     inicio.pagina_inicio()   # la portada de favoritos ahora vive en su propia sección (pagina_favoritos)
 
 
@@ -677,8 +677,8 @@ if st.session_state.get(auth.MODAL_KEY, False):
 anuncios.banner_superior()   # espacio publicitario arriba de todo (solo plan gratis)
 _barra_superior(seccion)
 _est_marc = inicio.estado_marcadores()
-if seccion not in (FAVORITOS, CALENDARIO):   # Favoritos y Calendario ya son listas de partidos/equipos: sin la franja
-    franja.render(_partidos_ticker, ir_a_vivo=lambda: _ir_a(VIVO),   # partidos de hoy, bajo la barra superior
+if seccion == INICIO:   # la franja de partidos de hoy (que se desplaza sola) va solo en Inicio, bajo la barra superior
+    franja.render(_partidos_ticker, ir_a_vivo=lambda: _ir_a(VIVO),
                   aviso=(f"Datos de hace {max(1, _est_marc['hace_min'])} min" if _est_marc["respaldo"] else ""),
                   preferidos=preferencias.deportes())
 if st.session_state.pop("_abrir_prefs", False):   # «Mis preferencias» / «Personalizar» piden el diálogo
