@@ -17,3 +17,6 @@ serviceAccountKey*.json
 # Estado de ejecución y caché de despliegue (no versionar)
 ai_uso.json
 .firebase/
+
+# Opiniones de los usuarios en local (en el despliegue van a Firestore)
+opiniones.json
