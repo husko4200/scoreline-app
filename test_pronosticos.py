@@ -243,3 +243,24 @@ def test_proximos_y_aciertos_nba_muestran_las_mismas_lineas():
     assert expected._calificar_item(items[2], fin) is None                  # sin boxscore todavía: pendiente
     reg["props"][0].update(ok=False, real=28.0)
     assert expected._calificar_item(items[2], fin) == (False, "· logró 28")
+
+
+def test_rendimiento_por_dia_deporte_y_racha():
+    """Tarjeta «Así acierta ScoreLine» de Inicio: solo calificados de los últimos 7 días."""
+    def reg(i, dia, estado, deporte, hora):
+        return {"id": f"r{i}", "dia": dia, "fecha": f"{dia}T{hora}", "estado": estado, "deporte": deporte, "liga": ""}
+    regs = {r["id"]: r for r in [
+        reg(1, "2026-11-22", "cumplido", "🏀 NBA", "20:00"),      # fuera de la ventana (hace 8 días)
+        reg(2, "2026-11-27", "fallado", "⚽ Fútbol", "15:00"),
+        reg(3, "2026-11-28", "cumplido", "🏀 NBA", "20:00"),
+        reg(4, "2026-11-29", "cumplido", "⚽ Fútbol", "12:00"),
+        reg(5, "2026-11-29", "cumplido", "🏀 NBA", "21:00"),
+        reg(6, "2026-11-29", "pendiente", "🏀 NBA", "23:00"),     # sin calificar: no cuenta
+    ]}
+    r = pr.rendimiento(regs, "2026-11-29")
+    assert [d["dia"] for d in r["dias"]][0] == "2026-11-23" and r["dias"][-1]["dia"] == "2026-11-29"
+    assert r["dias"][-1] == {"dia": "2026-11-29", "cumplidos": 2, "fallados": 0}
+    assert (r["total"], r["cumplidos"], r["racha"]) == (4, 3, 3)          # racha: 29 (x2) y 28, cortada por el fallo del 27
+    assert r["deportes"] == [{"nombre": "NBA", "cumplidos": 2, "total": 2, "pct": 100},
+                             {"nombre": "Fútbol", "cumplidos": 1, "total": 2, "pct": 50}]
+    assert pr.rendimiento({}, "2026-11-29")["total"] == 0

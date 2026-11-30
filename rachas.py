@@ -447,12 +447,13 @@ def pagina() -> None:
         st.session_state["rch_pag_dep"] = "Fútbol"
     dep = st.segmented_control("Deporte", list(SECCION_DEPORTES), format_func=SECCION_DEPORTES.get, key="rch_pag_dep",
                                label_visibility="collapsed") or "Fútbol"
+    abrir = st.session_state.pop("rch_abrir_analizador", None) == dep   # pedido desde las tarjetas de Inicio
     if dep == "Fútbol":
         st.markdown('<div class="af-hero"><div class="af-hero-ico">🔍</div><div><b>Analizador de rachas</b><span>Busca el equipo '
                     'con la mejor racha de lo que elijas (ganar, perder, tarjetas, córners, tiros, fueras de juego, faltas, '
                     'atajadas, saques de puerta) y mira la cuota de la casa para su próximo partido y si es rentable.'
                     '</span></div></div>', unsafe_allow_html=True)
-        if st.button("🔍 Analizar", type="primary", use_container_width=True, key="af_abrir"):
+        if st.button("🔍 Analizar", type="primary", use_container_width=True, key="af_abrir") or abrir:
             af.dialogo()
         busqueda = st.session_state.get("af_busqueda")
         if busqueda:
@@ -467,7 +468,7 @@ def pagina() -> None:
                     'equipo o el jugador con la mejor racha de la línea que elijas (ganar, hándicap, más o menos puntos, '
                     '1.ª mitad, triples; puntos, rebotes, asistencias o P+R+A de jugadores) y mira la cuota de la casa para su '
                     'próximo partido y si es rentable.</span></div></div>', unsafe_allow_html=True)
-        if st.button("🔍 Analizar rachas", type="primary", use_container_width=True, key="anba_abrir"):
+        if st.button("🔍 Analizar rachas", type="primary", use_container_width=True, key="anba_abrir") or abrir:
             anba.dialogo()
         if st.session_state.get("anba_busqueda"):
             anba.resultados(st.session_state["anba_busqueda"])
@@ -485,7 +486,7 @@ def pagina() -> None:
                     'tenista con la mejor racha de la línea que elijas (gana, 1.er set, set decisivo, tie-break, más o menos '
                     'games del partido o del jugador, hándicap de games) en ATP o WTA y por superficie, y su próximo partido '
                     'con la cuota desde la que conviene.</span></div></div>', unsafe_allow_html=True)
-        if st.button("🔍 Analizar rachas", type="primary", use_container_width=True, key="aten_abrir"):
+        if st.button("🔍 Analizar rachas", type="primary", use_container_width=True, key="aten_abrir") or abrir:
             aten.dialogo()
         if st.session_state.get("aten_busqueda"):
             aten.resultados(st.session_state["aten_busqueda"])

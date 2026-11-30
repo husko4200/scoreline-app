@@ -61,6 +61,7 @@ _CSS = """
   --sl-gold: #F3DC97;
   --sl-shadow: 0 1px 2px rgba(0, 0, 0, .35);
   --sl-ib-bg: rgba(255, 255, 255, .075); --sl-ib-bd: rgba(167, 139, 250, .26); --sl-ib-hover: rgba(255, 255, 255, .13); --sl-ib-solid: #1C1748;
+  --sl-chart-ok: #16A34A; --sl-chart-no: #6366F1;   /* validados sobre la superficie oscura */
   --sl-shadow-md: 0 24px 48px -28px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(255, 255, 255, .05);
   --sl-pop: #1C1848;
 }
