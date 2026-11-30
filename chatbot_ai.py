@@ -682,6 +682,9 @@ def _nuevo_chat() -> None:
     st.session_state["sl_ai_msgs"] = []
 
 
+_PIE_HTML = '<div class="slc-foot">ScoreLine AI analiza datos y no recomienda apuestas · +18</div>'
+
+
 def panel_chat(seccion_actual: str = "") -> None:
     es_pro = planes.es_pro()
     plan = "pro" if es_pro else "gratis"
@@ -725,83 +728,89 @@ def panel_chat(seccion_actual: str = "") -> None:
         # Cupo agotado: vista previa desenfocada y tarjeta Pro
         if bloqueado:
             fondo = _mensajes_html(msgs, av_src) if msgs else _bienvenida_html(mascot_src, False)
-            st.markdown(
-                f'<div class="slc-lock"><div class="slc-lock-bg">{fondo}</div><div class="slc-lock-card">'
-                f'<div class="slc-crown">{_ICONO_CORONA}</div>'
-                f'<h4>Usaste tus {LIMITE_GRATIS} preguntas gratis{_texto_periodo()}</h4>'
-                '<p>Con ScoreLine Pro sigues analizando partidos, equipos y jugadores sin límites.</p>'
-                '<ul><li>Preguntas ilimitadas</li><li>Respuestas más completas y con memoria</li>'
-                f'<li>Últimos {_PARTIDOS["pro"]} partidos de contexto</li><li>Todos los mercados del Analizador</li></ul>'
-                '<p class="slc-lock-nota">«Analizar partido con IA» en Inicio sigue siendo gratis.</p>'
-                '</div></div>',
-                unsafe_allow_html=True,
-            )
-            st.button("Desbloquear ScoreLine Pro", key="sl_ai_go_pro", use_container_width=True, on_click=_pedir_pro,
-                      args=("Pregunta sin límites a ScoreLine AI con el plan Pro.",))
-            st.markdown('<div class="slc-foot">ScoreLine AI analiza datos y no recomienda apuestas · +18</div>',
-                        unsafe_allow_html=True)
-            return
-
-        # Cupo gratis: cuántas quedan
-        if not es_pro:
-            with st.container(key="sl_ai_meter"):
-                c_m, c_p = st.columns([3.3, 1.2], vertical_alignment="center")
-                barras = "".join(f'<i class="{"on" if i < restantes else ""}"></i>' for i in range(LIMITE_GRATIS))
-                c_m.markdown(
-                    f'<div class="slc-meter{" is-low" if restantes <= 2 else ""}">'
-                    f'<div class="slc-meter-top"><span>Preguntas gratis{_texto_periodo()}</span>'
-                    f'<b>{restantes} de {LIMITE_GRATIS}</b></div>'
-                    f'<div class="slc-meter-bar" style="--n:{LIMITE_GRATIS}">{barras}</div></div>',
+            with st.container(key="sl_ai_body"):
+                st.markdown(
+                    f'<div class="slc-lock"><div class="slc-lock-bg">{fondo}</div><div class="slc-lock-card">'
+                    f'<div class="slc-crown">{_ICONO_CORONA}</div>'
+                    f'<h4>Usaste tus {LIMITE_GRATIS} preguntas gratis{_texto_periodo()}</h4>'
+                    '<p>Con ScoreLine Pro sigues analizando partidos, equipos y jugadores sin límites.</p>'
+                    '<ul><li>Preguntas ilimitadas</li><li>Respuestas más completas y con memoria</li>'
+                    f'<li>Últimos {_PARTIDOS["pro"]} partidos de contexto</li><li>Todos los mercados del Analizador</li></ul>'
+                    '<p class="slc-lock-nota">«Analizar partido con IA» en Inicio sigue siendo gratis.</p>'
+                    '</div></div>',
                     unsafe_allow_html=True,
                 )
-                c_p.button("✦ Pro", key="sl_ai_meter_pro", use_container_width=True, on_click=_pedir_pro,
-                           args=("Preguntas ilimitadas y análisis más profundos con ScoreLine AI Pro.",))
+            with st.container(key="sl_ai_pie"):
+                st.button("Desbloquear ScoreLine Pro", key="sl_ai_go_pro", use_container_width=True, on_click=_pedir_pro,
+                          args=("Pregunta sin límites a ScoreLine AI con el plan Pro.",))
+                st.markdown(_PIE_HTML, unsafe_allow_html=True)
+            return
 
-        zona_chat = st.empty()
-        zona_chat.markdown(_mensajes_html(msgs, av_src) if msgs else _bienvenida_html(mascot_src, es_pro),
-                           unsafe_allow_html=True)
-        if msgs:
-            _comp.html(
-                '<script>try{var b=window.parent.document.getElementById("slc-msgs-box");'
-                'if(b)b.scrollTo({top:b.scrollHeight,behavior:"smooth"});}catch(e){}</script>',
-                height=0, width=0,
-            )
+        # Cuerpo (lo único que se desplaza): cupo, mensajes y sugerencias. Cabecera y pie quedan fijos.
+        with st.container(key="sl_ai_body"):
+            # Cupo gratis: cuántas quedan
+            if not es_pro:
+                with st.container(key="sl_ai_meter"):
+                    c_m, c_p = st.columns([3.3, 1.2], vertical_alignment="center")
+                    barras = "".join(f'<i class="{"on" if i < restantes else ""}"></i>' for i in range(LIMITE_GRATIS))
+                    c_m.markdown(
+                        f'<div class="slc-meter{" is-low" if restantes <= 2 else ""}">'
+                        f'<div class="slc-meter-top"><span>Preguntas gratis{_texto_periodo()}</span>'
+                        f'<b>{restantes} de {LIMITE_GRATIS}</b></div>'
+                        f'<div class="slc-meter-bar" style="--n:{LIMITE_GRATIS}">{barras}</div></div>',
+                        unsafe_allow_html=True,
+                    )
+                    c_p.button("✦ Pro", key="sl_ai_meter_pro", use_container_width=True, on_click=_pedir_pro,
+                               args=("Preguntas ilimitadas y análisis más profundos con ScoreLine AI Pro.",))
 
-        pregunta_chip = None
-        ultimo = msgs[-1] if msgs and msgs[-1].get("role") == "assistant" else None
-        if ultimo and (ultimo.get("acciones") or ultimo.get("sigue")):
-            for i, a in enumerate(ultimo.get("acciones") or []):
-                st.button(f"{a['label']} →", key=f"sl_ai_act_{i}", on_click=_abrir_en_analizador, args=(a["tipo"], a["id"]))
-            for i, s in enumerate(ultimo.get("sigue") or []):
-                if st.button(s, key=f"sl_ai_next_{i}", use_container_width=True):
-                    pregunta_chip = s
-        elif not msgs and not solo_analisis:
-            st.markdown('<div class="slc-label">Prueba con</div>', unsafe_allow_html=True)
-            for i, s in enumerate(_sugerencias(seccion_actual)):
-                if st.button(s, key=f"sl_ai_sug_{i}", use_container_width=True):
-                    pregunta_chip = s
-            profundo = "Hazme un análisis profundo del partido más destacado de hoy"
-            if es_pro:
-                if st.button("✦ Análisis profundo del partido destacado", key="sl_ai_chip_pro", use_container_width=True):
-                    pregunta_chip = profundo
-            else:
-                st.button("✦ Análisis profundo del partido destacado", key="sl_ai_chip_pro", use_container_width=True,
-                          on_click=_pedir_pro, args=("Los análisis profundos de ScoreLine AI son parte del plan Pro.",))
+            zona_chat = st.empty()
+            zona_chat.markdown(_mensajes_html(msgs, av_src) if msgs else _bienvenida_html(mascot_src, es_pro),
+                               unsafe_allow_html=True)
+            if msgs:
+                _comp.html(
+                    "<script>try{var d=window.parent.document,c=d.querySelector('[class*=\"st-key-sl_ai_body\"]');"
+                    'var b=c&&c.parentElement;if(b)b.scrollTo({top:b.scrollHeight,behavior:"smooth"});}catch(e){}</script>',
+                    height=0, width=0,
+                )
 
+            pregunta_chip = None
+            ultimo = msgs[-1] if msgs and msgs[-1].get("role") == "assistant" else None
+            if ultimo and (ultimo.get("acciones") or ultimo.get("sigue")):
+                for i, a in enumerate(ultimo.get("acciones") or []):
+                    st.button(f"{a['label']} →", key=f"sl_ai_act_{i}", on_click=_abrir_en_analizador, args=(a["tipo"], a["id"]))
+                for i, s in enumerate(ultimo.get("sigue") or []):
+                    if st.button(s, key=f"sl_ai_next_{i}", use_container_width=True):
+                        pregunta_chip = s
+            elif not msgs and not solo_analisis:
+                st.markdown('<div class="slc-label">Prueba con</div>', unsafe_allow_html=True)
+                for i, s in enumerate(_sugerencias(seccion_actual)):
+                    if st.button(s, key=f"sl_ai_sug_{i}", use_container_width=True):
+                        pregunta_chip = s
+                profundo = "Hazme un análisis profundo del partido más destacado de hoy"
+                if es_pro:
+                    if st.button("✦ Análisis profundo del partido destacado", key="sl_ai_chip_pro", use_container_width=True):
+                        pregunta_chip = profundo
+                else:
+                    st.button("✦ Análisis profundo del partido destacado", key="sl_ai_chip_pro", use_container_width=True,
+                              on_click=_pedir_pro, args=("Los análisis profundos de ScoreLine AI son parte del plan Pro.",))
+
+            if solo_analisis:
+                st.markdown(f'<div class="slc-cupo-fin">Usaste tus {LIMITE_GRATIS} preguntas gratis{_texto_periodo()}. '
+                            'El análisis de partidos con IA sigue siendo gratis.</div>', unsafe_allow_html=True)
+
+        # Pie fijo: campo para escribir (o el botón Pro si ya no quedan preguntas) y la nota legal
         texto, enviado = "", False
-        if solo_analisis:
-            st.markdown(f'<div class="slc-cupo-fin">Usaste tus {LIMITE_GRATIS} preguntas gratis{_texto_periodo()}. '
-                        'El análisis de partidos con IA sigue siendo gratis.</div>', unsafe_allow_html=True)
-            st.button("Desbloquear ScoreLine Pro", key="sl_ai_go_pro", use_container_width=True, on_click=_pedir_pro,
-                      args=("Pregunta sin límites a ScoreLine AI con el plan Pro.",))
-        else:
-            with st.form("sl_ai_form", clear_on_submit=True, border=False):
-                c_inp, c_btn = st.columns([6.0, 1.0], vertical_alignment="center")
-                texto = c_inp.text_input("Mensaje", placeholder="Pregunta por un equipo, jugador o partido…",
-                                         label_visibility="collapsed", key="sl_ai_input", max_chars=400)
-                enviado = c_btn.form_submit_button("➤", use_container_width=True)
-        st.markdown('<div class="slc-foot">ScoreLine AI analiza datos y no recomienda apuestas · +18</div>',
-                    unsafe_allow_html=True)
+        with st.container(key="sl_ai_pie"):
+            if solo_analisis:
+                st.button("Desbloquear ScoreLine Pro", key="sl_ai_go_pro", use_container_width=True, on_click=_pedir_pro,
+                          args=("Pregunta sin límites a ScoreLine AI con el plan Pro.",))
+            else:
+                with st.form("sl_ai_form", clear_on_submit=True, border=False):
+                    c_inp, c_btn = st.columns([6.0, 1.0], vertical_alignment="center")
+                    texto = c_inp.text_input("Mensaje", placeholder="Pregunta por un equipo, jugador o partido…",
+                                             label_visibility="collapsed", key="sl_ai_input", max_chars=400)
+                    enviado = c_btn.form_submit_button("➤", use_container_width=True)
+            st.markdown(_PIE_HTML, unsafe_allow_html=True)
 
         pregunta = (pregunta_chip or (texto if enviado else "")).strip()
         mostrar, partido_id = pregunta, ""
