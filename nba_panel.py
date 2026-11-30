@@ -21,7 +21,7 @@ import nba_jugadores
 import pulido
 
 # Etiquetas de las vistas (un solo lugar para editar nombres)
-LINEAS, PLANTELES, PROXIMOS = "🎯 Líneas", "🛡️ Planteles", "📅 Próximos"
+LINEAS, PLANTELES = "🎯 Líneas", "🛡️ Planteles"   # «Próximos» pasó a su propia sección: Simulaciones IA (app.py)
 CAL_POS = "🗓️ Calendario y Posiciones"
 JUG_STATS = "📈 Estadísticas"
 COMBINADAS = "💎 Combinadas con IA (PRO)"
@@ -63,11 +63,6 @@ def _lineas():
     ficha_equipos.render()
 
 
-def _proximos():
-    """Partidos de hoy y mañana con su pronóstico; «Analizar» lleva a «Líneas» con los dos equipos ya cargados."""
-    nba_hoy.proximos()
-
-
 def _combinadas():
     """Analizador de combinadas: exclusivo para miembros Pro (bloqueado entero por costo de IA)."""
     import planes
@@ -96,7 +91,6 @@ VISTAS = {
     G_EQUIPOS: {
         LINEAS:     Vista(_lineas),
         PLANTELES:  Vista(nba_equipos.render),
-        PROXIMOS:   Vista(_proximos),
         CAL_POS:    Vista(_calendario_y_posiciones),
     },
     G_JUGADORES: {
@@ -201,7 +195,7 @@ def _css_fondo() -> str:
 def render():
     st.markdown(f"<style>{_css_fondo()}</style>", unsafe_allow_html=True)
     pulido.cabecera("NBA", "Equipos y jugadores")
-    if st.session_state.pop("nba_ir_a_lineas", False):   # lo pone el botón «Analizar» de Próximos
+    if st.session_state.pop("nba_ir_a_lineas", False):   # lo pone el botón «Analizar» de Simulaciones IA
         st.session_state["nba_grupo"] = G_EQUIPOS
         st.session_state[f"nba_vista_{G_EQUIPOS}"] = LINEAS
     if st.session_state.get("nba_grupo") not in VISTAS:

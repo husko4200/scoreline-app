@@ -11,6 +11,7 @@ Este archivo solo arma el menú y enruta a cada página:
   pulido.py      identidad visual ScoreLine (navegación en tres niveles)
   favoritos_pagina.py  página Favoritos (buscar y seguir)  alertas.py    avisos de favoritos
   calendario.py  página Calendario (partidos por día de fútbol, NBA y tenis ATP/WTA, con tus favoritos)
+  nba_hoy.py     página Simulaciones IA (partidos NBA de hoy y mañana, pronóstico y simulación de jugadores)
   favoritos.py / favoritos_datos.py   favoritos globales y sus datos
   tema.py        tema claro y sobrio (capa de estilo final)
   modo_tema.py   interruptor de modo oscuro/claro del menú ☰ de la barra superior
@@ -55,6 +56,7 @@ import inicio  # noqa: E402
 import modo_tema  # noqa: E402
 import movimiento  # noqa: E402
 import nba  # noqa: E402
+import nba_hoy  # noqa: E402
 import nba_panel  # noqa: E402
 import oscuro  # noqa: E402
 import planes  # noqa: E402
@@ -78,6 +80,7 @@ ANALIZADOR = "📈 Analizador"   # ya no está en el menú (lo abre el buscador 
 RACHAS = "🔥 Rachas"
 FAVORITOS = "★ Favoritos"
 CALENDARIO = "📅 Calendario"
+SIMULACIONES = "🧠 Simulaciones IA"   # antes era la vista «Próximos» de NBA en Más herramientas
 DEPORTES = ["NBA", "Fútbol", "Tenis"]
 # «sl_deporte»: el último deporte elegido (en las pestañas de En vivo y Más herramientas, en las preferencias o al buscar).
 # Ya no hay selector en la barra superior; lo leen En vivo, Más herramientas, el Analizador, Favoritos y Calendario.
@@ -92,6 +95,7 @@ for _nombre, _desc in DESCRIPCIONES.items():
         SECCIONES[ANALIZADOR] = "Elige equipo, mercado y línea y mira cuántas veces se cumplió."
         SECCIONES[FAVORITOS] = "Tus equipos y jugadores guardados."
         SECCIONES[CALENDARIO] = "Partidos por día de las ligas más populares, la NBA y el tenis ATP/WTA."
+        SECCIONES[SIMULACIONES] = "Partidos NBA de hoy y mañana: pronóstico, simulación de jugadores y rotaciones."
     if _nombre == FUTBOL:
         SECCIONES[TENIS] = "Líneas ATP/WTA: games, tie-breaks, superficie y desgaste físico."
 
@@ -277,6 +281,15 @@ def pagina_favoritos():
     favoritos_pagina.render()
 
 
+def pagina_simulaciones():
+    """Simulaciones IA: partidos NBA de hoy y mañana con su pronóstico, la simulación de jugadores y rotaciones y la
+    paliza más probable (nba_hoy.proximos). «Analizar» lleva a NBA › Líneas con los dos equipos cargados."""
+    st.markdown(tema.cabecera_html("Simulaciones IA", "Partidos NBA de hoy y mañana: pronóstico del modelo, simulación "
+                                   "de jugadores y rotaciones y cómo sería la paliza más probable."), unsafe_allow_html=True)
+    st.markdown(f"<style>{nba_panel._CSS_SUPERFICIES}</style>", unsafe_allow_html=True)   # tablas como en NBA
+    nba_hoy.proximos()
+
+
 def _abrir_favoritos(deporte):
     """«Ir a Favoritos» del Calendario: abre Favoritos en el mismo deporte."""
     st.session_state["fv_dep"] = deporte
@@ -295,13 +308,14 @@ _ETIQUETAS_MENU = {
     ANALIZADOR: "Analizador",
     FAVORITOS: "Favoritos",
     CALENDARIO: "Calendario",
+    SIMULACIONES: "Simulaciones IA",
     NBA: "NBA",
     FUTBOL: "Fútbol",
     TENIS: "Tenis",
 }
-# Cinco destinos. Las herramientas propias de cada deporte (próximos, planteles, combinadas…) siguen disponibles en
+# Seis destinos. Las herramientas propias de cada deporte (líneas, planteles, combinadas…) siguen disponibles en
 # «Más herramientas»: abre las del último deporte elegido y, arriba, unas pestañas pasan a las de otro deporte.
-_SECCIONES_NAV = [INICIO, VIVO, RACHAS, FAVORITOS, CALENDARIO]
+_SECCIONES_NAV = [INICIO, VIVO, RACHAS, FAVORITOS, CALENDARIO, SIMULACIONES]
 _HERRAMIENTAS = {"NBA": NBA, "Fútbol": FUTBOL, "Tenis": TENIS}
 
 
@@ -447,7 +461,7 @@ if bienvenida.debe_mostrarse():
 
 # Si quedó guardada una sección que ya no existe, se vuelve al inicio.
 _MAP_QUERY = {"inicio": INICIO, "vivo": VIVO, "analizador": RACHAS, "rachas": RACHAS,
-              "favoritos": FAVORITOS, "calendario": CALENDARIO, "nba": NBA, "futbol": FUTBOL, "tenis": TENIS, "diag": DIAGNOSTICO}
+              "favoritos": FAVORITOS, "calendario": CALENDARIO, "simulaciones": SIMULACIONES, "nba": NBA, "futbol": FUTBOL, "tenis": TENIS, "diag": DIAGNOSTICO}
 _q_sec = str(st.query_params.get("sec", "") or "").lower()
 _q_partido = str(st.query_params.get("partido", "") or "").strip()
 if _q_sec in _MAP_QUERY:
@@ -477,6 +491,7 @@ _ICONS_NAV = {
     RACHAS:   "rachas",
     FAVORITOS: "favoritos",
     CALENDARIO: "calendario",
+    SIMULACIONES: "simulaciones",
     NBA:      "nba",
     FUTBOL:   "futbol",
     TENIS:    "tenis",
@@ -510,8 +525,8 @@ st.sidebar.markdown(
 )
 
 # Tenis usa los colores de Fútbol (verde), porque diseno.py y efectos.py solo conocen las secciones de secciones.py.
-estilo = FUTBOL if seccion == TENIS else (INICIO if seccion in (ANALIZADOR, RACHAS, FAVORITOS, CALENDARIO)
-                                          else seccion)
+estilo = FUTBOL if seccion == TENIS else NBA if seccion == SIMULACIONES else (
+    INICIO if seccion in (ANALIZADOR, RACHAS, FAVORITOS, CALENDARIO) else seccion)
 diseno.aplicar_estilos(list(DESCRIPCIONES).index(estilo))
 estilos.cargar("deporte")  # capa global «app deportiva» (css/deporte.css o la copia incluida en estilos.py)
 efectos.aplicar(estilo)  # colores por deporte + animaciones
@@ -535,6 +550,7 @@ _comp.html(
       "futbol": '<circle cx="12" cy="12" r="9"/><polygon points="12.00,8.70 15.14,10.98 13.94,14.67 10.06,14.67 8.86,10.98" fill="currentColor"/><path d="M12.00 8.70L12.00 3.00"/><path d="M15.14 10.98L20.56 9.22"/><path d="M13.94 14.67L17.29 19.28"/><path d="M10.06 14.67L6.71 19.28"/><path d="M8.86 10.98L3.44 9.22"/>',
       "analizador": '<path d="M4 20V11M10 20V5M16 20v-6M2 20h20"/>',
       "favoritos": '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+      "simulaciones": '<path d="M12 3.2l1.9 4.9 4.9 1.9-4.9 1.9L12 16.8l-1.9-4.9L5.2 10l4.9-1.9z"/><path d="M18.6 14.6l.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1-2.1-.8 2.1-.8z"/>',
       "calendario": '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/>',
       "herramientas": '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
       "inicio": '<path d="M3.5 11.2L12 4l8.5 7.2"/><path d="M5.8 9.8V19a1 1 0 0 0 1 1h3.4v-5.2h3.6V20h3.4a1 1 0 0 0 1-1V9.8"/>',
@@ -566,6 +582,7 @@ _comp.html(
       "Rachas": "rachas",
       "Favoritos": "favoritos",
       "Calendario": "calendario",
+      "Simulaciones IA": "simulaciones",
       "Más herramientas": "herramientas",
       "NBA": "nba",
       "Fútbol": "futbol",
@@ -710,6 +727,7 @@ PAGINAS = {
     RACHAS: rachas.pagina,
     FAVORITOS: pagina_favoritos,
     CALENDARIO: pagina_calendario,
+    SIMULACIONES: pagina_simulaciones,
     NBA: nba_panel.render,
     FUTBOL: football.render,
     TENIS: tennis_lineas.render,
