@@ -272,7 +272,7 @@ def modal_pro(motivo: str = ""):
         import chatbot_ai
         cupo_ai = chatbot_ai.LIMITE_GRATIS
     except Exception:  # noqa: BLE001
-        cupo_ai = 10
+        cupo_ai = 5
     precio_html = f'<span style="font-size:1.55rem;font-weight:800;color:#0F172A;">{precio_txt}</span> <span style="font-size:.82rem;color:#64748B;">CLP / mes</span>'
     if cupon_in.strip():
         if ok_cup:
@@ -307,6 +307,7 @@ def modal_pro(motivo: str = ""):
                 <div>✓ Top Expected pasados + 1 partido gratis</div>
                 <div>✓ Ficha individual (últimos 5 partidos)</div>
                 <div>✓ ScoreLine AI: {cupo_ai} preguntas gratis</div>
+                <div>✓ Análisis de partidos con IA</div>
               </div>
             </div>
             <div style="margin-top:12px;padding-top:10px;border-top:1px dashed #E2E8F0;font-size:.74rem;color:#64748B;">

@@ -981,7 +981,7 @@ html body .spr-st b { width: 6px; height: 6px; border-radius: 50%; background: c
 html body .spr-empty { padding: 14px; text-align: center; font-size: .8rem; color: var(--sl-muted); }
 html body .stApp [data-testid="stMain"] [class*="st-key-btn_prono_pro"] { margin-top: -2px; }
 
-/* Botón «Analizar partido con IA»: oscuro y dorado (estilo Pro); en el plan gratis lleva la etiqueta PRO */
+/* Botón «Analizar partido con IA» (gratis para todos) y «Pronóstico Pro»: oscuro y dorado; solo el de Pronóstico lleva la etiqueta PRO */
 @keyframes potd-brillo { 0% { background-position: -160% 0; } 55%, 100% { background-position: 260% 0; } }
 html body .stApp [data-testid="stMain"] :is([class*="st-key-btn_potd_ia"], [class*="st-key-btn_prono_pro"]) .stButton button,
 html body .stApp [data-testid="stMain"] :is([class*="st-key-btn_potd_ia"], [class*="st-key-btn_prono_pro"]) .stButton button:hover {
@@ -999,8 +999,8 @@ html body .stApp [data-testid="stMain"] :is([class*="st-key-btn_potd_ia"], [clas
   content: "" !important; display: block !important; position: absolute; inset: 0; width: auto !important; transform: none !important; pointer-events: none;
   background: linear-gradient(110deg, transparent 30%, rgba(255, 236, 179, .28) 50%, transparent 70%) no-repeat !important;
   background-size: 60% 100% !important; animation: potd-brillo 3.8s ease-in-out infinite !important; }
-html body .stApp [data-testid="stMain"] :is([class*="st-key-btn_potd_ia_free"], [class*="st-key-btn_prono_pro"]) .stButton button { padding-right: 58px !important; }
-html body .stApp [data-testid="stMain"] :is([class*="st-key-btn_potd_ia_free"], [class*="st-key-btn_prono_pro"]) .stButton button::before {
+html body .stApp [data-testid="stMain"] [class*="st-key-btn_prono_pro"] .stButton button { padding-right: 58px !important; }
+html body .stApp [data-testid="stMain"] [class*="st-key-btn_prono_pro"] .stButton button::before {
   content: "PRO" !important; display: block !important; position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
   padding: 2px 7px; border-radius: 999px; font-size: .62rem; font-weight: 800; letter-spacing: .08em; line-height: 1.4;
   background: linear-gradient(135deg, #F8E7AE, #E7BE62 45%, #B98A32) !important; color: #241A06; -webkit-text-fill-color: #241A06;
@@ -1127,30 +1127,30 @@ html body .stApp .st-key-sl_top_acc { gap: 8px !important; flex-wrap: nowrap !im
 html body .stApp .st-key-sl_top_acc > * { flex: 0 0 auto !important; width: auto !important; min-width: 0 !important; }
 
 /* Botón base (Conectar, cuenta y menú) */
-html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_login, .st-key-sl_top_cuenta, .st-key-sl_top_menu) button {
+html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_login, .st-key-sl_top_cuenta, .st-key-sl_top_notif, .st-key-sl_top_menu) button {
   position: relative; display: inline-flex !important; align-items: center !important; justify-content: center !important; gap: 8px !important;
   height: 40px !important; min-height: 40px !important; padding: 0 14px !important; border-radius: 11px !important;
   background: var(--sl-ib-bg) !important; background-image: none !important; border: 1px solid var(--sl-ib-bd) !important;
   box-shadow: var(--sl-shadow) !important; color: var(--sl-text) !important; -webkit-text-fill-color: var(--sl-text) !important; filter: none !important;
   transition: background-color .15s ease, border-color .15s ease, transform .12s ease !important; overflow: visible !important; }
-html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_login, .st-key-sl_top_cuenta, .st-key-sl_top_menu) button::before,
-html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_login, .st-key-sl_top_cuenta, .st-key-sl_top_menu) button::after { content: none !important; display: none !important; animation: none !important; }
-html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_login, .st-key-sl_top_cuenta, .st-key-sl_top_menu) button:hover {
+html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_login, .st-key-sl_top_cuenta, .st-key-sl_top_notif, .st-key-sl_top_menu) button::before,
+html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_login, .st-key-sl_top_cuenta, .st-key-sl_top_notif, .st-key-sl_top_menu) button::after { content: none !important; display: none !important; animation: none !important; }
+html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_login, .st-key-sl_top_cuenta, .st-key-sl_top_notif, .st-key-sl_top_menu) button:hover {
   background: var(--sl-ib-hover) !important; border-color: var(--sl-border-strong) !important; transform: none !important; }
-html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_login, .st-key-sl_top_cuenta, .st-key-sl_top_menu) button:active { transform: scale(.96) !important; }
-html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_login, .st-key-sl_top_cuenta, .st-key-sl_top_menu) button[aria-expanded="true"] {
+html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_login, .st-key-sl_top_cuenta, .st-key-sl_top_notif, .st-key-sl_top_menu) button:active { transform: scale(.96) !important; }
+html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_login, .st-key-sl_top_cuenta, .st-key-sl_top_notif, .st-key-sl_top_menu) button[aria-expanded="true"] {
   background: var(--sl-ib-hover) !important; border-color: var(--sl-accent) !important; }
-html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_login, .st-key-sl_top_cuenta, .st-key-sl_top_menu) button :is(p, span, div) {
+html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_login, .st-key-sl_top_cuenta, .st-key-sl_top_notif, .st-key-sl_top_menu) button :is(p, span, div) {
   color: inherit !important; -webkit-text-fill-color: inherit !important; }
-html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_login, .st-key-sl_top_cuenta, .st-key-sl_top_menu) button p {
+html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_login, .st-key-sl_top_cuenta, .st-key-sl_top_notif, .st-key-sl_top_menu) button p {
   margin: 0 !important; font-size: .78rem !important; font-weight: 750 !important; letter-spacing: .06em !important; text-transform: uppercase; line-height: 1 !important; white-space: nowrap; }
-html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_login, .st-key-sl_top_cuenta, .st-key-sl_top_menu) button [data-testid="stIconMaterial"] {
+html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_login, .st-key-sl_top_cuenta, .st-key-sl_top_notif, .st-key-sl_top_menu) button [data-testid="stIconMaterial"] {
   font-size: 1.3rem !important; color: inherit !important; }
 /* sin la flecha ▾ de los popovers */
-html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_cuenta, .st-key-sl_top_menu) button > div > div[aria-hidden="true"] { display: none !important; }
+html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_cuenta, .st-key-sl_top_notif, .st-key-sl_top_menu) button > div > div[aria-hidden="true"] { display: none !important; }
 /* Menú: solo el ícono ☰ (el texto «Menú» queda para lectores de pantalla) */
-html body .stApp .st-key-sl_top_acc .st-key-sl_top_menu button { width: 40px !important; padding: 0 !important; }
-html body .stApp .st-key-sl_top_acc .st-key-sl_top_menu button [data-testid="stMarkdownContainer"] {
+html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_menu, .st-key-sl_top_notif) button { width: 40px !important; padding: 0 !important; }
+html body .stApp .st-key-sl_top_acc :is(.st-key-sl_top_menu, .st-key-sl_top_notif) button [data-testid="stMarkdownContainer"] {
   position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip: rect(0 0 0 0) !important; }
 /* Cuenta con sesión: el nombre sin mayúsculas, con el ícono en un círculo de acento */
 html body .stApp .st-key-sl_top_acc .st-key-sl_top_cuenta button { padding: 0 14px 0 6px !important; }
@@ -1181,9 +1181,9 @@ html body .stApp .st-key-sl_top_acc .st-key-sl_q:not(:focus-within):not(:has(inp
 html body .stApp .st-key-sl_top_acc .st-key-sl_q:not(:focus-within):not(:has(input:not(:placeholder-shown))) .sl-ac-clear { display: none !important; }
 
 /* Menú ☰ y cuenta: el panel desplegable */
-html body [data-testid="stPopoverBody"]:has(:is(.sl-tema-sw, .sl-cuenta-cab)) { min-width: 250px !important; padding: 8px !important; border-radius: 14px !important;
+html body [data-testid="stPopoverBody"]:has(:is(.sl-tema-sw, .sl-cuenta-cab, .sl-notif-cab)) { min-width: 250px !important; padding: 8px !important; border-radius: 14px !important;
   max-height: none !important; overflow: visible !important; }
-html body [data-testid="stPopoverBody"]:has(:is(.sl-tema-sw, .sl-cuenta-cab)) [data-testid="stVerticalBlock"] { gap: 2px !important; }
+html body [data-testid="stPopoverBody"]:has(:is(.sl-tema-sw, .sl-cuenta-cab, .sl-notif-cab)) [data-testid="stVerticalBlock"] { gap: 2px !important; }
 html:root body [data-testid="stPopoverBody"] .st-key-sl_top_ajustes .stButton > button[kind], html:root body .sl-menu-fila {
   display: flex !important; align-items: center !important; justify-content: flex-start !important; gap: 14px !important; width: 100% !important;
   min-height: 46px !important; padding: 0 12px !important; border-radius: 10px !important; border: 0 !important; box-shadow: none !important;
@@ -1206,6 +1206,33 @@ html body .sl-sw i { position: absolute; top: 3px; left: 3px; width: 18px; heigh
   box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform .22s cubic-bezier(.22, 1, .36, 1); }
 html[data-sl-tema="oscuro"] body .sl-sw { background: linear-gradient(135deg, #6366F1, #8B5CF6); }
 html[data-sl-tema="oscuro"] body .sl-sw i { transform: translateX(18px); }
+/* Campana de notificaciones: punto rojo cuando llegan avisos nuevos (lo enciende alertas.py y se apaga al abrirla) */
+html[data-sl-notif-nuevas] body .stApp .st-key-sl_top_acc .st-key-sl_top_notif button::after {
+  content: "" !important; display: block !important; position: absolute; top: 7px; right: 8px; width: 8px; height: 8px; border-radius: 50%;
+  background: #EF4444; box-shadow: 0 0 0 2px var(--sl-ib-solid, #FFFFFF); animation: none !important; }
+html body .stApp .st-key-sl_top_acc .st-key-sl_top_notif button:hover [data-testid="stIconMaterial"] { animation: sl-campana .5s ease; }
+@keyframes sl-campana { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(14deg); } 50% { transform: rotate(-10deg); } 75% { transform: rotate(5deg); } }
+/* panel de la campana */
+html body [data-testid="stPopoverBody"]:has(.sl-notif-cab) { width: 320px !important; max-width: calc(100vw - 24px) !important; }
+html body [data-testid="stPopoverBody"]:has(.sl-notif-cab) [data-testid="stVerticalBlock"] { gap: 6px !important; }
+html body .sl-notif-cab { display: flex; flex-direction: column; gap: 2px; padding: 6px 4px 10px; border-bottom: 1px solid var(--sl-border); }
+html body .sl-notif-cab b { font-size: .98rem; color: var(--sl-text); }
+html body .sl-notif-cab span { font-size: .76rem; color: var(--sl-muted); }
+html body .sl-notif-lista { display: flex; flex-direction: column; gap: 2px; max-height: 240px; overflow-y: auto; }
+html body .sl-notif-item { display: flex; gap: 10px; align-items: flex-start; padding: 8px 6px; border-radius: 10px; }
+html body .sl-notif-item:hover { background: var(--sl-hover); }
+html body .sl-notif-emo { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--sl-accent-soft); font-size: .95rem; }
+html body .sl-notif-item p { margin: 0; font-size: .82rem; line-height: 1.35; color: var(--sl-text-2); }
+html body .sl-notif-item small { font-size: .7rem; color: var(--sl-muted); }
+html body .sl-notif-vacio { display: flex; gap: 12px; align-items: center; padding: 12px 8px; border-radius: 12px; background: var(--sl-surface-2); }
+html body .sl-notif-vacio span { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--sl-accent-soft); }
+html body .sl-notif-vacio p { margin: 0; font-size: .8rem; line-height: 1.4; color: var(--sl-muted); }
+html body .sl-notif-sub { margin: 6px 4px 0; padding-top: 10px; border-top: 1px solid var(--sl-border); font-size: .68rem; font-weight: 700;
+  letter-spacing: .1em; text-transform: uppercase; color: var(--sl-muted); }
+html body [data-testid="stPopoverBody"]:has(.sl-notif-cab) [data-testid="stCheckbox"] { padding: 4px 4px; }
+html body [data-testid="stPopoverBody"]:has(.sl-notif-cab) [data-testid="stCheckbox"] p { font-size: .86rem !important; color: var(--sl-text) !important; }
+html body [data-testid="stPopoverBody"]:has(.sl-notif-cab) .st-key-al_minutos { padding-left: 4px; }
+html body [data-testid="stPopoverBody"]:has(.sl-notif-cab) iframe { display: block; margin-top: 4px; }
 /* cabecera del panel de cuenta */
 html body .sl-cuenta-cab { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px 10px; margin-bottom: 4px; border-bottom: 1px solid var(--sl-border); }
 html body .sl-cuenta-cab b { font-size: .95rem; color: var(--sl-text); }

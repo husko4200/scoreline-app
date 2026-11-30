@@ -284,6 +284,10 @@ CSS = """
 %P% [data-testid="stForm"] :is(button[kind="primaryFormSubmit"], button[kind="secondaryFormSubmit"], button[type="submit"]):hover {
   filter: brightness(1.08); }
 .slc-foot { text-align: center; font-size: .68rem; color: var(--ai-faint); margin-top: 0; }
+.slc-lock-card .slc-lock-nota { margin: 10px 0 0; font-size: .74rem; color: var(--ai-faint); }
+/* cupo agotado pero con un análisis de partido gratis en pantalla: aviso en lugar del campo para escribir */
+.slc-cupo-fin { margin: 2px 0 6px; padding: 10px 12px; border-radius: 12px; font-size: .78rem; line-height: 1.45; text-align: center;
+  color: var(--ai-faint); background: rgba(255, 255, 255, .04); border: 1px dashed rgba(231, 190, 98, .35); }
 
 /* Con el panel abierto se oculta el dock flotante (el panel ya tiene su botón cerrar y el dock lo tapaba) */
 html:has([class*="st-key-sl_ai_drawer"]) .pl-dock { opacity: 0 !important; pointer-events: none !important; }
