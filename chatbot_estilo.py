@@ -55,8 +55,11 @@ CSS = """
   scrollbar-width: thin; scrollbar-color: rgba(231, 190, 98, .28) transparent; }
 %P% > [data-testid="stLayoutWrapper"]:has(> [class*="st-key-sl_ai_body"])::-webkit-scrollbar { width: 6px; }
 %P% > [data-testid="stLayoutWrapper"]:has(> [class*="st-key-sl_ai_body"])::-webkit-scrollbar-thumb { background: rgba(231, 190, 98, .28); border-radius: 3px; }
-%P% [class*="st-key-sl_ai_body"] { padding: 14px 16px 12px !important; gap: 10px !important; }
-%P% [class*="st-key-sl_ai_pie"] { padding: 12px 14px 12px !important; gap: 8px !important; border-top: 1px solid var(--ai-line);
+/* Bienvenida (sin conversación): todo cabe y no hay barra a la derecha; aparece cuando hay mensajes */
+%P% > [data-testid="stLayoutWrapper"]:has(> [class*="st-key-sl_ai_body"] .slc-welcome) { scrollbar-width: none; }
+%P% > [data-testid="stLayoutWrapper"]:has(> [class*="st-key-sl_ai_body"] .slc-welcome)::-webkit-scrollbar { display: none; }
+%P% [data-testid="stVerticalBlock"][class*="st-key-sl_ai_body"] { padding: 12px 16px 10px !important; gap: 6px !important; }
+%P% [data-testid="stVerticalBlock"][class*="st-key-sl_ai_pie"] { padding: 10px 14px 10px !important; gap: 6px !important; border-top: 1px solid var(--ai-line);
   background: linear-gradient(180deg, rgba(0, 0, 0, .10), rgba(0, 0, 0, .26)); }
 %P% [data-testid="stVerticalBlock"] { gap: 8px !important; }
 %P% [data-testid="stHorizontalBlock"] { gap: 6px !important; align-items: center !important; }
@@ -91,7 +94,7 @@ CSS = """
 }
 
 /* ═════════ Cabecera ═════════ */
-%P% [class*="st-key-sl_ai_head"] { padding: 14px 12px 12px 16px !important; border-bottom: 1px solid var(--ai-line);
+%P% [class*="st-key-sl_ai_head"] { padding: 12px 12px 10px 16px !important; border-bottom: 1px solid var(--ai-line);
   background: linear-gradient(180deg, rgba(255, 236, 179, .06), rgba(255, 236, 179, 0)); }
 .slc-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .slc-av { position: relative; width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%; padding: 2px;
@@ -198,24 +201,24 @@ CSS = """
 %PRO% .slc-mav { border-color: rgba(231, 190, 98, .55); background: #15120D; }
 
 /* Bienvenida */
-.slc-welcome { text-align: center; padding: 8px 10px 2px; }
-.slc-welcome img { width: 60px; height: 60px; object-fit: contain; animation: slc-float 3.6s ease-in-out infinite; }
-%P% .slc-welcome h4 { margin: 6px 0 4px; font-size: 1.12rem; font-weight: 750; color: var(--ai-text) !important; -webkit-text-fill-color: var(--ai-text) !important; letter-spacing: -.01em; }
-%P% .slc-welcome p { margin: 0 auto; max-width: 300px; font-size: .82rem; line-height: 1.55; color: var(--ai-muted); }
+.slc-welcome { text-align: center; padding: 0 10px; }
+.slc-welcome img { width: 52px; height: 52px; object-fit: contain; animation: slc-float 3.6s ease-in-out infinite; }
+%P% .slc-welcome h4 { margin: 4px 0 3px; font-size: 1.1rem; font-weight: 750; color: var(--ai-text) !important; -webkit-text-fill-color: var(--ai-text) !important; letter-spacing: -.01em; }
+%P% .slc-welcome p { margin: 0 auto; max-width: 300px; font-size: .8rem; line-height: 1.5; color: var(--ai-muted); }
 %PRO% .slc-welcome { position: relative; }
-%PRO% .slc-welcome::before { content: ""; position: absolute; left: 50%; top: 8px; width: 110px; height: 110px; transform: translateX(-50%);
+%PRO% .slc-welcome::before { content: ""; position: absolute; left: 50%; top: -6px; width: 96px; height: 96px; transform: translateX(-50%);
   border-radius: 50%; background: radial-gradient(circle, rgba(231, 190, 98, .35), transparent 68%); filter: blur(6px);
   animation: slc-glow 3.2s ease-in-out infinite; pointer-events: none; }
 %PRO% .slc-welcome img { position: relative; filter: drop-shadow(0 10px 22px rgba(231, 190, 98, .35)); }
-.slc-perks { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-top: 8px; }
+.slc-perks { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-top: 7px; }
 .slc-perks span { font-size: .68rem; padding: 3px 8px; border-radius: 999px; color: var(--ai-text-2);
   background: var(--ai-surface); border: 1px solid var(--ai-border); }
 %PRO% .slc-perks span { color: #F3DC97; border-color: rgba(231, 190, 98, .30); background: rgba(231, 190, 98, .08); }
 
 /* ═════════ Sugerencias, seguimiento y acciones ═════════ */
-.slc-label { font-size: .66rem; font-weight: 700; color: var(--ai-faint); letter-spacing: .12em; text-transform: uppercase; margin: 6px 2px -2px; }
+.slc-label { font-size: .66rem; font-weight: 700; color: var(--ai-faint); letter-spacing: .12em; text-transform: uppercase; margin: 4px 2px -2px; }
 %P% :is([class*="st-key-sl_ai_sug_"], [class*="st-key-sl_ai_next_"], [class*="st-key-sl_ai_chip_pro"]) .stButton button {
-  justify-content: flex-start !important; text-align: left !important; min-height: 40px !important; padding: 8px 14px !important;
+  justify-content: flex-start !important; text-align: left !important; min-height: 38px !important; padding: 7px 14px !important;
   border-radius: 12px !important; font-size: .82rem !important; font-weight: 500 !important;
   background: var(--ai-chip-bg) !important; color: var(--ai-chip-text) !important; -webkit-text-fill-color: var(--ai-chip-text) !important;
   border: 1px solid var(--ai-chip-border) !important; box-shadow: none !important;
@@ -301,6 +304,17 @@ CSS = """
 
 /* Con el panel abierto se oculta el dock flotante (el panel ya tiene su botón cerrar y el dock lo tapaba) */
 html:has([class*="st-key-sl_ai_drawer"]) .pl-dock { opacity: 0 !important; pointer-events: none !important; }
+
+/* ═════════ Pantallas bajas: la bienvenida se achica para caber sin barra ═════════ */
+@media (max-height: 727px) {   /* la bienvenida completa pide ~604 px de panel: bajo 728 px de alto se acorta, con margen */
+  .slc-perks, %P% .slc-welcome p { display: none; }
+  .slc-welcome img { width: 44px; height: 44px; }
+}
+@media (max-height: 600px) {
+  .slc-welcome img, %PRO% .slc-welcome::before { display: none; }
+  /* con el panel abierto el botón flotante se oculta: el panel puede bajar hasta casi el borde */
+  %P% { bottom: 16px !important; max-height: calc(100vh - 32px) !important; }
+}
 
 /* ═════════ Móvil: hoja inferior ═════════ */
 @media (max-width: 640px) {
