@@ -1860,8 +1860,14 @@ def pagina_inicio():
                        unsafe_allow_html=True)
         c_btn.button("Quitar filtro", key="inicio_quitar_filtro", on_click=_quitar_filtro, use_container_width=True)
 
-    # 2. En vivo ahora + Paneles destacados (Partido del día) + Partidos de hoy
+    # 2. Lo que más engancha, arriba de todo: «La línea del día» con sus pruebas (destacado.py). Con un filtro del
+    #    buscador se muestra solo lo filtrado.
+    if not busqueda:
+        import destacado
+        destacado.render(_SEC_RACHAS, "🧠 Simulaciones IA")   # misma clave que app.SIMULACIONES
+
+    # 3. En vivo ahora + Paneles destacados (Partido del día) + Partidos de hoy
     partidos = _bloque_jornada(busqueda)
 
-    # 3. Jugadores destacados con foto real y líneas clave
+    # 4. Jugadores destacados con foto real y líneas clave
     _render_jugadores_destacados(busqueda)
