@@ -6,6 +6,10 @@ Motores, del más natural al más simple (cada uno se activa con su clave en los
   · ElevenLabs (`ELEVENLABS_API_KEY`): la referencia de los creadores de TikTok y Reels. El plan gratuito no permite uso
     comercial: para publicar videos de la marca hace falta un plan de pago.
   · OpenAI gpt-4o-mini-tts (`OPENAI_API_KEY`): muy natural y la más económica; también recibe instrucciones de estilo.
+  · Google Cloud Chirp 3 HD (`GOOGLE_TTS_API_KEY`): las mismas voces de Gemini (Fenrir, Puck…) sin el cupo diminuto del
+    plan gratuito de AI Studio: 1 millón de caracteres gratis al mes (~2.000 videos). Pide activar la facturación.
+  · Deepgram Aura-2 (`DEEPGRAM_API_KEY`): 200 USD de crédito gratis, sin tarjeta y sin vencimiento (~6,6 millones de
+    caracteres, miles de videos), con voces en español de México, Colombia, Argentina y España.
   · Voces neuronales de Microsoft (edge-tts, gratis, sin clave): el respaldo. Suenan correctas, pero menos humanas.
 
 No se usa gTTS: es la voz de traductor que suena robótica. Si ningún motor responde, el video sale sin voz, con subtítulos.
@@ -39,6 +43,23 @@ VOCES_GEMINI = {
     "Gemini · Orus (firme, seguro)": ("gemini", "Orus", "", ""),
     "Gemini · Zephyr (brillante, femenina)": ("gemini", "Zephyr", "", ""),
     "Gemini · Laomedeia (animada, femenina)": ("gemini", "Laomedeia", "", ""),
+}
+VOCES_CHIRP = {
+    "Google HD · Fenrir (enérgico, locutor)": ("chirp", "es-US-Chirp3-HD-Fenrir", "1.08", ""),
+    "Google HD · Puck (alegre, juvenil)": ("chirp", "es-US-Chirp3-HD-Puck", "1.08", ""),
+    "Google HD · Charon (narrador)": ("chirp", "es-US-Chirp3-HD-Charon", "1.05", ""),
+    "Google HD · Orus (firme, seguro)": ("chirp", "es-US-Chirp3-HD-Orus", "1.05", ""),
+    "Google HD · Zephyr (brillante, femenina)": ("chirp", "es-US-Chirp3-HD-Zephyr", "1.08", ""),
+    "Google HD · Aoede (cálida, femenina)": ("chirp", "es-US-Chirp3-HD-Aoede", "1.05", ""),
+}
+VOCES_DEEPGRAM = {
+    "Deepgram · Luciano (México, carismático, enérgico) ★": ("deepgram", "aura-2-luciano-es", "", ""),
+    "Deepgram · Aquila (latino, entusiasta)": ("deepgram", "aura-2-aquila-es", "", ""),
+    "Deepgram · Celeste (Colombia, enérgica)": ("deepgram", "aura-2-celeste-es", "", ""),
+    "Deepgram · Antonia (Argentina, entusiasta)": ("deepgram", "aura-2-antonia-es", "", ""),
+    "Deepgram · Estrella (México, natural)": ("deepgram", "aura-2-estrella-es", "", ""),
+    "Deepgram · Valerio (México, voz grave)": ("deepgram", "aura-2-valerio-es", "", ""),
+    "Deepgram · Javier (México, cercano)": ("deepgram", "aura-2-javier-es", "", ""),
 }
 VOCES_ELEVEN = {
     "ElevenLabs · Brian (narrador profundo)": ("eleven", "nPczCjzI2devNBz4zQrH", "", ""),
@@ -114,24 +135,49 @@ def clave_openai() -> str:
     return _clave("OPENAI_API_KEY")
 
 
+def clave_chirp() -> str:
+    return _clave("GOOGLE_TTS_API_KEY", "GOOGLE_CLOUD_API_KEY")
+
+
+def clave_deepgram() -> str:
+    return _clave("DEEPGRAM_API_KEY")
+
+
+# Cuando el plan gratuito de Gemini agota su cupo del día, se recuerda un rato: los siguientes videos van directo al
+# siguiente motor en lugar de perder tiempo esperando una respuesta que va a ser otro 429.
+_GEMINI_AGOTADO = {"hasta": 0.0}
+
+
+def gemini_agotado() -> bool:
+    import time
+    return time.time() < _GEMINI_AGOTADO["hasta"]
+
+
+def _claves_premium():
+    return {"gemini": clave_gemini(), "chirp": clave_chirp(), "eleven": clave_eleven(), "openai": clave_openai(),
+            "deepgram": clave_deepgram()}
+
+
 def edge_disponible() -> bool:
     import importlib.util
     return importlib.util.find_spec("edge_tts") is not None
 
 
 def disponible() -> bool:
-    return bool(clave_gemini() or clave_eleven() or clave_openai()) or edge_disponible()
+    return any(_claves_premium().values()) or edge_disponible()
 
 
 def voces() -> dict:
     """Las voces que se pueden usar ahora, de la más natural a la más simple. La primera es la que viene elegida."""
-    out = {}
-    if clave_gemini():
-        out.update(VOCES_GEMINI)
-    if clave_eleven():
-        out.update(VOCES_ELEVEN)
-    if clave_openai():
-        out.update(VOCES_OPENAI)
+    out, cl = {}, _claves_premium()
+    orden = ["gemini", "chirp", "eleven", "openai", "deepgram"]
+    if gemini_agotado():                          # sin cupo hoy: que no salga elegida por defecto
+        orden = orden[1:] + ["gemini"]
+    cat = {"gemini": VOCES_GEMINI, "chirp": VOCES_CHIRP, "eleven": VOCES_ELEVEN, "openai": VOCES_OPENAI,
+           "deepgram": VOCES_DEEPGRAM}
+    for m in orden:
+        if cl[m]:
+            out.update(cat[m])
     if edge_disponible():
         out.update(VOCES_EDGE)
     return out
@@ -139,7 +185,7 @@ def voces() -> dict:
 
 def premium() -> bool:
     """¿Hay alguna voz de calidad de estudio configurada (no solo la de respaldo)?"""
-    return bool(clave_gemini() or clave_eleven() or clave_openai())
+    return any(_claves_premium().values())
 
 
 def resolver(voz) -> tuple:
@@ -147,12 +193,16 @@ def resolver(voz) -> tuple:
     if isinstance(voz, tuple):
         return voz
     v = str(voz or "")
-    todas = {**VOCES_GEMINI, **VOCES_ELEVEN, **VOCES_OPENAI, **VOCES_EDGE}
+    todas = {**VOCES_GEMINI, **VOCES_CHIRP, **VOCES_DEEPGRAM, **VOCES_ELEVEN, **VOCES_OPENAI, **VOCES_EDGE}
     if v in todas:
         return todas[v]
     for t in todas.values():
         if t[1] == v:
             return t
+    if v.startswith("aura-"):
+        return ("deepgram", v, "", "")
+    if "Chirp3-HD" in v:
+        return ("chirp", v, "1.05", "")
     if re.fullmatch(r"[A-Za-z0-9]{18,24}", v):            # ID de una voz de la biblioteca de ElevenLabs
         return ("eleven", v, "", "")
     return ("edge", v or "en-US-AndrewMultilingualNeural", "+6%", "+0Hz")
@@ -331,12 +381,17 @@ def _gemini(texto, ruta, vid):
     import requests
     clave = clave_gemini()
     modelo = _modelo_gemini(clave)
+    import time
+    if gemini_agotado():
+        raise RuntimeError("cupo gratuito del día agotado (se vuelve a probar más tarde)")
     for intento in range(2):      # el plan gratuito limita las llamadas por minuto (429): se espera y se reintenta una vez
         r = _gemini_post(requests, modelo, clave, texto, vid)
         if r.status_code != 429 or intento:
             break
+        if re.search(r"PerDay|per day|daily", r.text, re.I):     # cupo del día: esperar no sirve
+            _GEMINI_AGOTADO["hasta"] = time.time() + 3600
+            raise RuntimeError("cupo gratuito del día agotado")
         m = re.search(r'"retryDelay":\s*"(\d+)', r.text)
-        import time
         time.sleep(min(40, int(m.group(1)) + 1 if m else 20))
     if r.status_code != 200:
         raise RuntimeError(f"Gemini ({modelo}) respondió {r.status_code}: {r.text[:160]}")
@@ -358,6 +413,50 @@ def _gemini_post(requests, modelo, clave, texto, vid):
                       timeout=180)
 
 
+def _chirp(texto, ruta, vid, ritmo="1.05"):
+    """Google Cloud Text-to-Speech, voces Chirp 3 HD (las de Gemini, con 1 millón de caracteres gratis al mes)."""
+    import requests
+    loc = "-".join(vid.split("-")[:2])
+    cuerpo = {"input": {"text": texto}, "voice": {"languageCode": loc, "name": vid},
+              "audioConfig": {"audioEncoding": "MP3", "speakingRate": float(ritmo or 1.0)}}
+    url = "https://texttospeech.googleapis.com/v1/text:synthesize"
+    r = requests.post(url, headers={"x-goog-api-key": clave_chirp()}, json=cuerpo, timeout=120)
+    if r.status_code == 400 and "speak" in r.text.lower():          # por si la voz no acepta cambiar el ritmo
+        cuerpo["audioConfig"].pop("speakingRate")
+        r = requests.post(url, headers={"x-goog-api-key": clave_chirp()}, json=cuerpo, timeout=120)
+    if r.status_code != 200:
+        raise RuntimeError(f"Google TTS respondió {r.status_code}: {r.text[:160]}")
+    Path(ruta).write_bytes(base64.b64decode(r.json()["audioContent"]))
+    return estimar_palabras(ruta, texto)
+
+
+def _partes(texto, maximo=1800):
+    """Corta el guion en frases completas de menos de `maximo` caracteres (límite por pedido de algunos motores)."""
+    partes, act = [], ""
+    for f in re.split(r"(?<=[.!?])\s+", texto.strip()):
+        if act and len(act) + len(f) + 1 > maximo:
+            partes.append(act)
+            act = f
+        else:
+            act = f"{act} {f}".strip()
+    return partes + ([act] if act else [])
+
+
+def _deepgram(texto, ruta, vid):
+    """Deepgram Aura-2 en español: 200 USD de crédito gratis al crear la cuenta, sin tarjeta."""
+    import requests
+    audio = b""
+    for parte in _partes(texto):
+        r = requests.post("https://api.deepgram.com/v1/speak", params={"model": vid, "encoding": "mp3"},
+                          headers={"Authorization": f"Token {clave_deepgram()}", "Content-Type": "application/json"},
+                          json={"text": parte}, timeout=120)
+        if r.status_code != 200:
+            raise RuntimeError(f"Deepgram respondió {r.status_code}: {r.text[:160]}")
+        audio += r.content
+    Path(ruta).write_bytes(audio)
+    return estimar_palabras(ruta, texto)
+
+
 def _openai(texto, ruta, vid):
     import requests
     r = requests.post("https://api.openai.com/v1/audio/speech",
@@ -371,7 +470,8 @@ def _openai(texto, ruta, vid):
     return estimar_palabras(ruta, texto)
 
 
-_NOMBRES = {"gemini": "Gemini (Google)", "eleven": "ElevenLabs", "openai": "OpenAI", "edge": "voz neuronal de Microsoft"}
+_NOMBRES = {"gemini": "Gemini (Google)", "chirp": "Google Chirp 3 HD", "eleven": "ElevenLabs", "openai": "OpenAI",
+            "deepgram": "Deepgram Aura-2", "edge": "voz neuronal de Microsoft"}
 
 
 def sintetizar(texto, ruta, voz):
@@ -380,8 +480,10 @@ def sintetizar(texto, ruta, voz):
     sintetizar.error = ""
     motor, vid, a1, a2 = resolver(voz)
     fns = {"gemini": (clave_gemini, lambda v: _gemini(texto, ruta, v), VOCES_GEMINI),
+           "chirp": (clave_chirp, lambda v: _chirp(texto, ruta, v, a1 if motor == "chirp" else "1.08"), VOCES_CHIRP),
            "eleven": (clave_eleven, lambda v: _eleven(texto, ruta, v), VOCES_ELEVEN),
-           "openai": (clave_openai, lambda v: _openai(texto, ruta, v), VOCES_OPENAI)}
+           "openai": (clave_openai, lambda v: _openai(texto, ruta, v), VOCES_OPENAI),
+           "deepgram": (clave_deepgram, lambda v: _deepgram(texto, ruta, v), VOCES_DEEPGRAM)}
     intentos = []
     if motor in fns and fns[motor][0]():
         intentos.append((motor, lambda: fns[motor][1](vid)))
@@ -392,7 +494,7 @@ def sintetizar(texto, ruta, voz):
         e_vid, e_r, e_t = (vid, a1, a2) if motor == "edge" else next(iter(VOCES_EDGE.values()))[1:]
         intentos.append(("edge", lambda: _edge(texto, ruta, e_vid, e_r, e_t)))
     if not intentos:
-        sintetizar.error = "no hay motor de voz: configura GEMINI_API_KEY (u otra clave) o instala edge-tts"
+        sintetizar.error = "no hay motor de voz: configura DEEPGRAM_API_KEY (u otra clave) o instala edge-tts"
         return None, []
     for m, fn in intentos:
         try:

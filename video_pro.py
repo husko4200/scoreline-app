@@ -72,6 +72,15 @@ class _CtxP(V._Ctx):
         self.voz_map = {re.sub(r"\s+", " ", str(k).strip().rstrip(".")).lower(): vv for k, vv in (d.get("voz_map") or {}).items()}
         self._fotos = {}
         self.fondo_luz = ImageEnhance.Brightness(self.fondo).enhance(1.45)
+        # «Arena animada» (video_mundo.py): todo ocurre en un pabellón con personajes. Solo vertical y con los dos equipos.
+        self.usa_mundo = bool(d.get("mundo") and self.H >= 1800 and self.vis and self.loc and getattr(self, "arena", False))
+        self._mundo = None
+
+    @property
+    def mundo(self):
+        if self._mundo is None and self.usa_mundo:
+            self._mundo = _mundo_para(self.W, self.H, tuple(self.fx_ca), tuple(self.fx_cb))
+        return self._mundo
 
     def _proyeccion(self, p):
         if not p or not (self.vis and self.loc):
@@ -149,6 +158,13 @@ class _CtxP(V._Ctx):
         if pulso > 0.03:
             im = Image.blend(im, self.fondo_luz.crop(box), 0.17 * pulso)
         return im
+
+
+@lru_cache(maxsize=2)
+def _mundo_para(W, H, ca, cb):
+    """El pabellón tarda en dibujarse: se reutiliza entre videos con los mismos equipos."""
+    import video_mundo as VM
+    return VM.Mundo(W, H, ca, cb)
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -1034,9 +1050,47 @@ def _hablar_pts(s):
 # ----------------------------------------------------------------------------------------------------------------------
 # Voz: guion hablado y toma continua
 # ----------------------------------------------------------------------------------------------------------------------
+# Letras de apellidos balcánicos, bálticos o turcos que una voz en español no sabe leer: se escriben como suenan
+# (Jokić → Jokich, Šengün → Shengun, Porziņģis → Porzingis). Las del español (á, é, ñ, ü…) no se tocan.
+_SONIDOS = str.maketrans({"č": "ch", "ć": "ch", "Č": "Ch", "Ć": "Ch", "š": "sh", "Š": "Sh", "ž": "s", "Ž": "S",
+                          "đ": "y", "Đ": "Y", "ņ": "n", "ģ": "g", "ļ": "l", "ķ": "k", "ğ": "", "ı": "i", "ş": "sh",
+                          "Ş": "Sh", "ø": "o", "å": "o", "æ": "e", "ö": "o", "ő": "o", "ű": "u", "ł": "l", "ń": "n",
+                          "ř": "r", "ě": "e", "ý": "i", "ą": "a", "ę": "e", "ã": "a", "õ": "o", "ç": "s", "ā": "a",
+                          "ē": "e", "ī": "i", "ū": "u", "ò": "o", "è": "e", "à": "a", "ì": "i", "ù": "u", "ë": "e"})
+
+
+_DE_VUELTA = {}      # «donchich» → «Dončić»: el subtítulo muestra el nombre bien escrito aunque la voz lo diga como suena
+
+
+def pronunciable(t):
+    """Lo que la voz se traba al leer: nombres con letras extranjeras, «vs», hándicap sin tilde, siglas de jugadas."""
+    for pal in re.findall(r"[^\W\d_]+", str(t)):
+        nueva = pal.translate(_SONIDOS)
+        if nueva != pal:
+            _DE_VUELTA[nueva.lower()] = pal
+    t = str(t).translate(_SONIDOS)
+    t = re.sub(r"\b[Vv][Ss]\.?(?=\s)", "contra", t)
+    t = re.sub(r"\bhandicap\b", "hándicap", t, flags=re.I)
+    t = re.sub(r"\bmoneyline\b", "ganador", t, flags=re.I)
+    t = re.sub(r"\bover\b", "más", t, flags=re.I)
+    t = re.sub(r"\bunder\b", "menos", t, flags=re.I)
+    return t
+
+
+def _bien_escritas(palabras):
+    """Devuelve a cada nombre su escritura original en los subtítulos (Donchich → DONČIĆ)."""
+    out = []
+    for a, b, w in palabras:
+        base = re.sub(r"^[^\w]+|[^\w]+$", "", str(w))
+        orig = _DE_VUELTA.get(base.lower())
+        out.append((a, b, str(w).replace(base, orig.upper() if str(w).isupper() else orig) if orig else w))
+    return out
+
+
 def _limpio_voz(t):
     """Texto listo para que lo lea una voz: marca con pronunciación, sin símbolos raros y siempre con punto final."""
     t = re.sub(r"\bScore\s?Line\b", "Scor Láin", str(t), flags=re.I)
+    t = pronunciable(t)
     t = re.sub(r"\bJr\.", "junior", t)
     t = t.replace("back-to-back", "back to back").replace("·", ",").replace("…", "")
     t = re.sub(r"\s+", " ", t).strip(" ,;")
@@ -1065,7 +1119,9 @@ def _hablado(c, e, k):
         elif n == "fav":
             cap = e.caption or ""
             if "favorito a " in cap:
-                t = f"Y nuestro cálculo da favorito a {cap.split('favorito a ')[-1].rstrip('.')}."
+                import analisis_auto as AA
+                fav_ = cap.split("favorito a ")[-1].rstrip(".")
+                t = f"Y nuestro cálculo da favorito {AA._Eq(fav_).a}." if fav_ in (c.nv, c.nl) else f"Y nuestro cálculo da favorito a {fav_}."
             elif "parejo" in cap:
                 t = "Y ojo, que es un partido parejo."
         elif n == "marc":
@@ -1304,8 +1360,11 @@ def _armar(c, narrar):
             m, s, lin = pk["mercado"], pk["seleccion"], pk["linea"]
             if m == "Total":
                 num = re.sub(r"^[+\-−–]\s*", "", lin)
-                frases.append(f"Total {s.lower()} {num}")
+                frases.append(f"{s.lower()} {num} puntos")              # se dice «más de 221 y medio puntos»
                 vis_txt.append(f"Total {s.lower()} {num}")
+            elif m == "Moneyline":
+                frases.append(f"{s} para ganar")
+                vis_txt.append(f"{s} gana")
             else:
                 frases.append(f"{m} {s} {lin}".strip())
                 vis_txt.append(f"{s} {lin}".strip())
@@ -1387,6 +1446,8 @@ def _armar(c, narrar):
 
     def esencial(kv):                                  # tu handicap, tu total y tu moneyline son la razón del video
         k, e = kv
+        if k == "baja0":                               # y la baja más importante: es lo que más engancha
+            return True
         return k.startswith("clave") and any(x in V._norm((e.data or {}).get("titulo", "")) for x in ("handicap", "total", "moneyline"))
 
     total = sum(est(e) for e in obl.values())
@@ -1470,10 +1531,13 @@ def _fijar(c, esc):
         pv = getattr(e, "palabras_voz", None) if e.audio else None
         if pv:                        # subtítulos con los tiempos reales de la voz: cada palabra se ilumina cuando se dice
             e.chunks = [(lead + x0, min(e.dur - 0.05, lead + x1), pal, tuple(lead + k for k in ts))
-                        for x0, x1, pal, ts in VZ.trozos(VZ.palabras_pantalla(pv))]
+                        for x0, x1, pal, ts in VZ.trozos(_bien_escritas(VZ.palabras_pantalla(pv)))]
         else:
             e.chunks = [(x0, x1, pal, None) for x0, x1, pal in _trocear(e.caption, a, max(a + 0.5, b))]
     c.total = sum(e.dur for e in esc)
+    if getattr(c, "usa_mundo", False):           # lo que pasa en el pabellón se cuadra con las palabras de la voz
+        import video_mundo as VM
+        VM.preparar(c, esc)
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -1539,6 +1603,9 @@ def _barrido(c, im, fondo, t):
 
 
 def _cuadro(c, e, t, g):
+    if getattr(c, "usa_mundo", False):
+        import video_mundo as VM
+        return VM.cuadro(c, e, t, g)
     if getattr(c, "_esc", None) is not e:           # cambio de escena: el último cuadro de la anterior alimenta el latigazo
         c._prev_fin, c._esc = getattr(c, "_ultimo", None), e
     fondo = c.bg(g)
