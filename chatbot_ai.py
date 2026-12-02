@@ -360,7 +360,7 @@ def _analisis_entidades(pregunta: str, plan: str) -> dict:
 
     def _ventana(q):
         pedida = q["ventana"] or tope
-        if pedida > tope and plan == "gratis":
+        if pedida > tope and plan == "gratis" and planes.promocionar():
             out["nota_pro"] = f"Con Pro analizo hasta {_PARTIDOS['pro']} partidos (el plan gratis usa {tope})."
         return min(pedida, tope if plan == "gratis" else 25)
 
@@ -778,20 +778,25 @@ def panel_chat(seccion_actual: str = "") -> None:
         if bloqueado:
             fondo = _mensajes_html(msgs, av_src) if msgs else _bienvenida_html(mascot_src, False)
             with st.container(key="sl_ai_body"):
+                if planes.promocionar():
+                    cuerpo = ('<p>Con ScoreLine Pro sigues analizando partidos, equipos y jugadores sin límites.</p>'
+                              '<ul><li>Preguntas ilimitadas</li><li>Respuestas más completas y con memoria</li>'
+                              f'<li>Últimos {_PARTIDOS["pro"]} partidos de contexto</li><li>Todos los mercados del Analizador</li></ul>')
+                else:   # sin promoción del Pro: solo se avisa que se acabó el cupo, sin invitar a pagar
+                    cuerpo = '<p>Ya no te quedan preguntas para el chat.</p>'
                 st.markdown(
                     f'<div class="slc-lock"><div class="slc-lock-bg">{fondo}</div><div class="slc-lock-card">'
                     f'<div class="slc-crown">{_ICONO_CORONA}</div>'
                     f'<h4>Usaste tus {LIMITE_GRATIS} preguntas gratis{_texto_periodo()}</h4>'
-                    '<p>Con ScoreLine Pro sigues analizando partidos, equipos y jugadores sin límites.</p>'
-                    '<ul><li>Preguntas ilimitadas</li><li>Respuestas más completas y con memoria</li>'
-                    f'<li>Últimos {_PARTIDOS["pro"]} partidos de contexto</li><li>Todos los mercados del Analizador</li></ul>'
+                    f'{cuerpo}'
                     '<p class="slc-lock-nota">«Analizar partido con IA» en Inicio sigue siendo gratis.</p>'
                     '</div></div>',
                     unsafe_allow_html=True,
                 )
             with st.container(key="sl_ai_pie"):
-                st.button("Desbloquear ScoreLine Pro", key="sl_ai_go_pro", use_container_width=True, on_click=_pedir_pro,
-                          args=("Pregunta sin límites a ScoreLine AI con el plan Pro.",))
+                if planes.promocionar():
+                    st.button("Desbloquear ScoreLine Pro", key="sl_ai_go_pro", use_container_width=True, on_click=_pedir_pro,
+                              args=("Pregunta sin límites a ScoreLine AI con el plan Pro.",))
                 st.markdown(_PIE_HTML, unsafe_allow_html=True)
             return
 
@@ -809,8 +814,9 @@ def panel_chat(seccion_actual: str = "") -> None:
                         f'<div class="slc-meter-bar" style="--n:{LIMITE_GRATIS}">{barras}</div></div>',
                         unsafe_allow_html=True,
                     )
-                    c_p.button("✦ Pro", key="sl_ai_meter_pro", use_container_width=True, on_click=_pedir_pro,
-                               args=("Preguntas ilimitadas y análisis más profundos con ScoreLine AI Pro.",))
+                    if planes.promocionar():
+                        c_p.button("✦ Pro", key="sl_ai_meter_pro", use_container_width=True, on_click=_pedir_pro,
+                                   args=("Preguntas ilimitadas y análisis más profundos con ScoreLine AI Pro.",))
 
             zona_chat = st.empty()
             zona_chat.markdown(_mensajes_html(msgs, av_src) if msgs else _bienvenida_html(mascot_src, es_pro),
@@ -839,7 +845,7 @@ def panel_chat(seccion_actual: str = "") -> None:
                 if es_pro:
                     if st.button("✦ Análisis profundo del partido destacado", key="sl_ai_chip_pro", use_container_width=True):
                         pregunta_chip = profundo
-                else:
+                elif planes.promocionar():
                     st.button("✦ Análisis profundo del partido destacado", key="sl_ai_chip_pro", use_container_width=True,
                               on_click=_pedir_pro, args=("Los análisis profundos de ScoreLine AI son parte del plan Pro.",))
 
@@ -851,8 +857,9 @@ def panel_chat(seccion_actual: str = "") -> None:
         texto, enviado = "", False
         with st.container(key="sl_ai_pie"):
             if solo_analisis:
-                st.button("Desbloquear ScoreLine Pro", key="sl_ai_go_pro", use_container_width=True, on_click=_pedir_pro,
-                          args=("Pregunta sin límites a ScoreLine AI con el plan Pro.",))
+                if planes.promocionar():
+                    st.button("Desbloquear ScoreLine Pro", key="sl_ai_go_pro", use_container_width=True, on_click=_pedir_pro,
+                              args=("Pregunta sin límites a ScoreLine AI con el plan Pro.",))
             else:
                 with st.form("sl_ai_form", clear_on_submit=True, border=False):
                     c_inp, c_btn = st.columns([6.0, 1.0], vertical_alignment="center")

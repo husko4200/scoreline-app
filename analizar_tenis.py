@@ -239,7 +239,7 @@ def apuesta(mejor: dict, proximos: list[dict], mercado: str, linea: float | None
     torneo = " · ".join(x for x in (e["torneo"], e["ronda"]) if x)
     ap.update(prox_txt=f"vs {e['rival']}", fecha_txt=" · ".join(x for x in (ac.fecha_txt(e["fecha"]), torneo) if x),
               texto=texto_apuesta(mercado, mejor["nombre"], linea),
-              nota="ESPN no publica cuotas de tenis: compara la de tu casa con la cuota mínima rentable.")
+              nota="ESPN no publica cuotas de tenis: compara la de tu casa con la cuota mínima con valor a favor.")
     return ac.cerrar_apuesta(ap, mejor["hits"], mejor["n"], None)
 
 

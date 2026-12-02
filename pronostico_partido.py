@@ -658,12 +658,15 @@ def panel_html(m: dict, pron: dict, voto: str, es_pro: bool) -> str:
             f'<small>{etiqueta_cuota} <b>{_fmt_cuota(cuotas["c"].get(k))}</b></small></div>')
     bloque = f'<div class="pp-ops n{len(opciones)}">{"".join(tarjetas)}</div>'
 
+    import planes
     if pron["futbol"]:
         if es_pro:
             chips = "".join(f'<span class="pp-chip"><b>{hh}-{aa}</b>{pct(pp)}</span>' for hh, aa, pp in pron["marcadores"])
             extra = (f'<div class="pp-sec"><h5>Marcadores más probables</h5><div class="pp-chips">{chips}</div></div>'
                      f'<div class="pp-sec pp-mk"><div><span>Más de 2,5 goles</span><b>{pct(pron["over25"])}</b></div>'
                      f'<div><span>Ambos anotan</span><b>{pct(pron["btts"])}</b></div></div>')
+        elif not planes.promocionar():
+            extra = ""   # sin promoción del Pro: el usuario gratis no ve el bloque bloqueado
         else:   # sin los números en el HTML: el desenfoque no se puede saltar mirando el código
             chips = "".join(f'<span class="pp-chip"><b>{x}</b>··%</span>' for x in ("1-0", "1-1", "2-1", "0-0", "2-0"))
             extra = (f'<div class="pp-sec pp-lock"><h5>Marcadores más probables · Más de 2,5 · Ambos anotan</h5>'
@@ -697,7 +700,7 @@ def abrir(m: dict) -> None:
     st.session_state["potd_voto"] = voto   # cambiar el voto aquí lo cambia también en la tarjeta
     es_pro = planes.es_pro()
     st.markdown(panel_html(m, pron, voto, es_pro), unsafe_allow_html=True)
-    if pron["futbol"] and not es_pro:
+    if pron["futbol"] and not es_pro and planes.promocionar():
         if st.button("✦ Ver marcadores y mercados con Pro", key="pp_pro", use_container_width=True):
             st.session_state["_abrir_modal_pro"] = "Marcadores más probables y mercados de goles del pronóstico ScoreLine."
             st.rerun()

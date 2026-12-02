@@ -2191,7 +2191,8 @@ def _riesgo_paliza_html(eq: str, ctx: dict, hist: list, clave_stat: str = "PTS")
 def _autoanalisis_ventanas(nombre, hist_vs, pid, es_pro):
     """Botón de autoanálisis de stats en ventanas de 5, 10, 15 y 20 partidos + evaluador de cuota Pro."""
     c_auto, c_cuota = st.columns([1.6, 1.4], vertical_alignment="center")
-    if c_auto.button("⚡ Autoanalizar (5, 10, 15 o 20 PJ)", key=f"btn_auto_{pid}", use_container_width=True):
+    if (es_pro or planes.promocionar()) and c_auto.button("⚡ Autoanalizar (5, 10, 15 o 20 PJ)", key=f"btn_auto_{pid}",
+                                                          use_container_width=True):
         if not es_pro:
             planes.modal_pro("El autoanálisis de 5, 10, 15 y 20 partidos es exclusivo de ScoreLine Pro.")
         else:
@@ -2222,9 +2223,9 @@ def _autoanalisis_ventanas(nombre, hist_vs, pid, es_pro):
                     linea_ref = max(0.5, round(prom_10 - 0.5) + 0.5)
                     prob_real = sum(1 for v in pts_vals if v > linea_ref) / len(pts_vals)
                     ev = (prob_real * cuota_in - 1.0) * 100.0
-                    veredicto = "Rentable (+EV)" if ev > 0 else "Sin valor (-EV)"
+                    veredicto = "Valor a favor (+EV)" if ev > 0 else "Sin valor (-EV)"
                     st.caption(f"Línea ref. {linea_ref} PTS ({round(prob_real*100)}%) · EV: **{ev:+.1f}%** ({veredicto})")
-        else:
+        elif planes.promocionar():
             if st.button("🔒 Evaluar cuota rentable (Pro)", key=f"btn_cuota_lock_{pid}", use_container_width=True):
                 planes.modal_pro("Evaluar si una cuota es rentable (EV%) es exclusivo de ScoreLine Pro.")
 
@@ -2234,7 +2235,7 @@ def render():
     es_pro = planes.es_pro()
     st.caption(
         "Mira las estadísticas de un jugador y agrega más para compararlos. Los partidos van del más reciente al más antiguo."
-        if es_pro else
+        if es_pro or not planes.promocionar() else
         "Plan Gratuito: consulta PTS y últimos 5 partidos de un jugador. Comparar jugadores, métricas completas y simulación están disponibles en ScoreLine Pro."
     )
 
@@ -2277,7 +2278,7 @@ def render():
             placeholder="Escribe un nombre para buscar...",
             key="jug_elegidos",
         )
-        if not es_pro:
+        if not es_pro and planes.promocionar():
             if st.button("🔒 Comparar jugadores en stats (ScoreLine Pro)", key="btn_lock_comp_jug"):
                 planes.modal_pro("Comparar múltiples jugadores en estadísticas está disponible en ScoreLine Pro.")
         _carpeta_favoritos(por_id, elegidos)

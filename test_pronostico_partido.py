@@ -56,9 +56,13 @@ def test_terminado_y_veredicto():
     assert "Acertaste" in html
 
 
-def test_panel_gratis_no_filtra_marcadores_y_marca_voto():
+def test_panel_gratis_no_filtra_marcadores_y_marca_voto(monkeypatch):
+    import planes
     m = _m()
     r = pp.calcular(m)
+    sin_promo = pp.panel_html(m, r, "X", es_pro=False)
+    assert "pp-blur" not in sin_promo and "✦ Pro" not in sin_promo and "Más de 2,5 goles</span>" not in sin_promo
+    monkeypatch.setattr(planes, "PROMOCIONAR_PRO", True)
     gratis = pp.panel_html(m, r, "X", es_pro=False)
     assert "pp-blur" in gratis and "Más de 2,5 goles</span>" not in gratis
     assert "Vas contra la corriente" in gratis and "al empate" in gratis and "Tu voto" in gratis

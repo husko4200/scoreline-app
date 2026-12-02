@@ -5,16 +5,25 @@ Pro y administradores nunca lo ven. Se configura en `.streamlit/secrets.toml`:
     [ANUNCIOS.superior]
     activo = true
     modo = "simulacion"        # "simulacion" (por defecto) | "propio"
-    demo = "apuestas"          # opcional en simulación: fija uno ("apuestas" | "tienda" | "streaming")
+    demo = "tienda"            # opcional en simulación: fija uno ("tienda" | "streaming")
     # Solo para modo = "propio" (un anunciante directo):
     anunciante = "Marca"
+    categoria = "general"      # "general" | "apuestas"
+    licencia = "..."           # obligatorio si categoria = "apuestas": autorización del operador para operar en Chile
     titulo = "Titular del anuncio"
     descripcion = "Texto corto"
     cta = "Ver oferta"
     url = "https://..."
     imagen = "https://.../logo.png"   # opcional, cuadrada
 
-El botón «Quitar anuncios» abre el modal de ScoreLine Pro.
+El botón «Quitar anuncios» abre el modal de ScoreLine Pro. Hoy todo está apagado: ver PUBLICIDAD_ACTIVA.
+
+Resguardos legales:
+  · La simulación usa marcas ficticias: solo la ven los administradores (vista previa del espacio), nunca un usuario.
+    Mostrar a usuarios reales anuncios de marcas inventadas sería publicidad engañosa (Ley 19.496).
+  · No hay anuncios de prueba de apuestas. Un anuncio propio de apuestas solo se muestra si trae «licencia» (la
+    autorización del operador para operar en Chile) y siempre lleva el aviso +18 / juego responsable. Promocionar
+    casas de apuestas sin autorización es el riesgo legal más alto de la publicidad: no cargar ninguno sin revisarlo.
 """
 from __future__ import annotations
 
@@ -23,8 +32,13 @@ from html import escape as _esc
 
 import streamlit as st
 
+# Sin publicidad: ScoreLine es gratis y no tiene fines de lucro. Con anuncios pagados el sitio pasaría a ser comercial
+# (uso comercial de los datos de ESPN, SII, etc.). Ni la franja superior ni los anuncios de auth.py se dibujan mientras
+# esto sea False, aunque los secretos digan lo contrario.
+PUBLICIDAD_ACTIVA = False
 _DEFAULT = {"activo": True, "modo": "simulacion"}
-_CLAVES = ("activo", "modo", "demo", "anunciante", "titulo", "descripcion", "cta", "url", "imagen")
+_CLAVES = ("activo", "modo", "demo", "anunciante", "titulo", "descripcion", "cta", "url", "imagen", "categoria", "licencia")
+AVISO_APUESTAS = "+18 · Juega con responsabilidad"
 
 _CSS = """
 <style>
@@ -59,20 +73,6 @@ html body .sl-ad-prueba { font-size: .5rem; letter-spacing: .02em; opacity: .5; 
 html body .sl-ad-18 { flex: none; font-size: .62rem; font-weight: 800; padding: 1px 5px; border-radius: 4px; border: 1px solid currentColor; }
 html body .sl-ad-creativo.is-demo .sl-ad-cta { margin-left: 0; }
 
-/* Casa de apuestas (2bet, ficticia): verde oscuro, blanco y amarillo */
-html body .sl-ad-marca { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 38px; padding: 0 11px 0 7px;
-  border-radius: 9px; background: rgba(0, 0, 0, .28); box-shadow: inset 0 0 0 1px rgba(250, 204, 21, .25); }
-html body .sl-ad-marca i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-style: normal;
-  font-weight: 900; font-size: 1rem; line-height: 1; background: #FACC15; color: #052E1F;
-  box-shadow: 0 0 0 2px rgba(250, 204, 21, .3), inset 0 -2px 0 rgba(0, 0, 0, .15); }
-html body .sl-ad-marca b { font-weight: 900; font-style: italic; font-size: 1.15rem; letter-spacing: .03em; color: #FFFFFF;
-  text-shadow: 0 1px 0 rgba(0, 0, 0, .25); }
-html body .sl-ad-creativo.is-apuestas { background: linear-gradient(100deg, #052E1F 0%, #0B4A32 60%, #0F5A3C 100%); color: #ECFDF5 !important; }
-html body .sl-ad-creativo.is-apuestas .sl-ad-logo { background: #FACC15; color: #052E1F; }
-html body .sl-ad-creativo.is-apuestas .sl-ad-txt b { color: #FFFFFF; }
-html body .sl-ad-creativo.is-apuestas .sl-ad-txt span { color: #A7F3D0; }
-html body .sl-ad-creativo.is-apuestas .sl-ad-cta { background: #FACC15; color: #052E1F !important; }
-html body .sl-ad-creativo.is-apuestas .sl-ad-18 { color: #FDE68A; }
 
 /* Tienda deportiva: crema y naranja */
 html body .sl-ad-creativo.is-tienda { background: linear-gradient(100deg, #FFF7ED 0%, #FFEDD5 100%); border: 1px solid #FED7AA; color: #431407 !important; }
@@ -113,28 +113,19 @@ html body .stApp [class*="st-key-sl_ad_quitar"] button:hover { background: #FBF4
 """
 
 _ICONO = {
-    "apuestas": ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" '
-                 'stroke-linejoin="round"><path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z"/><path d="M14 7v10" '
-                 'stroke-dasharray="2 2"/></svg>'),
     "tienda": ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" '
                'stroke-linejoin="round"><path d="M8 3 4 6l2 4 2-1v12h8V9l2 1 2-4-4-3c-.5 1.5-2 2.5-4 2.5S8.5 4.5 8 3z"/></svg>'),
     "streaming": '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>',
 }
 
-# Anuncios de demostración con marcas ficticias (no son anunciantes reales). La casa de apuestas sale en la mitad
-# de las vueltas y siempre lleva el aviso +18 / juego responsable.
+# Anuncios de demostración con marcas ficticias (no son anunciantes reales): solo para la vista previa del administrador.
 DEMOS = {
-    "apuestas": {"marca": "2bet", "titulo": "Apuesta en la NBA y el fútbol chileno",
-                 "sub": "Bono de bienvenida para nuevos usuarios · cuotas en vivo", "cta": "Registrarme",
-                 "legal": "+18 · Juega con responsabilidad",
-                 # logotipo propio: el «2» en una ficha amarilla y «BET» en blanco
-                 "logotipo": '<span class="sl-ad-marca" aria-label="2bet"><i>2</i><b>BET</b></span>'},
     "tienda": {"marca": "Cordillera Sports", "titulo": "Cordillera Sports · camisetas temporada 2026",
                "sub": "20% de descuento en NBA y fútbol · envío a todo Chile", "cta": "Ver tienda", "legal": ""},
     "streaming": {"marca": "EstadioPlay", "titulo": "EstadioPlay · mira los partidos en vivo",
                   "sub": "NBA, Primera División y copas internacionales · 7 días gratis", "cta": "Probar gratis", "legal": ""},
 }
-_ROTACION = ["apuestas", "tienda", "apuestas", "streaming"]
+_ROTACION = ["tienda", "streaming"]
 _SEG_ROTACION = 45
 
 
@@ -155,7 +146,21 @@ def configuracion() -> dict | None:
         return None
     if cfg.get("modo") == "propio" and not (cfg.get("titulo") and str(cfg.get("url", "")).startswith(("https://", "http://"))):
         cfg["modo"] = "simulacion"   # anuncio propio incompleto: mejor la simulación que un anuncio roto
+    if cfg.get("modo") == "propio" and es_apuestas(cfg) and not str(cfg.get("licencia") or "").strip():
+        cfg["modo"] = "simulacion"   # casa de apuestas sin autorización para operar en Chile: no se publica
     return cfg
+
+
+def es_apuestas(cfg: dict) -> bool:
+    return str(cfg.get("categoria") or "").strip().lower() == "apuestas"
+
+
+def _es_admin() -> bool:
+    try:
+        import auth
+        return bool(auth.es_admin())
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def _sin_anuncios() -> bool:
@@ -172,10 +177,14 @@ def creativo_html(cfg: dict) -> str:
     if cfg.get("modo") == "propio":
         img = (f'<img src="{_esc(str(cfg["imagen"]))}" alt="">' if cfg.get("imagen") else "")
         sub = _esc(str(cfg.get("descripcion") or cfg.get("anunciante") or ""))
+        aviso = ""
+        if es_apuestas(cfg):   # siempre visible en un anuncio de apuestas, con la autorización del operador
+            aviso = (f'<span class="sl-ad-18">+18</span><span class="sl-ad-legal"><span>{_esc(AVISO_APUESTAS)}</span>'
+                     f'<span class="sl-ad-prueba">{_esc(str(cfg.get("licencia") or ""))}</span></span>')
         return (f'<a class="sl-ad-creativo" href="{_esc(str(cfg["url"]))}" target="_blank" rel="sponsored noopener noreferrer">'
                 f'<span class="sl-ad-logo">{img}</span>'
                 f'<span class="sl-ad-txt"><b>{_esc(str(cfg["titulo"]))}</b><span>{sub}</span></span>'
-                f'<span class="sl-ad-cta">{_esc(str(cfg.get("cta") or "Ver más"))}</span></a>')
+                f'{aviso}<span class="sl-ad-cta">{_esc(str(cfg.get("cta") or "Ver más"))}</span></a>')
     clave = cfg.get("demo") if cfg.get("demo") in DEMOS else demo_actual()
     d = DEMOS[clave]
     edad = '<span class="sl-ad-18">+18</span>' if d["legal"] else ""
@@ -193,11 +202,13 @@ def _quitar_anuncios() -> None:
 
 def banner_superior() -> None:
     """Dibuja la franja publicitaria superior si corresponde (plan gratis y espacio activo)."""
-    if _sin_anuncios():
+    if not PUBLICIDAD_ACTIVA or _sin_anuncios():
         return
     cfg = configuracion()
     if not cfg:
         return
+    if cfg.get("modo") != "propio" and not _es_admin():
+        return   # la simulación (marcas ficticias) es solo una vista previa para el administrador
     st.markdown(_CSS, unsafe_allow_html=True)   # separado: los bloques con <style> se ocultan (pulido.py)
     with st.container(key="sl_ad_top"):
         st.markdown(f'<div class="sl-ad" role="complementary" aria-label="Publicidad">'

@@ -596,7 +596,7 @@ def tarjeta_mejor(mejor: dict, ap: dict, params: dict) -> str:
         if ap.get("cuota"):
             ve = ap["ve"]
             cls = {"rentable": "ok", "ajustada": "eq", "no": "no"}[ap["veredicto"]]
-            txt = {"rentable": "Rentable", "ajustada": "Cuota justa", "no": "No rentable"}[ap["veredicto"]]
+            txt = {"rentable": "Valor a favor", "ajustada": "Cuota justa", "no": "Sin valor"}[ap["veredicto"]]
             cuota = (f'<div class="af-odd"><small>{_esc(ap["casa"])}</small><b>{_cuota(ap["cuota"])}</b></div>'
                      f'<div class="af-kpi"><small>Prob. ScoreLine</small><b>{round(100 * ap["prob"])}%</b></div>'
                      f'<div class="af-kpi"><small>Valor esperado</small><b>{"+" if ve >= 0 else ""}{round(100 * ve)}%</b></div>'
@@ -604,7 +604,7 @@ def tarjeta_mejor(mejor: dict, ap: dict, params: dict) -> str:
         else:
             cuota = (f'<div class="af-odd is-sin"><small>Cuota</small><b>sin publicar</b></div>'
                      f'<div class="af-kpi"><small>Prob. ScoreLine</small><b>{round(100 * ap["prob"])}%</b></div>'
-                     f'<div class="af-kpi"><small>Rentable desde</small><b>{_cuota(ap["minima"])}</b></div>'
+                     f'<div class="af-kpi"><small>Con valor desde</small><b>{_cuota(ap["minima"])}</b></div>'
                      '<div class="af-ver is-eq">Compara la cuota</div>')
         base = (f'{ap["hits"]} de {ap["n"]} partidos recientes'
                 + (" (sumando los del rival)" if ap.get("con_rival") else ""))

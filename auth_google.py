@@ -131,8 +131,9 @@ def boton(key: str) -> None:
     with st.container(key=f"sl_google_{key}"):
         st.button("Continuar con Google", key=f"sl_google_btn_{key}", use_container_width=True,
                   on_click=st.login, args=(PROVEEDOR,))
-        st.markdown('<p class="sl-google-nota">Al continuar aceptas los Términos y Condiciones y confirmas que eres '
-                    'mayor de 18 años.</p><div class="sl-google-o"><span>o con tu correo</span></div>',
+        st.markdown('<p class="sl-google-nota">Al continuar aceptas los <a href="?sec=terminos" target="_blank">Términos y '
+                    'Condiciones</a> y la <a href="?sec=privacidad" target="_blank">Política de Privacidad</a>, y '
+                    'confirmas que eres mayor de 18 años.</p><div class="sl-google-o"><span>o con tu correo</span></div>',
                     unsafe_allow_html=True)
 
 

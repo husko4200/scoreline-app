@@ -66,6 +66,8 @@ def _combinadas():
     """Analizador de combinadas: exclusivo para miembros Pro (bloqueado entero por costo de IA)."""
     import planes
     if not planes.es_pro(planes.uid_actual()):
+        if not planes.promocionar():
+            return   # sin promoción del Pro, la pestaña ni aparece (ver _secciones)
         st.info("🔒 **Lector de Boletas con IA** está bloqueado en el plan gratuito.")
         if st.button("🔒 Solo con plan Pro · Desbloquear", type="primary", key="btn_lock_nba_comb"):
             planes.modal_pro("El Lector de Boletas con IA es exclusivo del plan Pro.")
@@ -85,6 +87,15 @@ VISTAS = {
     },
 }
 GRUPOS = {grupo: list(vistas) for grupo, vistas in VISTAS.items()}   # la app lo usa para contar herramientas
+
+
+def _vistas_visibles(grupo: str) -> dict:
+    """Las vistas del grupo que ve esta persona: sin promoción del Pro, Combinadas (solo Pro) no aparece para los demás."""
+    import planes
+    vistas = VISTAS[grupo]
+    if COMBINADAS in vistas and not planes.promocionar() and not planes.es_pro(planes.uid_actual()):
+        vistas = {k: v for k, v in vistas.items() if k != COMBINADAS}
+    return vistas
 
 
 # --- Conservar lo elegido en la vista de Jugadores -------------------------------------------------------------
@@ -186,14 +197,15 @@ def render():
     grupo = G_JUGADORES if st.session_state.get(EST_GRUPO) == EST_JUGADORES else G_EQUIPOS
     # Una sola fila compacta: vista y «Actualizar datos»
     c_vista, _, c_btn = st.columns([3.4, 2.4, 1.6], vertical_alignment="center", gap="small")
-    if st.session_state.get(f"nba_vista_{grupo}") not in VISTAS[grupo]:
+    vistas = _vistas_visibles(grupo)
+    if st.session_state.get(f"nba_vista_{grupo}") not in vistas:
         st.session_state.pop(f"nba_vista_{grupo}", None)   # una vista que ya no existe (p. ej. de una sesión anterior)
-    if len(VISTAS[grupo]) > 1:   # con una sola vista (Equipos: Líneas) no hace falta el selector
-        nombre = c_vista.radio("Vista", list(VISTAS[grupo]), horizontal=True, label_visibility="collapsed",
+    if len(vistas) > 1:   # con una sola vista (Equipos: Líneas) no hace falta el selector
+        nombre = c_vista.radio("Vista", list(vistas), horizontal=True, label_visibility="collapsed",
                                key=f"nba_vista_{grupo}")
     else:
-        nombre = next(iter(VISTAS[grupo]))
-    vista = VISTAS[grupo][nombre]
+        nombre = next(iter(vistas))
+    vista = vistas[nombre]
     _boton_actualizar(c_btn)
     if grupo == G_JUGADORES:
         _dibujar_conservando(nombre, vista)

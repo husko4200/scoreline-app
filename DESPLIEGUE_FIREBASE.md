@@ -10,7 +10,9 @@ Esta guía deja tu aplicación funcionando **sin costo y sin tarjeta de crédito
 ## 1. Cuenta de Administrador Inicial
 
 * **Correo:** `admin@deporte.com`
-* **Contraseña por defecto:** `admin123` (puedes cambiarla definiendo `ADMIN_DEFAULT_PASS` en los Secrets de Streamlit Cloud antes del primer arranque).
+* **Contraseña:** no hay contraseña por defecto. Define `ADMIN_DEFAULT_PASS` (10 caracteres o más) en los Secrets de Streamlit Cloud antes del primer arranque; sin ella la cuenta no se crea.
+* **Cuenta Pro de demostración** (`pro@scoreline.app`): solo existe si defines `PRO_DEMO_PASS` (10 caracteres o más).
+* Si ya desplegaste antes con `admin123` o con la contraseña fija de la cuenta demo, cámbialas o borra esas cuentas en Firestore: el código ya no las crea, pero las existentes siguen ahí.
 
 > Desde el panel superior de administrador puedes ver clientes, crear cuentas Pro con vencimiento y activar/desactivar planes. Todo se guardará en Firestore en cuanto conectes Firebase.
 

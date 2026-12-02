@@ -51,11 +51,14 @@ def test_registra_antes_y_califica_despues_sin_inventar():
     assert res == {"total": 1, "cumplidos": 1, "pct": 100}
 
 
-def test_filas_bloqueadas_no_filtran_el_pick():
+def test_filas_bloqueadas_no_filtran_el_pick(monkeypatch):
     regs = {}
     partidos = [_m(str(i), "pre", "ARS -220") for i in range(5)]
     pr.actualizar(regs, partidos)
     por_id = {pr._clave(m): m for m in partidos}
+    sin_promo = pr.tarjeta_html(list(regs.values()), por_id, pr.resumen(regs, "2026-11-29"), es_pro=False)
+    assert sin_promo.count("Gana Arsenal") == pr.GRATIS_VISIBLES and "Pronóstico Pro" not in sin_promo
+    monkeypatch.setattr(pr.planes, "PROMOCIONAR_PRO", True)                    # el modo con el Pro a la venta
     html = pr.tarjeta_html(list(regs.values()), por_id, pr.resumen(regs, "2026-11-29"), es_pro=False)
     assert html.count("Gana Arsenal") == pr.GRATIS_VISIBLES and html.count("Pronóstico Pro") == 2
     muchos = {}

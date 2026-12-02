@@ -23,7 +23,20 @@ from dateutil.relativedelta import relativedelta
 
 import auth
 
-OFERTA_ENTRADA = "Oferta de bienvenida: primera semana por $1.990 CLP (o $1 USD) · Cancela en 1 clic cuando quieras."
+# El Pro NO se vende ni se promociona: ScoreLine es gratis para todos y el administrador regala cuentas Pro a quien quiera
+# (panel de administrador). Con PROMOCIONAR_PRO = False un usuario gratis no ve candados, precios, ventana de planes ni
+# invitaciones a «pasar a Pro»: solo ve lo gratis. Volver a True solo si algún día se cobra (ver la página legal).
+PROMOCIONAR_PRO = False
+
+
+def promocionar() -> bool:
+    """¿Se muestra el Pro (candados, precios, botones «Desbloquear») a quien no lo tiene? No, mientras no se cobre."""
+    return PROMOCIONAR_PRO
+
+
+OFERTA_ENTRADA = ("Oferta de bienvenida: primera semana por $1.990 CLP (o $1 USD); después, $9.990 CLP al mes. "
+                  "Cancela cuando quieras.")
+AVISO_ESTIMACIONES = "Las probabilidades son estimaciones hechas con partidos pasados: no garantizan resultados. Solo +18."
 PRECIO_MENSUAL_CLP = 9990
 PRECIO_MENSUAL_USD = 9.99
 
@@ -46,10 +59,10 @@ def validar_cupon(codigo: str | None) -> tuple[bool, int, str]:
     return False, 0, "Cupón no válido o expirado."
 
 FUNCIONES_PRO = (
-    "Pick o línea recomendada",
-    "Probabilidad exacta Over/Under",
+    "Línea destacada según el historial",
+    "Probabilidad estimada Over/Under",
     "Simulación Monte Carlo (4.000 corridas)",
-    "Modelo Poisson (marcador exacto y goles esperados)",
+    "Modelo Poisson (marcadores y goles estimados)",
     "Línea de referencia y % de acierto de jugadores",
     "Cuotas sin margen, ROI y análisis de árbitros",
     "Lector de boletas de combinadas con IA",
@@ -289,14 +302,21 @@ def iniciar_pago(uid: str | None) -> str:
 # ---------------------------------------------------------------------------
 # Modales y componentes reutilizables (seguridad en servidor)
 # ---------------------------------------------------------------------------
-@st.dialog("Elige tu plan ScoreLine", width="large")
 def modal_pro(motivo: str = ""):
+    """Ventana de planes. Sin promoción del Pro no se abre: el usuario gratis ni se entera de que existe."""
+    if promocionar():
+        _modal_pro(motivo)
+
+
+@st.dialog("Elige tu plan ScoreLine", width="large")
+def _modal_pro(motivo: str = ""):
     """Modal profesional con comparativa de planes, cupón de descuento y acceso Pro."""
-    sub_txt = motivo or "Proyecciones avanzadas, cuotas con valor esperado (EV) y verificación ilimitada en un solo lugar."
+    sub_txt = motivo or ("Estadísticas avanzadas, probabilidades estimadas y comparación con las cuotas de la casa, "
+                         "en un solo lugar.")
     st.markdown(
         f'<div style="background:#F8FAFC;border:1px solid #E2E8F0;border-left:3px solid #4F46E5;'
         f'border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:.86rem;color:#334155;">'
-        f'<b style="color:#0F172A;">Análisis deportivo de nivel profesional</b> · {_esc(sub_txt)}'
+        f'<b style="color:#0F172A;">Análisis estadístico avanzado</b> · {_esc(sub_txt)}'
         f'</div>',
         unsafe_allow_html=True,
     )
@@ -360,13 +380,13 @@ def modal_pro(motivo: str = ""):
               <div style="font-size:.82rem;color:#1E293B;line-height:1.65;">
                 <div><b style="color:#4F46E5;">★</b> <b>Comparador total</b> y autoanálisis (5 a 20 PJ)</div>
                 <div><b style="color:#4F46E5;">★</b> <b>Simulación estadística</b> frente al rival reciente</div>
-                <div><b style="color:#4F46E5;">★</b> <b>Cuotas con valor real (EV/ROI)</b> + análisis IA</div>
+                <div><b style="color:#4F46E5;">★</b> <b>Valor esperado estimado de cada cuota</b> + análisis IA</div>
                 <div><b style="color:#4F46E5;">★</b> <b>Verificación ilimitada</b>, boletas IA y métricas</div>
                 <div><b style="color:#B98A32;">★</b> <b>ScoreLine AI ilimitado</b>, con memoria y análisis profundo</div>
               </div>
             </div>
             <div style="margin-top:12px;padding-top:10px;border-top:1px dashed #C7D2FE;font-size:.74rem;color:#4338CA;font-weight:600;">
-              Acceso inmediato a toda la plataforma sin límites.
+              Acceso a todas las herramientas del plan Pro.
             </div>
           </div>
         </div>
@@ -378,6 +398,8 @@ def modal_pro(motivo: str = ""):
         f'<div style="background:linear-gradient(90deg,#FFFBEB,#EEF2FF);border:1px solid #FDE68A;'
         f'border-radius:12px;padding:10px 14px;margin-bottom:10px;font-size:.82rem;color:#1E293B;text-align:center;">'
         f'⚡ <b>{_esc(OFERTA_ENTRADA)}</b>'
+        f'<div style="margin-top:4px;font-size:.72rem;color:#64748B;">{_esc(AVISO_ESTIMACIONES)} '
+        f'<a href="?sec=terminos" target="_blank">Términos y Condiciones</a></div>'
         f'</div>',
         unsafe_allow_html=True,
     )
@@ -420,12 +442,14 @@ def modal_pro(motivo: str = ""):
                 nom = c_n.text_input("Nombre", placeholder="Carlos")
                 rmail = c_m.text_input("Correo electrónico", placeholder="tu@correo.com")
                 rpwd = st.text_input("Contraseña (mínimo 6 caracteres)", type="password", placeholder="••••••••")
+                acepta = st.checkbox("Acepto los [Términos y Condiciones](?sec=terminos) y la "
+                                     "[Política de Privacidad](?sec=privacidad)")
                 mayor18 = st.checkbox("Confirmo que soy mayor de 18 años")
                 if st.form_submit_button("Crear mi cuenta gratis", type="primary", use_container_width=True):
                     if not mayor18:
                         st.error("Debes confirmar que tienes al menos 18 años.")
                     else:
-                        ok, msg = auth.registrar_usuario(nom, rmail, rpwd)
+                        ok, msg = auth.registrar_usuario(nom, rmail, rpwd, acepta_terminos=acepta, mayor_18=True)
                         if ok:
                             auth.iniciar_sesion(rmail, rpwd)
                             st.rerun()
@@ -455,6 +479,8 @@ def html_bloque_pro(titulo: str, contenido_real: str, contenido_falso: str, uid:
     uid_eff = uid_actual() if uid is None else uid
     if es_pro(uid_eff):
         return f'<div class="sl-pro-open"><span class="sl-pro-tag">★ {_esc(titulo)}</span> {contenido_real}</div>'
+    if not promocionar():
+        return ""   # sin promoción: el usuario gratis no ve el candado (ni el dato real)
     return (
         f'<div class="sl-pro-locked" title="Solo con plan Pro">'
         f'<div class="sl-pro-blur" aria-hidden="true">{contenido_falso}</div>'
@@ -468,6 +494,8 @@ def bloque_pro(titulo: str, contenido_real: str, contenido_falso: str = "Conteni
     uid = uid_actual()
     if es_pro(uid):
         st.markdown(f"**★ {_esc(titulo)}:** {contenido_real}")
+        return
+    if not promocionar():
         return
     st.markdown(
         f'<div class="sl-pro-box">'
@@ -494,12 +522,14 @@ def insignia_sidebar():
             unsafe_allow_html=True,
         )
         return
+    if not promocionar():
+        return
     st.sidebar.markdown(
         '<div class="sl-sb-pro">'
         '<div class="sl-sb-pro-t"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
         '<polygon points="12,3.2 14.35,9.36 20.94,9.7 15.8,13.84 17.53,20.2 12,16.6 6.47,20.2 8.2,13.84 3.06,9.7 9.65,9.36"/></svg>'
         'ScoreLine Pro</div>'
-        '<div class="sl-sb-pro-d">Proyecciones, líneas recomendadas y alertas de tus favoritos.</div>'
+        '<div class="sl-sb-pro-d">Proyecciones estimadas, líneas destacadas y alertas de tus favoritos.</div>'
         '</div>',
         unsafe_allow_html=True,
     )
@@ -518,7 +548,9 @@ def banner_plan_header():
 
 
 def aviso_gratuito(etiqueta: str, texto_html: str) -> None:
-    """Muestra un aviso destacado y elegante para el alcance del Plan Gratuito."""
+    """Muestra un aviso destacado y elegante para el alcance del Plan Gratuito (solo si se promociona el Pro)."""
+    if not promocionar():
+        return
     st.markdown(
         f'<div class="sl-free-banner">'
         f'<span class="sl-free-tag">✦ {etiqueta}</span>'
