@@ -97,6 +97,7 @@ SIMULACIONES = "🧠 Simulaciones IA"   # antes era la vista «Próximos» de NB
 PLANTELES = "👥 Planteles"            # antes era la vista «Planteles» de NBA › Equipos (nba_equipos.py)
 OPINIONES = "💬 Opiniones"            # estrellas y comentarios de los usuarios registrados (opiniones_pagina.py)
 LEGAL = "📄 Privacidad y créditos"     # política de privacidad, aviso de no afiliación y fuentes (legal.py)
+VIDEO = "🎬 Creador de video"          # solo administradores: videos para TikTok/Reels con voz natural (video_analisis.py)
 DEPORTES = ["NBA", "Fútbol", "Tenis"]
 # «sl_deporte»: el último deporte elegido (en las pestañas de En vivo y Estadísticas, en las preferencias o al buscar).
 # Ya no hay selector en la barra superior; lo leen En vivo, Estadísticas, el Analizador, Favoritos y Calendario.
@@ -115,6 +116,7 @@ for _nombre, _desc in DESCRIPCIONES.items():
         SECCIONES[PLANTELES] = "Los 30 equipos de la NBA y el plantel actual de cada uno."
         SECCIONES[OPINIONES] = "Puntuaciones y comentarios de quienes usan ScoreLine."
         SECCIONES[LEGAL] = "Qué datos guardamos, tus derechos y de dónde vienen los datos e imágenes."
+        SECCIONES[VIDEO] = "Videos verticales con voz natural para redes. Solo administradores."
     if _nombre == FUTBOL:
         SECCIONES[TENIS] = "Líneas ATP/WTA: games, tie-breaks, superficie y desgaste físico."
 
@@ -359,6 +361,7 @@ _ETIQUETAS_MENU = {
     PLANTELES: "Planteles",
     OPINIONES: "Opiniones",
     LEGAL: "Privacidad y créditos",
+    VIDEO: "Creador de video",
     NBA: "NBA",
     FUTBOL: "Fútbol",
     TENIS: "Tenis",
@@ -571,7 +574,7 @@ if _q_sec or _q_partido:
     st.query_params.clear()
 if st.session_state.get("seccion") not in SECCIONES:
     st.session_state["seccion"] = INICIO
-if st.session_state.get("seccion") == DIAGNOSTICO and not auth.es_admin():
+if st.session_state.get("seccion") in (DIAGNOSTICO, VIDEO) and not auth.es_admin():   # herramientas solo para administradores
     st.session_state["seccion"] = INICIO
 
 if st.session_state.get(auth.MODAL_KEY, False):
@@ -636,6 +639,8 @@ except Exception:  # noqa: BLE001
 if auth.es_admin():
     st.sidebar.button("Estado de fuentes", key="sb_ajustes_diag", use_container_width=True,
                       on_click=_ir_a, args=(DIAGNOSTICO,))
+    st.sidebar.button("Creador de video", key="sb_admin_video", use_container_width=True,
+                      type="primary" if seccion == VIDEO else "secondary", on_click=_ir_a, args=(VIDEO,))
 st.sidebar.markdown(
     '<div class="sl-sb-foot">'
     '<span>Datos de ESPN, football-data.co.uk, tennis-data.co.uk y otras fuentes. '
@@ -647,7 +652,7 @@ st.sidebar.button("Privacidad y créditos", key="sb_legal", type="tertiary", on_
 
 # Tenis usa los colores de Fútbol (verde), porque diseno.py y efectos.py solo conocen las secciones de secciones.py.
 estilo = FUTBOL if seccion == TENIS else NBA if seccion in (SIMULACIONES, PLANTELES) else (
-    INICIO if seccion in (ANALIZADOR, RACHAS, FAVORITOS, CALENDARIO, OPINIONES, LEGAL) else seccion)
+    INICIO if seccion in (ANALIZADOR, RACHAS, FAVORITOS, CALENDARIO, OPINIONES, LEGAL, VIDEO) else seccion)
 diseno.aplicar_estilos(list(DESCRIPCIONES).index(estilo))
 estilos.cargar("deporte")  # capa global «app deportiva» (css/deporte.css o la copia incluida en estilos.py)
 efectos.aplicar(estilo)  # colores por deporte + animaciones
@@ -852,6 +857,15 @@ if _abrir_pid:
     if _m_click is not None:
         inicio._mostrar_detalle_partido(_m_click)
 
+def pagina_video():
+    """Creador de video (solo administradores). Se importa aquí: Pillow/ffmpeg/voz solo se cargan si un admin entra."""
+    if not auth.es_admin():
+        st.session_state["seccion"] = INICIO
+        st.rerun()
+    import video_analisis
+    video_analisis.render()
+
+
 # Cada sección apunta a la función que la dibuja.
 PAGINAS = {
     INICIO: pagina_inicio,
@@ -864,6 +878,7 @@ PAGINAS = {
     PLANTELES: pagina_planteles,
     OPINIONES: opiniones_pagina.render,
     LEGAL: legal.render,
+    VIDEO: pagina_video,
     NBA: nba_panel.render,
     FUTBOL: football.render,
     TENIS: tennis_lineas.render,
