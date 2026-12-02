@@ -9,7 +9,8 @@ Cómo funciona
 
 Requisitos
   · ffmpeg: o bien instalado en el sistema, o bien `pip install imageio-ffmpeg` (trae su propio ffmpeg).
-  · Narración (opcional): `pip install edge-tts`  (voces neuronales, necesita internet); ElevenLabs con ELEVENLABS_API_KEY.
+  · Narración: ver voz.py (Gemini, Google Chirp 3 HD, Deepgram, ElevenLabs u OpenAI con su clave; edge-tts de respaldo).
+  · Guion automático: analisis_auto.py (se arma solo al elegir visita y local, con el pronóstico de ScoreLine).
 
 Uso desde Streamlit:   video_analisis.render()
 Uso sin Streamlit:     video_analisis.crear_video(datos, narrar=False)   (ver el formato de `datos` en `_Ctx`)
@@ -1199,12 +1200,13 @@ def _selector_voz():
     import voz as VZ
     ops = VZ.voces()
     if not ops:
-        st.warning("No hay motor de voz: instala `edge-tts` (gratis) o pon `ELEVENLABS_API_KEY` en los secrets. "
+        st.warning("No hay motor de voz: instala `edge-tts` (gratis) o pon `DEEPGRAM_API_KEY` en los secrets. "
                    "Sin voz, el video sale con música y subtítulos.")
         return None
     a, b = st.columns([3, 1.1], vertical_alignment="bottom")
     etiqueta = a.selectbox("Voz", list(ops), key="vid_voz2",
-                           help="Gemini, ElevenLabs y OpenAI son voces de estudio (actúan el texto); las de Microsoft son el respaldo gratis.")
+                           help="Gemini, Google HD, Deepgram, ElevenLabs y OpenAI son voces de estudio; las de Microsoft son "
+                                "el respaldo gratis. Si la elegida falla (cupo agotado), el video usa la siguiente de la lista.")
     elegida = ops[etiqueta]
     if VZ.clave_eleven():
         propia = st.text_input("ID de una voz de ElevenLabs (opcional)", key="vid_voz_id",
@@ -1212,11 +1214,13 @@ def _selector_voz():
                                help="En ElevenLabs › Voice Library, elige un narrador en español y copia su ID. Tiene prioridad.")
         if propia.strip():
             elegida = ("eleven", propia.strip(), "", "")
-    if not VZ.premium():
-        st.warning("Ahora solo están las voces de respaldo de Microsoft, que suenan menos humanas. Para la voz de locutor "
-                   "real, pon en los secrets de Streamlit una de estas claves (aparecen solas en esta lista): "
-                   "`GEMINI_API_KEY` (Google AI Studio; recomendada: muy natural y barata), `ELEVENLABS_API_KEY` u "
-                   "`OPENAI_API_KEY`.")
+    if VZ.gemini_agotado():
+        st.caption("⏳ Gemini agotó su cupo gratis de hoy: los videos salen con la siguiente voz de la lista.")
+    if not (VZ.clave_deepgram() or VZ.clave_chirp()):
+        st.info("**Voz natural gratis y con mucho cupo:** crea una cuenta en deepgram.com (200 USD de crédito gratis, sin "
+                "tarjeta: alcanza para miles de videos), copia tu API key y pon en los secrets `DEEPGRAM_API_KEY = \"...\"`. "
+                "Otra opción: `GOOGLE_TTS_API_KEY` de Google Cloud (voces Chirp 3 HD, 1 millón de caracteres gratis al mes; "
+                "pide activar la facturación).")
     if b.button("▶️ Escuchar", key="vid_voz_prueba", use_container_width=True):
         with st.spinner("Generando la muestra…"):
             audio, motor, err = _muestra_voz(elegida, VZ.MUESTRA)
@@ -1241,9 +1245,13 @@ def render():
     st.title("Creador de video")
     st.caption("Solo administradores · Escribe la jugada y la explicación: la app arma un video vertical con voz natural, "
                "subtítulos al ritmo de la voz, música y efectos, listo para TikTok y Reels.")
-    estilo_txt = st.radio("Estilo del video", ["Dinámico · tipo TikTok (música y efectos)", "Clásico · sobrio"], horizontal=True,
-                          key="vid_estilo")
-    estilo = "dinamico" if estilo_txt.startswith("Din") else "clasico"
+    estilo_txt = st.radio("Estilo del video", ["🏀 Arena animada · personajes", "Dinámico · tarjetas y efectos", "Clásico · sobrio"],
+                          horizontal=True, key="vid_estilo",
+                          help="Arena animada: todo pasa en un pabellón con jugadores-personaje; lo que dice la voz ocurre en "
+                               "pantalla en el mismo instante (etiquetas, contadores, tiros, el que se cae, confeti). "
+                               "Necesita formato vertical y los dos equipos elegidos.")
+    estilo = "clasico" if estilo_txt.startswith("Clás") else "dinamico"
+    mundo = estilo_txt.startswith("🏀")
     ff = buscar_ffmpeg()
     if not ff:
         st.error("Falta ffmpeg para armar el video. Instálalo con  `pip install imageio-ffmpeg`  (o instala ffmpeg en el sistema) "
@@ -1314,20 +1322,33 @@ def render():
     auto_ok = _hay_analisis_auto()
     if not auto_ok:
         fa.caption("El análisis automático (módulo `analisis_auto`) no está instalado: escribe la explicación a mano.")
-    if auto_ok and fa.button("🧠 Analizar el partido con datos reales", key="vid_auto", disabled=not listo,
-                 help="Lee rendimiento reciente, bajas, rotaciones, descanso y mide tu handicap y total contra una proyección."):
-        with st.spinner("Leyendo rendimiento reciente, lesiones y rotaciones…"):
+    # El guion se arma SOLO al elegir los dos equipos y se rehace cuando cambian tus jugadas (el pronóstico queda en
+    # caché, así que solo la primera vez tarda). Si editaste el texto a mano, no se pisa: para eso está «Rehacer».
+    firma_auto = (vis, loc, str(fecha), completo, viral, estilo,
+                  tuple((pk["mercado"], str(pk["seleccion"]), str(pk["linea"])) for pk in picks))
+    rehacer = auto_ok and fa.button("🔄 Rehacer el guion con datos reales", key="vid_auto", disabled=not listo,
+                                    help="Vuelve a leer rendimiento, bajas y descanso y reescribe el guion (pisa lo que editaste).")
+    ss = st.session_state
+
+    def _sin_tocar(clave):          # ¿el campo sigue vacío o con lo último que escribió el generador?
+        return (ss.get(clave) or "").strip() in ("", (ss.get(clave + "_auto") or "").strip())
+    if auto_ok and listo and (rehacer or ss.get("vid_auto_firma") != firma_auto):
+        ss["vid_auto_firma"] = firma_auto
+        with st.spinner("Armando el guion con rendimiento reciente, bajas y descanso…"):
             try:
                 import analisis_auto
                 r = analisis_auto.generar(por_nombre[vis], por_nombre[loc], picks, fecha)
                 if completo:
-                    st.session_state["vid_expl"] = r["texto"]
+                    texto_auto = r["texto"]
                 elif viral and estilo == "dinamico" and r.get("texto_viral"):
-                    st.session_state["vid_expl"] = r["texto_viral"]
+                    texto_auto = r["texto_viral"]
                 else:
-                    st.session_state["vid_expl"] = r["texto_claves"] if estilo == "dinamico" else r["texto_corto"]
-                st.session_state["vid_gancho"] = r.get("gancho") or ""
-                st.session_state["vid_cierre"] = r.get("cierre") or ""
+                    texto_auto = r["texto_claves"] if estilo == "dinamico" else r["texto_corto"]
+                for clave, valor in (("vid_expl", texto_auto), ("vid_gancho", r.get("gancho") or ""),
+                                     ("vid_cierre", r.get("cierre") or "")):
+                    if rehacer or _sin_tocar(clave):
+                        ss[clave] = valor
+                    ss[clave + "_auto"] = valor
                 st.session_state["vid_datos_al"] = r.get("datos_al") or ""
                 st.session_state["vid_voz_map"] = r.get("voz_map") or {}
                 st.session_state["vid_gancho_alt"] = r.get("gancho_alt") or ""
@@ -1340,7 +1361,9 @@ def render():
             except Exception as e:  # noqa: BLE001
                 st.session_state["vid_avisos_auto"] = [f"No se pudo generar el análisis: {e}"]
     if auto_ok and not listo:
-        fa.caption("Elige visita y local (equipos distintos) para activar el análisis automático.")
+        fa.caption("Elige visita y local (equipos distintos) y el guion se escribe solo.")
+    elif auto_ok and not rehacer and not _sin_tocar("vid_expl"):
+        fa.caption("✏️ Editaste el guion a mano: no se reescribe solo. Pulsa 🔄 para volver al automático.")
 
     with st.expander("📊 Marcador esperado y probabilidad (para las animaciones)", expanded=False):
         st.caption("El análisis automático los rellena. Si los dejas en 0, el video no muestra el marcador ni el medidor de probabilidad.")
@@ -1413,10 +1436,14 @@ def render():
             etiqueta = (f"{'🚑 Baja' if j['rol'] == 'baja' else '⭐ Figura'} · {j['nombre']} ({j['equipo']}"
                         + (f", {j['ppg']:g} pts)" if j.get("ppg") else ")"))
             if st.checkbox(etiqueta, True, key=f"vid_jug_{i}_{j['nombre']}"):
-                jugadores.append({**j, "foto": _foto_jugador(j.get("id"))})
+                foto = None
+                if fotos_on:
+                    col_eq = (por_nombre.get(vis if j.get("lado") == "v" else loc) or {}).get("color")
+                    foto = _foto_libre(j["nombre"], col_eq)
+                jugadores.append({**j, "foto": foto or _foto_jugador(j.get("id"))})
         if auto:
-            st.caption("Sin licencia de fotos (ver fotos_espn.py), cada jugador sale con sus iniciales y el color de su equipo. "
-                       "Quita la marca de quien no quieras mostrar.")
+            st.caption("Los eligió el guion automático (la figura de cada equipo y las bajas importantes). Quita la marca de "
+                       "quien no quieras mostrar." + ("" if fotos_on else " Sin fotos, cada uno sale con sus iniciales."))
 
     c5, c6, c7 = st.columns([2.2, 1.4, 1.6])
     formato = c5.selectbox("Formato", list(FORMATOS), key="vid_formato")
@@ -1443,7 +1470,7 @@ def render():
     narrar = bool(narrar and voz)
 
     proyeccion = {"pts_v": pts_v, "pts_l": pts_l, "prob_l": prob_l or None} if pts_v > 0 and pts_l > 0 else None
-    datos = {"estilo": estilo, "movimiento": movimiento, "fps": 60 if fluido else 30, "proyeccion": proyeccion, "jugador": jugador_datos, "max_s": dur_max, "cine": cine, "narrar": narrar, "titulo": titulo, "detalle": detalle, "formato": FORMATOS[formato], "picks": picks, "explicacion": expl,
+    datos = {"estilo": estilo, "mundo": mundo, "movimiento": movimiento, "fps": 60 if fluido else 30, "proyeccion": proyeccion, "jugador": jugador_datos, "max_s": dur_max, "cine": cine, "narrar": narrar, "titulo": titulo, "detalle": detalle, "formato": FORMATOS[formato], "picks": picks, "explicacion": expl,
              "confianza": confianza, "firma": firma, "jugadores": jugadores, "gancho": gancho, "cierre": cierre, "viral": viral, "fecha_datos": st.session_state.get("vid_datos_al", ""), "voz_map": st.session_state.get("vid_voz_map") or {}, "gancho_alt": st.session_state.get("vid_gancho_alt", ""),
              "visita": _info_equipo(por_nombre[vis], escudos) if vis in por_nombre else None,
              "local": _info_equipo(por_nombre[loc], escudos) if loc in por_nombre else None}
