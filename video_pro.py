@@ -1048,6 +1048,27 @@ def _huecos(ff, ruta, dur):
     return out
 
 
+def _cortes_por_palabras(ff, ruta, textos, dur, palabras):
+    """Cortes exactos: se cuentan las palabras de cada escena y se corta entre la última de una y la primera de la siguiente
+    (ajustado al silencio más cercano). None si las palabras de la voz no cuadran con el guion."""
+    toks = [(a, b) for a, b, w in palabras for _ in str(w).split()]          # «3 coma» cuenta como dos
+    cuenta = [len([w for w in str(t).split() if re.search(r"\w", w)]) for t in textos]
+    if not toks or abs(len(toks) - sum(cuenta)) > max(2, sum(cuenta) // 25):
+        return None
+    huecos = _huecos(ff, ruta, dur)
+    escala = len(toks) / max(1, sum(cuenta))
+    cortes, acu = [], 0
+    for n in cuenta[:-1]:
+        acu += n
+        k = min(len(toks) - 1, max(1, int(round(acu * escala))))
+        corte = (toks[k - 1][1] + toks[k][0]) / 2
+        cerca = [(abs((a + b) / 2 - corte), (a + b) / 2) for a, b in huecos if abs((a + b) / 2 - corte) < 0.45]
+        cortes.append(min(cerca)[1] if cerca else corte)
+    if any(b <= a + 0.3 for a, b in zip([toks[0][0]] + cortes, cortes + [toks[-1][1]])):
+        return None
+    return max(0.0, toks[0][0] - 0.04), min(dur, toks[-1][1] + 0.05), cortes
+
+
 def _cortes(ff, ruta, textos, dur):
     """(inicio_del_habla, fin_del_habla, [instantes en que termina cada escena menos la última]) dentro de una toma continua.
     Si la voz hizo una pausa clara por cada frase, se corta en esas pausas; si no, se reparte por letras y se ajusta al silencio más cercano."""
@@ -1112,7 +1133,7 @@ def _voz_continua(ff, tmp, esc, voz, c, avisos, say):
     dur = V._duracion(ff, toma) if motor else None
     if not motor or not dur or dur < 2:
         return False, None
-    ini, fin, cortes = _cortes(ff, toma, textos, dur)
+    ini, fin, cortes = _cortes_por_palabras(ff, toma, textos, dur, palabras) or _cortes(ff, toma, textos, dur)
     maestra = tmp / "toma_m.wav"
     _masterizar(ff, toma, maestra)
     lim = [max(0.0, ini - 0.05)] + cortes + [min(dur, fin + 0.25)]
@@ -1808,6 +1829,8 @@ def crear_video(datos, narrar=False, voz="en-US-AndrewMultilingualNeural", progr
                     motor = None
                     for e in esc:
                         e.audio = None
+        if narrar and motor and (V._tts.error or "").strip():     # la voz elegida falló y se usó la de respaldo
+            avisos.append(f"La voz elegida no respondió ({V._tts.error.strip()[:180]}). Se usó {motor}.")
         _fijar(c, esc)
         total_frames, hechos, g0, piezas = c.total * FPS, 0.0, 0.0, []
         for i, e in enumerate(esc):
