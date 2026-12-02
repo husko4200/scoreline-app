@@ -20,7 +20,8 @@ import math
 import random
 import re
 import zlib
-from functools import lru_cache
+from collections import OrderedDict
+from functools import lru_cache, wraps
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
@@ -234,6 +235,58 @@ class Mundo:
 # ----------------------------------------------------------------------------------------------------------------------
 # Personajes
 # ----------------------------------------------------------------------------------------------------------------------
+def _bytes(v):
+    if isinstance(v, Image.Image):
+        return v.width * v.height * len(v.getbands())
+    if isinstance(v, tuple):
+        return sum(_bytes(x) for x in v)
+    return 0
+
+
+_CACHES = []
+
+
+def _cache_mb(mb):
+    """Como lru_cache, pero con tope de memoria en vez de número de entradas: en los primeros planos un solo
+    personaje pesa varios MB, y con tope por cantidad la caché llegaba a ~700 MB y tumbaba el servidor."""
+    tope = mb * 2**20
+
+    def deco(fn):
+        datos, uso, cuenta = OrderedDict(), [0], [0, 0]
+
+        @wraps(fn)
+        def envuelta(*args):
+            if args in datos:
+                datos.move_to_end(args)
+                cuenta[0] += 1
+                return datos[args]
+            cuenta[1] += 1
+            v = fn(*args)
+            datos[args] = v
+            uso[0] += _bytes(v)
+            while uso[0] > tope and len(datos) > 1:
+                _, viejo = datos.popitem(last=False)
+                uso[0] -= _bytes(viejo)
+            return v
+
+        def cache_clear():
+            datos.clear()
+            uso[0] = 0
+        envuelta.cache_clear = cache_clear
+        envuelta.cache_info = lambda: (cuenta[0], cuenta[1], round(uso[0] / 2**20))       # aciertos, fallos, MB
+        _CACHES.append(envuelta)
+        return envuelta
+    return deco
+
+
+def limpiar():
+    """Suelta todo lo que se guardó para dibujar un video (se llama al terminar cada uno)."""
+    for f in _CACHES:
+        f.cache_clear()
+    for f in (chip, _avatar, pastilla, panel, _subs_capa, _titulo_hook, _telefono, _dedo, _balon):
+        f.cache_clear()
+
+
 _PASO_ALTO = math.log(1.06)
 
 
@@ -241,7 +294,7 @@ def _altura_q(h):
     return int(round(math.log(max(20, h)) / _PASO_ALTO))
 
 
-@lru_cache(maxsize=260)
+@_cache_mb(170)
 def _sprite(aq, cam, short, piel, pelo, pose, fase, num):
     """Jugador-personaje dibujado de frente. Devuelve (imagen RGBA, x de los pies, y de los pies)."""
     alto = math.exp(aq * _PASO_ALTO)
@@ -322,7 +375,7 @@ def _sprite(aq, cam, short, piel, pelo, pose, fase, num):
     return out, cx / S, pie / S
 
 
-@lru_cache(maxsize=64)
+@_cache_mb(40)
 def _sombra(w):
     w = max(8, int(w))
     m = Image.new("L", (w * 2, w), 0)
@@ -333,7 +386,7 @@ def _sombra(w):
     return out
 
 
-@lru_cache(maxsize=64)
+@_cache_mb(60)
 def _halo(w, col):
     """Aura de luz bajo y detrás del protagonista (lo señala sin taparlo)."""
     w = max(20, int(w))

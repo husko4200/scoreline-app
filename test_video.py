@@ -315,3 +315,21 @@ def test_tiros_reparten_aciertos():
     assert VM._tiros(7, 10).count(True) == 7 and len(VM._tiros(7, 10)) == 10
     assert VM._tiros(62, 100).count(True) == 6                    # un porcentaje se muestra en 10 tiros
     assert VM._tiros(8, 10)[-1] is True
+
+
+def test_cache_de_la_arena_tiene_tope_de_memoria():
+    import video_mundo as VM
+    from PIL import Image
+
+    @VM._cache_mb(1)
+    def hoja(i):
+        return Image.new("RGBA", (256, 256))           # 256 KB cada una
+
+    for i in range(10):
+        hoja(i)
+    aciertos, fallos, mb = hoja.cache_info()
+    assert fallos == 10 and mb <= 1                     # nunca pasa de 1 MB: suelta las más viejas
+    hoja(9)
+    assert hoja.cache_info()[0] == 1                    # la reciente sigue guardada
+    VM.limpiar()
+    assert hoja.cache_info()[2] == 0

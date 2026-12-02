@@ -14,12 +14,14 @@ Todo se codifica con ffmpeg a 1080 px y 30 fps (H.264 + AAC). Se usa desde `vide
 """
 from __future__ import annotations
 
+import gc
 import math
 import os
 import random
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import wave
 from functools import lru_cache
@@ -2023,6 +2025,9 @@ def crear_video(datos, narrar=False, voz="en-US-AndrewMultilingualNeural", progr
         return {"bytes": datos_mp4, "duracion": c.total, "narracion": motor, "avisos": avisos}
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+        if "video_mundo" in sys.modules:          # las cachés de la arena pesan cientos de MB: se sueltan al acabar
+            sys.modules["video_mundo"].limpiar()
+        gc.collect()
 
 
 def duracion_estimada(datos):
