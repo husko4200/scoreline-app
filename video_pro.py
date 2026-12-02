@@ -445,7 +445,87 @@ def _zoomflash(c, im, fondo, t):
     return ImageChops.add(im2, Image.new("RGB", (W, H), (int(150 * (1 - k)),) * 3))
 
 
+CHOQUE = 0.30        # instante en que los dos equipos chocan en la portada (golpe, destello y chispas)
+
+
+@lru_cache(maxsize=8)
+def _sigla_grande(txt, px, col):
+    """Sigla gigante blanca con borde del color del equipo y sombra: lo primero que se ve del video."""
+    f = V._f(800, px)
+    tr = max(6, px // 22)
+    w, h = int(f.getlength(txt)) + 4 * tr + 40, int(px * 1.35) + 4 * tr
+    capa = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    sombra = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    ImageDraw.Draw(sombra).text((2 * tr + 30, 2 * tr + 26), txt, font=f, fill=(0, 0, 0, 170))
+    capa.alpha_composite(sombra.filter(ImageFilter.GaussianBlur(14)))
+    ImageDraw.Draw(capa).text((2 * tr + 20, 2 * tr + 10), txt, font=f, fill=(255, 255, 255, 255), stroke_width=tr,
+                              stroke_fill=tuple(col) + (255,))
+    return capa
+
+
+def _estirar(capa, k):
+    """Estira en horizontal lo que entra a toda velocidad (falso desenfoque de movimiento)."""
+    if k >= 0.97:
+        return capa
+    sx = 1 + 0.9 * (1 - k)
+    return capa.resize((int(capa.width * sx), max(1, int(capa.height * (1 - 0.12 * (1 - k))))), Image.BILINEAR)
+
+
 def _s_hook(c, im, t, e):
+    """Portada de impacto: desde el primer cuadro los colores de los dos equipos entran desde los lados, las siglas gigantes
+    llegan disparadas y chocan en el centro (destello, onda y chispas); encima aparece el gancho palabra por palabra."""
+    W, H = c.W, c.H
+    if not (c.vis and c.loc and H >= 1800):
+        return _s_hook_v1(c, im, t, e)
+    ca, cb = tuple(c.vis["color"]), tuple(c.loc["color"])
+    k = FX._expo_out((t + 0.06) / (CHOQUE + 0.06))           # ya en el cuadro 0 está todo en movimiento
+    off = (1 - k) * W * 0.75
+    # 1) paneles diagonales con el color de cada equipo
+    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(ov)
+    d.polygon([(-off, 0), (W * 0.62 - off, 0), (W * 0.38 - off, H * 0.78), (-off, H * 0.78)], fill=ca + (120,))
+    d.polygon([(W * 0.62 + off, 0), (W + off, 0), (W + off, H * 0.78), (W * 0.38 + off, H * 0.78)], fill=cb + (120,))
+    im.paste(ov, (0, 0), ov)
+    # 2) las figuras (si se eligieron) detrás de las siglas, entrando con sus paneles
+    fig = {j.get("lado"): j for j in c.jugadores if j.get("rol") == "figura"}
+    for lado, cx, sg, col in (("v", W * 0.27, -1, ca), ("l", W * 0.73, 1, cb)):
+        if lado in fig:
+            ret = _retrato(c, fig[lado], int(H * 0.30), col)
+            kf = FX._expo_out(_ent(t, 0.08, 0.45))
+            _pega(im, ret, cx + sg * (1 - kf) * W * 0.6, H * 0.74, _out(kf * 2), "m", "b")
+    # 3) siglas gigantes que chocan
+    px = int(W * 0.30)
+    for lado, txt, col, x_fin, y, sg in (("v", c.vis["abbr"], ca, W * 0.30, H * 0.33, -1), ("l", c.loc["abbr"], cb, W * 0.70, H * 0.50, 1)):
+        capa = _estirar(_sigla_grande(str(txt)[:3].upper(), px, col), k)
+        rebote = 18 * math.sin(min(1.0, max(0.0, (t - CHOQUE) / 0.35)) * math.pi) * (1 if t > CHOQUE else 0)
+        x = x_fin + sg * (off * 1.15 - rebote)
+        _pega(im, capa, x, y, 1, "m", "m")
+    # 4) el choque: destello, onda, chispas y el VS que cae encima
+    cy = H * 0.415
+    if t >= CHOQUE:
+        if t < CHOQUE + 0.14:
+            a = int(120 * (1 - (t - CHOQUE) / 0.14))
+            im.paste(Image.new("RGB", (W, H), (255, 255, 255)), (0, 0), Image.new("L", (W, H), a))
+        if t < CHOQUE + 1.2:
+            kr = (t - CHOQUE) / 1.2
+            rr = int(W * (0.08 + 0.75 * FX._expo_out(kr)))
+            ImageDraw.Draw(im).ellipse([W / 2 - rr, cy - rr, W / 2 + rr, cy + rr], outline=V._mezcla((255, 255, 255), C["fondo"], kr),
+                                       width=max(2, int(16 * (1 - kr))))
+        _chispas(im, t, CHOQUE, W / 2, cy, [ca, cb, (255, 255, 255), C["ambar"]], n=60, vel=1100, dur=1.3, tam=10, seed=3)
+        kv = _back(_ent(t, CHOQUE, 0.32))
+        _pega(im, V._escala(_txt("VS", 800, int(W * 0.17), C["ambar"], 8), 2.4 - 1.4 * kv), W / 2, cy, _out(kv * 3), "m", "m")
+    # 5) el gancho, palabra por palabra, arriba
+    if c.gancho:
+        _titular(c, im, t, c.gancho.rstrip("."), W / 2, H * 0.125, int(W * 0.078), W - 2 * c.P, t0=CHOQUE + 0.05, paso=0.07)
+    else:
+        kt = _back(_ent(t, CHOQUE + 0.05, 0.3))
+        _pega(im, V._escala(_txt("ESTA NOCHE", 800, int(W * 0.11), C["texto"]), 1.6 - 0.6 * kt), W / 2, H * 0.14, _out(kt * 3), "m", "m")
+    if c.detalle:
+        kd = _out(_ent(t, CHOQUE + 0.35, 0.35))
+        _pega(im, _pill(c.detalle.upper(), C["lila"], 28), W / 2, H * 0.80 + 16 * (1 - kd), kd, "m")
+
+
+def _s_hook_v1(c, im, t, e):
     W, H = c.W, c.H
     if c.vis and c.loc:
         k = _ent(t, 0.0, 0.42)
@@ -973,14 +1053,14 @@ def _hablado(c, e, k):
             pts = int(round(float(j["ppg"]))) if j.get("ppg") else None
             if k == 0:
                 pre_b = "Y aquí está: " if re.search(r"baja|detalle", c.gancho or "", re.I) else "Ojo con esto: "
-                t = (f"{pre_b}{ape} no juega" if j.get("fuera") else f"{pre_b}{ape} es duda") + (f" en {eq}" if eq else "")
-                t += f", y se van {pts} puntos por partido." if pts else "."
+                t = (f"{pre_b}{ape} no juega." if j.get("fuera") else f"{pre_b}{ape} es duda.")
+                t += f" Menos {pts} puntos." if pts else ""
             else:
                 t = f"Y por el otro lado, {ape} " + ("tampoco juega" if j.get("fuera") else "también es duda") + (f": {pts} puntos menos." if pts else ".")
         elif n == "duelo":
             a, b = d["a"], d["b"]
             pa, pb = int(round(float(a.get("ppg") or 0))), int(round(float(b.get("ppg") or 0)))
-            t = (f"Y mira quiénes mandan esta noche: {_ape_j(a['nombre'])}, con {pa} puntos por partido, y {_ape_j(b['nombre'])}, con {pb}." if pa and pb
+            t = (f"Duelo de figuras: {_ape_j(a['nombre'])}, {pa} puntos, contra {_ape_j(b['nombre'])}, {pb}." if pa and pb
                  else f"Las figuras de la noche: {_ape_j(a['nombre'])} y {_ape_j(b['nombre'])}.")
         elif n == "fav":
             cap = e.caption or ""
@@ -1215,7 +1295,8 @@ def _armar(c, narrar):
     if c.gancho:
         cap = c.gancho
     obl["hook"] = _EscP("hook", 2.0, _s_hook, c.gancho or (f"Esta noche, {nv} contra {nl}." if c.vis and c.loc else cap), cap,
-                        [(0, "drop"), (0.02, "crowd"), (0.05, "hit"), (0.3, "pop"), (0.45, "pop"), (0.62, "hit")], [0.05, 0.62])
+                        [(0, "whoosh"), (CHOQUE - 0.02, "drop"), (CHOQUE, "hit"), (CHOQUE + 0.02, "crowd"), (0.55, "pop"),
+                         (0.7, "pop"), (0.85, "hit")], [CHOQUE, 0.85])
     # la jugada
     if c.picks:
         frases, vis_txt = [], []
@@ -1314,6 +1395,12 @@ def _armar(c, narrar):
         if esencial((clave, e)) and total + est(e) <= c.max_s:
             elegidas.append(clave)
             total += est(e)
+    if not any(k.startswith("clave") for k in elegidas):   # 1b) al menos la mejor clave del análisis, aunque haya jugadores
+        for clave, e in opc:
+            if clave.startswith("clave") and total + est(e) <= c.max_s:
+                elegidas.append(clave)
+                total += est(e)
+                break
     for clave, e in opc:                               # 2) luego lo demás, por prioridad
         if clave in elegidas or esencial((clave, e)):
             continue
@@ -1478,7 +1565,7 @@ def _cuadro(c, e, t, g):
     prev = getattr(c, "_prev_fin", None)
     if c.movimiento and prev is not None and t < LATIGAZO:
         im = FX.latigazo(prev, im, t / LATIGAZO, getattr(e, "idx", 0) % 4)
-    elif t < TRANS:
+    elif t < TRANS and e.nombre != "hook":          # la portada se ve desde el cuadro 0: nada de barrido sobre ella
         im = (_barrido, _glitch, _zoomflash)[getattr(e, "idx", 0) % 3](c, im, fondo, t)
     c._ultimo = im.copy()
     _hud(c, im)

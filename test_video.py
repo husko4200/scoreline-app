@@ -145,3 +145,53 @@ def test_la_clave_se_encuentra_aunque_quede_dentro_de_una_seccion(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     assert voz.clave_gemini() == "AIza-123"
     assert voz.clave_openai() == ""
+
+
+def test_foto_libre_se_vuelve_tarjeta_con_credito():
+    import io
+    from PIL import Image
+    import video_analisis as V
+    buf = io.BytesIO()
+    Image.new("RGB", (400, 300), (200, 30, 30)).save(buf, "JPEG")
+    png = V.foto_tarjeta(buf.getvalue(), "007A33", "Foto: Autor · CC BY-SA 4.0")
+    im = Image.open(io.BytesIO(png))
+    assert im.mode == "RGBA" and im.height > im.width                 # vertical y con transparencia (esquinas)
+    assert im.getpixel((0, 0))[3] == 0 and im.getpixel((im.width // 2, im.height // 2))[3] == 255
+
+
+def test_portada_golpea_desde_el_primer_cuadro():
+    import video_pro as VP
+    datos = {"formato": (1080, 1920), "cine": False, "movimiento": False, "picks": [{"mercado": "Total", "seleccion": "Más de", "linea": "220.5"}],
+             "visita": {"nombre": "Los Angeles Lakers", "abbr": "LAL", "color": "552583"},
+             "local": {"nombre": "Boston Celtics", "abbr": "BOS", "color": "007A33"}}
+    c = VP._CtxP(datos)
+    esc = VP._armar(c, False)
+    VP._fijar(c, esc)
+    hook = esc[0]
+    assert hook.nombre == "hook"
+    from PIL import ImageChops
+    cuadro0 = VP._cuadro(c, hook, 0.0, 0.0)
+    dif = ImageChops.difference(cuadro0, c.bg(0.0)).convert("L").point(lambda v: 255 if v > 40 else 0)
+    assert dif.getbbox() is not None and sum(dif.histogram()[255:]) > 0.05 * 1080 * 1920   # ya hay mucho en pantalla
+    assert any(n == "hit" and abs(tt - VP.CHOQUE) < 0.01 for tt, n in hook.sfx)          # el golpe suena en el choque
+
+
+def test_nba_en_el_buscador_de_fotos_libres():
+    import fotos_jugadores as FJ
+    assert "nba" in FJ._CLAVES and FJ.credito("Nadie Inexistente", "nba") is None
+
+
+def test_con_jugadores_sigue_entrando_una_clave():
+    import video_pro as VP
+    datos = {"formato": (1080, 1920), "max_s": 30, "gancho": "Celtics contra Lakers",
+             "picks": [{"mercado": "Handicap", "seleccion": "Boston Celtics", "linea": "-4.5", "cuota": "1.91"}],
+             "explicacion": "Boston gana 7 de sus últimos 10.\nLos Lakers juegan un back-to-back.",
+             "proyeccion": {"pts_v": 108, "pts_l": 115, "prob_l": None},
+             "visita": {"nombre": "Los Angeles Lakers", "abbr": "LAL", "color": "552583"},
+             "local": {"nombre": "Boston Celtics", "abbr": "BOS", "color": "007A33"},
+             "jugadores": [{"nombre": "Jayson Tatum", "ppg": 27.4, "rol": "figura", "lado": "l", "equipo": "Celtics"},
+                           {"nombre": "LeBron James", "ppg": 24.1, "rol": "figura", "lado": "v", "equipo": "Lakers"},
+                           {"nombre": "Luka Doncic", "ppg": 28.9, "rol": "baja", "fuera": True, "lado": "v", "equipo": "Lakers"}]}
+    c = VP._CtxP(datos)
+    nombres = [e.nombre for e in VP._armar(c, True)]
+    assert {"baja", "duelo", "clave"} <= set(nombres) and c.puntos_usados >= 1
