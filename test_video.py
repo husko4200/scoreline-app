@@ -28,6 +28,8 @@ def test_resolver_voces():
 def test_sin_motor_no_usa_gtts(monkeypatch, tmp_path):
     monkeypatch.setattr(voz, "clave_eleven", lambda: "")
     monkeypatch.setattr(voz, "edge_disponible", lambda: False)
+    monkeypatch.setattr(voz, "clave_gemini", lambda: "")
+    monkeypatch.setattr(voz, "clave_openai", lambda: "")
     assert voz.sintetizar("hola", tmp_path / "a.mp3", "es-MX-JorgeNeural") == (None, [])
     assert "edge-tts" in voz.sintetizar.error
 
@@ -79,3 +81,57 @@ def test_app_esconde_la_seccion_a_quien_no_es_admin():
     assert 'in (DIAGNOSTICO, VIDEO) and not auth.es_admin()' in src
     i = src.index('key="sb_admin_video"')
     assert "if auth.es_admin():" in src[i - 400:i]             # el botón del menú solo se dibuja para administradores
+
+
+def test_edge_junta_palabras_y_se_separan():
+    out = voz.palabras_pantalla([(1.0, 1.5, "3 coma"), (1.5, 2.4, "57")])
+    assert out == [(1.0, 2.4, "3,57")]
+
+
+def test_gemini_es_la_primera_voz_si_hay_clave(monkeypatch):
+    monkeypatch.setattr(voz, "clave_gemini", lambda: "k")
+    monkeypatch.setattr(voz, "clave_eleven", lambda: "")
+    monkeypatch.setattr(voz, "clave_openai", lambda: "")
+    monkeypatch.setattr(voz, "edge_disponible", lambda: True)
+    ops = voz.voces()
+    assert next(iter(ops.values()))[0] == "gemini" and voz.premium()
+    assert any(v[0] == "edge" for v in ops.values())                  # el respaldo sigue en la lista
+
+
+def test_si_gemini_falla_usa_el_respaldo(monkeypatch, tmp_path):
+    monkeypatch.setattr(voz, "clave_gemini", lambda: "k")
+    monkeypatch.setattr(voz, "clave_eleven", lambda: "")
+    monkeypatch.setattr(voz, "clave_openai", lambda: "")
+    monkeypatch.setattr(voz, "edge_disponible", lambda: True)
+
+    def falla(*a):
+        raise RuntimeError("cupo agotado")
+
+    def edge(texto, ruta, *a):
+        open(ruta, "wb").write(b"x" * 900)
+        return [(0.0, 0.3, "hola")]
+    monkeypatch.setattr(voz, "_gemini", falla)
+    monkeypatch.setattr(voz, "_edge", edge)
+    motor, pal = voz.sintetizar("hola", tmp_path / "a.mp3", "Gemini · Puck (alegre, juvenil)")
+    assert motor == "voz neuronal de Microsoft" and pal and "cupo agotado" in voz.sintetizar.error
+
+
+def test_dato_protagonista_de_cada_clave():
+    import video_pro as VP
+    assert VP.dato_clave("Boston gana 7 de sus últimos 10 contra el handicap") == (7, 10, "/10")
+    assert VP.dato_clave("Récord de 8-2 en casa") == (8, 10, "-2")
+    assert VP.dato_clave("Anotan el 62% de sus tiros") == (62, 100, "%")
+    assert VP.dato_clave("Juegan el segundo día de un back-to-back") is None
+
+
+def test_camara_y_latigazo_mantienen_el_tamano():
+    from PIL import Image
+    import video_fx as FX
+    a, b = Image.new("RGB", (108, 192), (200, 0, 0)), Image.new("RGB", (108, 192), (0, 0, 200))
+    im, vel = FX.camara(a, 0.05, 2.0, 1.0, 0.5, 1)
+    assert im.size == a.size and vel > 0                               # al entrar la cámara se mueve rápido
+    assert FX.camara(a, 1.0, 2.0, 1.0)[1] == 0                         # a mitad de escena, sin desenfoque
+    for k in (0.0, 0.5, 1.0):
+        for d in range(4):
+            assert FX.latigazo(a, b, k, d).size == a.size
+    assert FX.latigazo(a, b, 1.0, 0).getpixel((50, 90))[2] > 150       # al terminar se ve la escena nueva

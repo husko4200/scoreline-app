@@ -259,3 +259,84 @@ def marco(im, t, ca, cb):
                                 (m, H - int(H * 0.04), 1, -1, ca), (W - m, H - int(H * 0.04), -1, -1, cb)):
         d.line([(x, y), (x + sx * L, y)], fill=tuple(col), width=w)
         d.line([(x, y), (x, y + sy * L)], fill=tuple(col), width=w)
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Movimiento de cámara y transiciones con desenfoque (lo que separa un motion graphics de una presentación)
+# ----------------------------------------------------------------------------------------------------------------------
+def _expo_out(k):
+    k = max(0.0, min(1.0, k))
+    return 1.0 if k >= 1 else 1 - 2 ** (-10 * k)
+
+
+def _expo_in(k):
+    k = max(0.0, min(1.0, k))
+    return 0.0 if k <= 0 else 2 ** (10 * (k - 1))
+
+
+def camara(im, t, dur, g, pulso=0.0, idx=0):
+    """Cámara que nunca se queda quieta: entra con un golpe de zoom, sigue con un empuje lento con leve giro y deriva,
+    marca cada golpe de la música y, al final de la escena, acelera hacia adelante (salida «zoom-through»).
+    Devuelve (imagen, velocidad del zoom) para que el llamador decida cuánto desenfoque de movimiento poner."""
+    W, H = im.size
+    entra = 0.16 * (1 - _expo_out(t / 0.5))                       # golpe de entrada: llega grande y se asienta
+    lento = 0.06 * min(1.0, t / max(1.0, dur))                     # empuje continuo a lo largo de la escena
+    sale = 0.22 * _expo_in((t - (dur - 0.22)) / 0.22) if dur > 0.6 else 0.0
+    z = 1.035 + entra + lento + 0.02 * pulso + sale
+    lado = -1 if idx % 2 else 1
+    ang = lado * (0.55 * math.sin(g * 0.9) + 1.6 * (1 - _expo_out(t / 0.45)))  # entra girada y se endereza
+    dx = lado * (14 * math.sin(g * 0.6) + 60 * (1 - _expo_out(t / 0.45)))
+    dy = 10 * math.cos(g * 0.5)
+    a = math.radians(ang)
+    ca, sa = math.cos(a) / z, math.sin(a) / z
+    cx, cy = W / 2, H / 2
+    # transformación inversa (de la salida a la entrada) alrededor del centro
+    coef = (ca, sa, cx - ca * (cx + dx) - sa * (cy + dy), -sa, ca, cy + sa * (cx + dx) - ca * (cy + dy))
+    out = im.transform((W, H), Image.AFFINE, coef, Image.BILINEAR)
+    vel = abs(entra) * 6 + (sale * 5 if sale > 0.01 else 0)
+    return out, vel
+
+
+def zoom_blur(im, fuerza):
+    """Desenfoque radial barato (mezcla de la imagen agrandada): da sensación de velocidad en los golpes de zoom."""
+    if fuerza < 0.08 or np is None:
+        return im
+    W, H = im.size
+    pasos = 4
+    acc = np.asarray(im, dtype=np.float32)
+    for i in range(1, pasos):
+        z = 1 + 0.035 * min(1.0, fuerza) * i
+        cw, ch = int(W / z), int(H / z)
+        x0, y0 = (W - cw) // 2, (H - ch) // 2
+        acc += np.asarray(im.crop((x0, y0, x0 + cw, y0 + ch)).resize((W, H), Image.BILINEAR), dtype=np.float32)
+    return Image.fromarray((acc / pasos).astype(np.uint8), "RGB")
+
+
+def latigazo(prev, cur, k, direccion=0):
+    """Transición «whip pan»: la escena anterior sale disparada y la nueva entra pegada a ella, con desenfoque de
+    movimiento en la dirección del barrido (más fuerte a mitad de camino, como una cámara real)."""
+    if np is None:
+        return cur
+    W, H = cur.size
+    e = 0.5 - 0.5 * math.cos(math.pi * max(0.0, min(1.0, k)))         # suave al salir y al llegar
+    vel = math.sin(math.pi * max(0.0, min(1.0, k)))                    # 0 en los extremos, 1 a mitad
+    a = np.asarray(prev, dtype=np.uint8)
+    b = np.asarray(cur, dtype=np.uint8)
+    vertical = direccion % 2 == 1
+    signo = -1 if direccion in (2, 3) else 1
+    eje, L = (0, H) if vertical else (1, W)
+    tira = np.concatenate((a, b) if signo > 0 else (b, a), axis=eje)
+    off = int(round(e * L)) if signo > 0 else int(round((1 - e) * L))
+    vista = tira[off:off + H] if vertical else tira[:, off:off + W]
+    n = 1 + int(10 * vel)
+    if n > 1:
+        paso = max(1, int(L * 0.012 * vel))
+        acc = vista.astype(np.float32)
+        for i in range(1, n):
+            o = max(0, min(L, off + (i - n // 2) * paso))              # muestras a ambos lados: estela del movimiento
+            acc += (tira[o:o + H] if vertical else tira[:, o:o + W]).astype(np.float32)
+        vista = (acc / n).astype(np.uint8)
+    out = Image.fromarray(np.ascontiguousarray(vista), "RGB")
+    if vel > 0.35:                                                      # destello en el corte
+        out = ImageChops.add(out, Image.new("RGB", (W, H), (int(70 * (vel - 0.35)),) * 3))
+    return out
