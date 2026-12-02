@@ -215,16 +215,12 @@ def _a_filas(df):
     return res.sort_values("Date").reset_index(drop=True) if not res.empty else res
 
 
-# Respaldos (formato Sackmann). TML publica en su sitio oficial datos en vivo (el espejo de GitHub quedó congelado el 17/01/2026,
-# por eso ya no se usa). Los CSV de Sackmann en GitHub se actualizan con meses de retraso: quedan solo como último recurso.
+# Respaldos (CSV con columnas en «formato Sackmann», que es solo el nombre del formato). TML publica en su sitio oficial
+# datos en vivo (el espejo de GitHub quedó congelado el 17/01/2026, por eso ya no se usa).
+# Los repositorios de Jeff Sackmann (tennis_atp / tennis_wta) NO se usan: su licencia CC BY-NC-SA 4.0 prohíbe el uso
+# comercial, y ScoreLine tiene plan Pro y anuncios. No volver a agregarlos sin una autorización escrita del autor.
 TML = "https://stats.tennismylife.org/data/"
-FUENTES_RESPALDO = {
-    "ATP": [TML + "{y}.csv",
-            "https://raw.githubusercontent.com/JeffSackmann/tennis_atp/master/atp_matches_{y}.csv",
-            "https://cdn.jsdelivr.net/gh/JeffSackmann/tennis_atp@master/atp_matches_{y}.csv"],
-    "WTA": [TML + "{y}_wta.csv",
-            "https://raw.githubusercontent.com/JeffSackmann/tennis_wta/master/wta_matches_{y}.csv",
-            "https://cdn.jsdelivr.net/gh/JeffSackmann/tennis_wta@master/wta_matches_{y}.csv"]}
+FUENTES_RESPALDO = {"ATP": [TML + "{y}.csv"], "WTA": [TML + "{y}_wta.csv"]}
 # Partidos del torneo de esta semana (aún no están en el archivo del año). Mismo formato que el archivo anual.
 EN_CURSO = {"ATP": TML + "ongoing_tourneys.csv", "WTA": TML + "wta_ongoing_tourneys.csv"}
 _SET = re.compile(r"^(\d+)-(\d+)(?:\(\d+\))?$")

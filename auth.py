@@ -51,13 +51,23 @@ def _db_firestore():
         return None
 
 
-def _admin_defecto() -> dict:
-    salt = _generar_salt()
-    pwd_def = os.environ.get("ADMIN_DEFAULT_PASS", "admin123")
+def _secreto(nombre: str) -> str:
+    """Valor de st.secrets o de la variable de entorno; "" si no está."""
+    valor = os.environ.get(nombre, "")
     try:
-        pwd_def = str(st.secrets.get("ADMIN_DEFAULT_PASS", pwd_def) or pwd_def)
+        valor = str(st.secrets.get(nombre, valor) or valor)
     except Exception:
         pass
+    return str(valor or "").strip()
+
+
+def _admin_defecto() -> dict | None:
+    """Cuenta de administrador inicial, SOLO si se configuró ADMIN_DEFAULT_PASS (no hay contraseña por defecto en el
+    código: una clave conocida como «admin123» incumple el deber de seguridad de la Ley 21.719)."""
+    pwd_def = _secreto("ADMIN_DEFAULT_PASS")
+    if len(pwd_def) < 10:
+        return None
+    salt = _generar_salt()
     return {
         "nombre": "Administrador",
         "email": "admin@deporte.com",
@@ -71,13 +81,17 @@ def _admin_defecto() -> dict:
     }
 
 
-def _pro_demo() -> dict:
+def _pro_demo() -> dict | None:
+    """Cuenta Pro de demostración, SOLO si se configuró PRO_DEMO_PASS (antes tenía una contraseña fija en el código)."""
+    pwd = _secreto("PRO_DEMO_PASS")
+    if len(pwd) < 10:
+        return None
     salt = _generar_salt()
     return {
         "nombre": "Cuenta Pro Demo",
         "email": "pro@scoreline.app",
         "salt": salt,
-        "password_hash": _hashear("ScoreLine2026!", salt),
+        "password_hash": _hashear(pwd, salt),
         "rol": "pro",
         "plan": "pro",
         "activo": True,
@@ -88,17 +102,15 @@ def _pro_demo() -> dict:
 
 def _cargar_usuarios_local() -> dict:
     if not os.path.exists(ARCHIVO_USUARIOS):
-        usuarios_defecto = {
-            "admin@deporte.com": _admin_defecto(),
-            "pro@scoreline.app": _pro_demo(),
-        }
+        usuarios_defecto = {mail: datos for mail, datos in (("admin@deporte.com", _admin_defecto()),
+                                                            ("pro@scoreline.app", _pro_demo())) if datos}
         _guardar_usuarios_local(usuarios_defecto)
         return usuarios_defecto
     try:
         with open(ARCHIVO_USUARIOS, "r", encoding="utf-8") as f:
             data = json.load(f)
-        if "pro@scoreline.app" not in data:
-            data["pro@scoreline.app"] = _pro_demo()
+        if "pro@scoreline.app" not in data and (demo := _pro_demo()):
+            data["pro@scoreline.app"] = demo
             _guardar_usuarios_local(data)
         return data
     except (OSError, ValueError):
@@ -123,8 +135,7 @@ def _cargar_usuarios() -> dict:
                 data = snap.to_dict() or {}
                 if "password_hash" in data or "email" in data:
                     usuarios[snap.id] = data
-            if "admin@deporte.com" not in usuarios:
-                adm = _admin_defecto()
+            if "admin@deporte.com" not in usuarios and (adm := _admin_defecto()):
                 db.collection("usuarios").document("admin@deporte.com").set(adm, merge=True)
                 usuarios["admin@deporte.com"] = adm
             return usuarios
@@ -156,15 +167,11 @@ def _obtener_usuario(email: str) -> dict | None:
                 data = snap.to_dict() or {}
                 if "password_hash" in data:
                     return data
-            if email == "admin@deporte.com":
-                adm = _admin_defecto()
-                db.collection("usuarios").document(email).set(adm, merge=True)
-                return adm
-            if email == "pro@scoreline.app":
-                pro_u = _pro_demo()
-                db.collection("usuarios").document(email).set(pro_u, merge=True)
-                return pro_u
-            return None
+            inicial = {"admin@deporte.com": _admin_defecto, "pro@scoreline.app": _pro_demo}.get(email)
+            datos = inicial() if inicial else None   # None si no se configuró su contraseña en los secretos
+            if datos:
+                db.collection("usuarios").document(email).set(datos, merge=True)
+            return datos
         except Exception:
             pass
     return _cargar_usuarios_local().get(email)
@@ -698,7 +705,8 @@ def dialogo_autenticacion():
                     format_func=lambda x: "Selecciona una opción (opcional)" if x == "" else x,
                     key="m_reg_conociste",
                 )
-                acepta_terminos = st.checkbox("Acepto los Términos y Condiciones y la Política de Privacidad", key="m_reg_terminos")
+                acepta_terminos = st.checkbox("Acepto los [Términos y Condiciones](?sec=terminos) y la "
+                                              "[Política de Privacidad](?sec=privacidad)", key="m_reg_terminos")
                 mayor_18 = st.checkbox("Confirmo que soy mayor de 18 años", key="m_reg_mayor18")
                 recibir_novedades = st.checkbox("Quiero recibir novedades y promociones (opcional)", key="m_reg_novedades")
                 if st.form_submit_button("Crear cuenta gratuita", type="primary", use_container_width=True):

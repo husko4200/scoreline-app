@@ -1686,15 +1686,15 @@ html body [data-testid="stPopoverBody"]:has(:is(.sl-tema-sw, .sl-cuenta-cab, .sl
 html body [data-testid="stPopoverBody"]:has(:is(.sl-tema-sw, .sl-cuenta-cab, .sl-notif-cab)) [data-testid="stVerticalBlock"] { gap: 2px !important; }
 /* Streamlit pone margin-bottom:-1rem a cada bloque de texto: la fila «Modo oscuro» se salía 7 px por debajo del panel */
 html body [data-testid="stPopoverBody"]:has(:is(.sl-tema-sw, .sl-cuenta-cab, .sl-notif-cab)) [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
-html:root body [data-testid="stPopoverBody"] .st-key-sl_top_ajustes .stButton > button[kind], html:root body .sl-menu-fila {
+html:root body [data-testid="stPopoverBody"] :is(.st-key-sl_top_ajustes, .st-key-sl_top_legal) .stButton > button[kind], html:root body .sl-menu-fila {
   display: flex !important; align-items: center !important; justify-content: flex-start !important; gap: 14px !important; width: 100% !important;
   min-height: 46px !important; padding: 0 12px !important; border-radius: 10px !important; border: 0 !important; box-shadow: none !important;
   background: transparent !important; color: var(--sl-text) !important; -webkit-text-fill-color: var(--sl-text) !important; cursor: pointer; text-align: left;
   font-size: .9rem !important; font-weight: 650 !important; transition: background-color .15s ease; user-select: none; }
-html:root body [data-testid="stPopoverBody"] .st-key-sl_top_ajustes .stButton > button[kind]:hover, html:root body .sl-menu-fila:hover { background: var(--sl-hover) !important; }
-html:root body [data-testid="stPopoverBody"] .st-key-sl_top_ajustes .stButton > button[kind] :is(p, span, div) { color: inherit !important; -webkit-text-fill-color: inherit !important; font-weight: 650 !important; font-size: .9rem !important; }
-html:root body [data-testid="stPopoverBody"] .st-key-sl_top_ajustes .stButton > button[kind] [data-testid="stIconMaterial"] { font-size: 1.3rem !important; }
-html:root body [data-testid="stPopoverBody"] .st-key-sl_top_ajustes .stButton > button[kind] > div { flex: 1 1 auto; min-width: 0; width: auto !important; justify-content: flex-start !important; }
+html:root body [data-testid="stPopoverBody"] :is(.st-key-sl_top_ajustes, .st-key-sl_top_legal) .stButton > button[kind]:hover, html:root body .sl-menu-fila:hover { background: var(--sl-hover) !important; }
+html:root body [data-testid="stPopoverBody"] :is(.st-key-sl_top_ajustes, .st-key-sl_top_legal) .stButton > button[kind] :is(p, span, div) { color: inherit !important; -webkit-text-fill-color: inherit !important; font-weight: 650 !important; font-size: .9rem !important; }
+html:root body [data-testid="stPopoverBody"] :is(.st-key-sl_top_ajustes, .st-key-sl_top_legal) .stButton > button[kind] [data-testid="stIconMaterial"] { font-size: 1.3rem !important; }
+html:root body [data-testid="stPopoverBody"] :is(.st-key-sl_top_ajustes, .st-key-sl_top_legal) .stButton > button[kind] > div { flex: 1 1 auto; min-width: 0; width: auto !important; justify-content: flex-start !important; }
 /* flecha › a la derecha de «Ajustes» */
 html:root body [data-testid="stPopoverBody"] .st-key-sl_top_ajustes .stButton > button[kind]::after { content: "" !important; display: block !important; position: static !important; inset: auto !important; opacity: 1 !important; transform: none !important; margin-left: auto; width: 16px; height: 16px; flex: none; background: var(--sl-muted);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat;

@@ -20,7 +20,7 @@ FUTBOL (football-data.co.uk, sin claves)
 - Mas ligas: segundas divisiones europeas, Belgica, Turquia, Grecia y
   Argentina, Brasil, MLS y Liga MX (estas 4 sin tiros/corners/arbitros).
 
-TENIS (Jeff Sackmann, GitHub)
+TENIS (tennis-data.co.uk y Tennis My Life; los datos de Jeff Sackmann NO se usan: licencia no comercial)
 - Perfil avanzado: mano, altura, edad, puntos de ranking; rendimiento segun
   mano/altura/edad del rival; 1er set, set decisivo, tie-breaks, BO3/BO5;
   desgaste (minutos jugados en los 7/14 dias previos).

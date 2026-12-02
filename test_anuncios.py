@@ -13,19 +13,34 @@ def test_por_defecto_es_simulacion(monkeypatch):
     assert "anuncio de prueba" in anuncios.creativo_html(cfg)
 
 
-def test_demo_de_apuestas_lleva_aviso_18_y_se_puede_fijar(monkeypatch):
-    monkeypatch.setattr(anuncios.st, "secrets", _Secrets(ANUNCIOS={"superior": {"demo": "apuestas"}}))
+def test_no_hay_demo_de_apuestas():
+    assert "apuestas" not in anuncios.DEMOS
+    vueltas = {anuncios.demo_actual(t * anuncios._SEG_ROTACION) for t in range(8)}
+    assert vueltas == {"tienda", "streaming"}
+    # fijar «apuestas» en los secretos ya no muestra una casa de apuestas ficticia
+    html = anuncios.creativo_html({"modo": "simulacion", "demo": "apuestas"})
+    assert "apuesta" not in html.lower()
+
+
+def test_anuncio_de_apuestas_exige_licencia_y_aviso(monkeypatch):
+    base = {"modo": "propio", "titulo": "Casa X", "url": "https://x.cl", "categoria": "apuestas"}
+    monkeypatch.setattr(anuncios.st, "secrets", _Secrets(ANUNCIOS={"superior": base}))
+    assert anuncios.configuracion()["modo"] == "simulacion"           # sin autorización no se publica
+    monkeypatch.setattr(anuncios.st, "secrets",
+                        _Secrets(ANUNCIOS={"superior": {**base, "licencia": "Autorización N° 123"}}))
     html = anuncios.creativo_html(anuncios.configuracion())
-    assert "is-apuestas" in html and "+18" in html and "Juega con responsabilidad" in html
-    assert "Marca ficticia" not in html and 'class="sl-ad-prueba">anuncio de prueba' in html
-    assert 'aria-label="2bet"' in html
-    for clave in ("tienda", "streaming"):
-        assert "+18" not in anuncios.creativo_html({"modo": "simulacion", "demo": clave})
+    assert 'href="https://x.cl"' in html and "+18" in html and "Juega con responsabilidad" in html
+    assert "Autorización N° 123" in html
 
 
-def test_rotacion_da_mas_vueltas_a_la_casa_de_apuestas():
-    vueltas = [anuncios.demo_actual(t * anuncios._SEG_ROTACION) for t in range(8)]
-    assert vueltas.count("apuestas") == 4 and {"tienda", "streaming"} <= set(vueltas)
+def test_simulacion_solo_la_ve_el_administrador(monkeypatch):
+    llamadas = []
+    monkeypatch.setattr(anuncios.st, "secrets", _Secrets())
+    monkeypatch.setattr(anuncios, "_sin_anuncios", lambda: False)
+    monkeypatch.setattr(anuncios.st, "markdown", lambda *a, **k: llamadas.append(a))
+    monkeypatch.setattr(anuncios, "_es_admin", lambda: False)
+    anuncios.banner_superior()
+    assert llamadas == []
 
 
 def test_desactivado_y_propio(monkeypatch):

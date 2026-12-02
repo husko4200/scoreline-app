@@ -188,7 +188,12 @@ def _procesar(url: str) -> None:
 
 
 def cabezas(urls: list[str]) -> tuple[dict[str, str], int]:
-    """({url: data-URI PNG} de las listas, cuántas siguen en proceso). Encola las que faltan; nunca bloquea."""
+    """({url: data-URI PNG} de las listas, cuántas siguen en proceso). Encola las que faltan; nunca bloquea.
+    Sin licencia de fotos (fotos_espn.activas, apagado por defecto) no recorta nada: un busto sin fondo es una obra
+    derivada de la foto (y una foto CC BY-SA de Commons obligaría a publicar el recorte con la misma licencia)."""
+    import fotos_espn
+    if not fotos_espn.activas():
+        return {}, 0
     listas, pendientes = {}, 0
     for u in dict.fromkeys(x for x in urls if x):
         ruta = _ruta(u)

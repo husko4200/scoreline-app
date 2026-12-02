@@ -36,6 +36,9 @@ st.set_page_config(
     initial_sidebar_state="auto",  # abierto en escritorio, cerrado en móvil (el script de abajo lo abre en escritorio)
 )
 
+import fotos_espn  # noqa: E402
+fotos_espn.filtrar()   # antes de dibujar nada: sin licencia, las fotos de ESPN no salen del servidor (derechos de autor e imagen)
+
 import streamlit.components.v1 as _comp  # noqa: E402
 
 import alertas  # noqa: E402
@@ -63,6 +66,7 @@ import movimiento  # noqa: E402
 import nba_equipos  # noqa: E402
 import nba_hoy  # noqa: E402
 import opiniones_pagina  # noqa: E402
+import legal  # noqa: E402
 import sesiones  # noqa: E402
 import auth_google  # noqa: E402
 import nba_panel  # noqa: E402
@@ -92,6 +96,7 @@ CALENDARIO = "📅 Calendario"
 SIMULACIONES = "🧠 Simulaciones IA"   # antes era la vista «Próximos» de NBA en Estadísticas
 PLANTELES = "👥 Planteles"            # antes era la vista «Planteles» de NBA › Equipos (nba_equipos.py)
 OPINIONES = "💬 Opiniones"            # estrellas y comentarios de los usuarios registrados (opiniones_pagina.py)
+LEGAL = "📄 Privacidad y créditos"     # política de privacidad, aviso de no afiliación y fuentes (legal.py)
 DEPORTES = ["NBA", "Fútbol", "Tenis"]
 # «sl_deporte»: el último deporte elegido (en las pestañas de En vivo y Estadísticas, en las preferencias o al buscar).
 # Ya no hay selector en la barra superior; lo leen En vivo, Estadísticas, el Analizador, Favoritos y Calendario.
@@ -109,6 +114,7 @@ for _nombre, _desc in DESCRIPCIONES.items():
         SECCIONES[SIMULACIONES] = "Partidos NBA de hoy y mañana: pronóstico, simulación de jugadores y rotaciones."
         SECCIONES[PLANTELES] = "Los 30 equipos de la NBA y el plantel actual de cada uno."
         SECCIONES[OPINIONES] = "Puntuaciones y comentarios de quienes usan ScoreLine."
+        SECCIONES[LEGAL] = "Qué datos guardamos, tus derechos y de dónde vienen los datos e imágenes."
     if _nombre == FUTBOL:
         SECCIONES[TENIS] = "Líneas ATP/WTA: games, tie-breaks, superficie y desgaste físico."
 
@@ -352,6 +358,7 @@ _ETIQUETAS_MENU = {
     SIMULACIONES: "Simulaciones IA",
     PLANTELES: "Planteles",
     OPINIONES: "Opiniones",
+    LEGAL: "Privacidad y créditos",
     NBA: "NBA",
     FUTBOL: "Fútbol",
     TENIS: "Tenis",
@@ -490,6 +497,8 @@ def _barra_superior(seccion_actual):
                 st.button("Ajustes", key="sl_top_ajustes", icon=":material/settings:", on_click=_pedir_preferencias,
                           use_container_width=True)
                 st.markdown(modo_tema.interruptor_html(), unsafe_allow_html=True)
+                st.button("Privacidad y créditos", key="sl_top_legal", icon=":material/policy:", on_click=_ir_a,
+                          args=(LEGAL,), use_container_width=True)
     sin = st.session_state.pop("_sl_busqueda_sin", None)
     if sin:
         st.toast(f"No encontramos «{sin}» entre los equipos y jugadores NBA ni en los partidos de hoy.")
@@ -549,11 +558,13 @@ if bienvenida.debe_mostrarse():
 
 # Si quedó guardada una sección que ya no existe, se vuelve al inicio.
 _MAP_QUERY = {"inicio": INICIO, "vivo": VIVO, "analizador": RACHAS, "rachas": RACHAS,
-              "favoritos": FAVORITOS, "calendario": CALENDARIO, "simulaciones": SIMULACIONES, "planteles": PLANTELES, "opiniones": OPINIONES, "nba": NBA, "futbol": FUTBOL, "tenis": TENIS, "diag": DIAGNOSTICO}
+              "favoritos": FAVORITOS, "calendario": CALENDARIO, "simulaciones": SIMULACIONES, "planteles": PLANTELES, "opiniones": OPINIONES, "privacidad": LEGAL, "terminos": LEGAL, "nba": NBA, "futbol": FUTBOL, "tenis": TENIS, "diag": DIAGNOSTICO}
 _q_sec = str(st.query_params.get("sec", "") or "").lower()
 _q_partido = str(st.query_params.get("partido", "") or "").strip()
 if _q_sec in _MAP_QUERY:
     st.session_state["seccion"] = _MAP_QUERY[_q_sec]
+    if _q_sec in ("terminos", "privacidad"):   # enlaces del registro: abren la página legal en esa pestaña
+        st.session_state["lg_vista"] = "Términos" if _q_sec == "terminos" else "Privacidad"
 if _q_partido:
     st.session_state["_abrir_partido_id"] = _q_partido
 if _q_sec or _q_partido:
@@ -569,6 +580,7 @@ else:
     _mostrar_carga(st.session_state["seccion"],
                    f"Cargando {_ETIQUETAS_MENU.get(st.session_state['seccion'], 'ScoreLine')}…")
 modo_tema.instalar(preferencias.tema())   # al principio: oscuro por defecto, o el modo de la cuenta / del navegador
+fotos_espn.instalar()   # sin licencia (FOTOS_JUGADORES ≠ «si»): respaldo en el navegador que cambia fotos de ESPN por silueta
 _marca_sidebar()
 
 # Navegación por botones nativos (sin radio circle). Los iconos SVG se montan con ScoreLineIcons.
@@ -626,14 +638,16 @@ if auth.es_admin():
                       on_click=_ir_a, args=(DIAGNOSTICO,))
 st.sidebar.markdown(
     '<div class="sl-sb-foot">'
-    '<span>Datos de ESPN, football-data.co.uk y tennis-data.co.uk</span>'
+    '<span>Datos de ESPN, football-data.co.uk, tennis-data.co.uk y otras fuentes. '
+    'ScoreLine no está afiliado a la NBA, ESPN ni DraftKings.</span>'
     '</div>',
     unsafe_allow_html=True,
 )
+st.sidebar.button("Privacidad y créditos", key="sb_legal", type="tertiary", on_click=_ir_a, args=(LEGAL,))
 
 # Tenis usa los colores de Fútbol (verde), porque diseno.py y efectos.py solo conocen las secciones de secciones.py.
 estilo = FUTBOL if seccion == TENIS else NBA if seccion in (SIMULACIONES, PLANTELES) else (
-    INICIO if seccion in (ANALIZADOR, RACHAS, FAVORITOS, CALENDARIO, OPINIONES) else seccion)
+    INICIO if seccion in (ANALIZADOR, RACHAS, FAVORITOS, CALENDARIO, OPINIONES, LEGAL) else seccion)
 diseno.aplicar_estilos(list(DESCRIPCIONES).index(estilo))
 estilos.cargar("deporte")  # capa global «app deportiva» (css/deporte.css o la copia incluida en estilos.py)
 efectos.aplicar(estilo)  # colores por deporte + animaciones
@@ -849,6 +863,7 @@ PAGINAS = {
     SIMULACIONES: pagina_simulaciones,
     PLANTELES: pagina_planteles,
     OPINIONES: opiniones_pagina.render,
+    LEGAL: legal.render,
     NBA: nba_panel.render,
     FUTBOL: football.render,
     TENIS: tennis_lineas.render,
@@ -891,5 +906,6 @@ with st.container(key=f"sl_pg_{_pg_slug}"):
     finally:   # la página ya se dibujó (o se cortó con st.rerun/st.stop/un error): fuera la pantalla de carga
         _fin_carga(seccion)
 
-st.markdown('<p class="sl-pie">+18 · Juega con responsabilidad · La frecuencia es histórica, no una predicción</p>',
-            unsafe_allow_html=True)
+st.markdown('<p class="sl-pie">+18 · Juega con responsabilidad · La frecuencia es histórica, no una predicción<br>'
+            'ScoreLine no está afiliado a la NBA, ESPN, DraftKings ni a ninguna liga o club; las marcas y logos son de sus '
+            'dueños.</p>', unsafe_allow_html=True)
