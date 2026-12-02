@@ -68,14 +68,33 @@ MUESTRA = ("Esta noche, Celtics contra Lakers. Y ojo con esto: Boston gana siete
            "y el total se fue por encima en cuatro de cinco. ¿Tú qué ves?")
 
 
+def _buscar(sec, nombre, prof=0):
+    """Busca `nombre` en los secrets y, si no está arriba, dentro de sus secciones ([auth], [auth.google]…): en TOML, una
+    clave pegada al final queda dentro de la última sección, y es el error más común al configurar."""
+    try:
+        if nombre in sec and not hasattr(sec[nombre], "keys"):
+            return str(sec[nombre]).strip()
+        if prof < 3:
+            for k in list(sec.keys()):
+                sub = sec[k]
+                if hasattr(sub, "keys"):
+                    v = _buscar(sub, nombre, prof + 1)
+                    if v:
+                        return v
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
 def _clave(*nombres) -> str:
-    """Primer valor no vacío entre los secrets de Streamlit y las variables de entorno."""
+    """Primer valor no vacío entre los secrets de Streamlit (en cualquier sección) y las variables de entorno.
+    Se limpian comillas y espacios sobrantes, que suelen colarse al copiar la clave."""
     for n in nombres:
         try:
             import streamlit as st
-            k = st.secrets.get(n, "")
+            k = _buscar(st.secrets, n)
             if k:
-                return str(k).strip()
+                return k.strip().strip('"').strip("'").strip()
         except Exception:  # noqa: BLE001
             pass
         if os.environ.get(n):

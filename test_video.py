@@ -135,3 +135,13 @@ def test_camara_y_latigazo_mantienen_el_tamano():
         for d in range(4):
             assert FX.latigazo(a, b, k, d).size == a.size
     assert FX.latigazo(a, b, 1.0, 0).getpixel((50, 90))[2] > 150       # al terminar se ve la escena nueva
+
+
+def test_la_clave_se_encuentra_aunque_quede_dentro_de_una_seccion(monkeypatch):
+    import streamlit as st
+    falsos = {"FIREBASE_CREDENTIALS": "{...}", "auth": {"redirect_uri": "x", "google": {"client_id": "y",
+                                                                                         "GEMINI_API_KEY": " 'AIza-123' "}}}
+    monkeypatch.setattr(st, "secrets", falsos)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    assert voz.clave_gemini() == "AIza-123"
+    assert voz.clave_openai() == ""
