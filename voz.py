@@ -331,18 +331,31 @@ def _gemini(texto, ruta, vid):
     import requests
     clave = clave_gemini()
     modelo = _modelo_gemini(clave)
-    r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent",
-                      headers={"x-goog-api-key": clave, "Content-Type": "application/json"},
-                      json={"contents": [{"parts": [{"text": f"{ESTILO}\n\nDi exactamente esto:\n{texto}"}]}],
-                            "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {
-                                "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": vid}}}}},
-                      timeout=180)
+    for intento in range(2):      # el plan gratuito limita las llamadas por minuto (429): se espera y se reintenta una vez
+        r = _gemini_post(requests, modelo, clave, texto, vid)
+        if r.status_code != 429 or intento:
+            break
+        m = re.search(r'"retryDelay":\s*"(\d+)', r.text)
+        import time
+        time.sleep(min(40, int(m.group(1)) + 1 if m else 20))
     if r.status_code != 200:
         raise RuntimeError(f"Gemini ({modelo}) respondió {r.status_code}: {r.text[:160]}")
     parte = r.json()["candidates"][0]["content"]["parts"][0]["inlineData"]
     rate = int((re.search(r"rate=(\d+)", parte.get("mimeType", "")) or [0, 24000])[1])
     _a_mp3(_pcm_a_wav(base64.b64decode(parte["data"]), rate), ruta)
     return estimar_palabras(ruta, texto)
+
+
+def _gemini_post(requests, modelo, clave, texto, vid):
+    return requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent",
+                      headers={"x-goog-api-key": clave, "Content-Type": "application/json"},
+                      # Formato de «notas de dirección»: el modelo toma el estilo de las notas y lee SOLO lo que va bajo
+                      # TRANSCRIPT. (Con «Di esto: …» o una instrucción suelta, la leía en voz alta; probado con la API.)
+                      json={"contents": [{"parts": [{"text": f"# AUDIO PROFILE: Locutor deportivo de TikTok\n"
+                                                             f"## DIRECTOR'S NOTES\n{ESTILO}\n#### TRANSCRIPT\n{texto}"}]}],
+                            "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {
+                                "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": vid}}}}},
+                      timeout=180)
 
 
 def _openai(texto, ruta, vid):
