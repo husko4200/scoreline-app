@@ -38,8 +38,9 @@ _CARGADO = {"ok": False}
 _CLAVES = {
     "futbol": ("footballer", "soccer", "football", "goalkeeper", "defender", "midfielder", "forward", "striker", "winger"),
     "tenis": ("tennis",),
+    "nba": ("basketball",),
 }
-_DESAMBIG = {"futbol": "footballer", "tenis": "tennis"}
+_DESAMBIG = {"futbol": "footballer", "tenis": "tennis", "nba": "basketball player"}
 
 
 def _sin_tildes(txt: str) -> str:
@@ -198,7 +199,7 @@ def _guardar_disco() -> None:
 
 
 def fotos(nombres: list[str], deporte: str) -> dict[str, str]:
-    """{nombre: url} de los que tienen foto. deporte: "futbol" o "tenis". Nunca lanza excepciones."""
+    """{nombre: url} de los que tienen foto. deporte: "futbol", "tenis" o "nba". Nunca lanza excepciones."""
     if deporte not in _CLAVES:
         return {}
     ahora = time.time()
@@ -236,6 +237,13 @@ def fotos(nombres: list[str], deporte: str) -> dict[str, str]:
     with _LOCK:
         return {n: _MEM[f"{deporte}|{n}"]["url"] for n in nombres
                 if n and _MEM.get(f"{deporte}|{n}", {}).get("url") and _MEM[f"{deporte}|{n}"].get("credito")}
+
+
+def credito(nombre: str, deporte: str) -> dict | None:
+    """Autor y licencia de la foto de un jugador (la que devolvió fotos()), o None."""
+    with _LOCK:
+        c = _MEM.get(f"{deporte}|{nombre}") or {}
+    return c.get("credito") if c.get("url") else None
 
 
 def creditos() -> list[dict]:

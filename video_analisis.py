@@ -1109,6 +1109,71 @@ def _foto_jugador(pid):
     return _bajar_logo(f"https://a.espncdn.com/i/headshots/nba/players/full/{pid}.png") if pid else None
 
 
+def _bajar_commons(url):
+    """Descarga una foto de Wikimedia (piden un User-Agent propio). Primero en 720 px; si no existe, la miniatura."""
+    import requests
+    from fotos_jugadores import _HDRS
+    for u in (re.sub(r"/\d+px-", "/720px-", url), url):
+        try:
+            r = requests.get(u, headers=_HDRS, timeout=12)
+            if r.status_code == 200 and len(r.content) > 2000:
+                return r.content
+        except Exception:  # noqa: BLE001
+            continue
+    return None
+
+
+if st is not None:
+    _bajar_commons = st.cache_data(ttl=7 * 86400, show_spinner=False, max_entries=200)(_bajar_commons)
+
+
+def foto_tarjeta(datos, color, credito=""):
+    """Convierte una foto rectangular en una tarjeta vertical con esquinas redondeadas, borde del color del equipo, degradado
+    abajo y el crédito que pide la licencia (autor · licencia). Sale en PNG con transparencia: el video la trata como un
+    recorte, igual que las fotos de jugador sin fondo."""
+    try:
+        im = Image.open(io.BytesIO(datos)).convert("RGB")
+    except Exception:  # noqa: BLE001
+        return None
+    W, H = 600, 760
+    esc = max(W / im.width, H / im.height)
+    im = im.resize((max(W, int(im.width * esc + 0.5)), max(H, int(im.height * esc + 0.5))), Image.LANCZOS)
+    x0 = (im.width - W) // 2
+    y0 = int(max(0, im.height - H) * 0.12)                  # las caras suelen estar arriba: se recorta casi desde el borde
+    foto = im.crop((x0, y0, x0 + W, y0 + H)).convert("RGBA")
+    grad = Image.linear_gradient("L").resize((W, H)).point(lambda v: int(max(0, v - 150) * 2.0))
+    foto.paste(Image.new("RGBA", (W, H), (6, 8, 22, 255)), (0, 0), grad)
+    col = tuple(_vivo(_hex(color)) if not isinstance(color, tuple) else color)
+    borde = 12
+    out = Image.new("RGBA", (W + 2 * borde, H + 2 * borde), (0, 0, 0, 0))
+    ImageDraw.Draw(out).rounded_rectangle([0, 0, out.width - 1, out.height - 1], 46, fill=col + (255,))
+    m = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(m).rounded_rectangle([0, 0, W - 1, H - 1], 36, fill=255)
+    out.paste(foto, (borde, borde), m)
+    if credito:
+        f = _f(400, 19)
+        txt = credito if f.getlength(credito) <= W - 40 else credito[:60].rsplit(" ", 1)[0] + "…"
+        ImageDraw.Draw(out).text((borde + 22, borde + H - 34), txt, font=f, fill=(225, 228, 240, 230))
+    buf = io.BytesIO()
+    out.save(buf, "PNG")
+    return buf.getvalue()
+
+
+def _foto_libre(nombre, color):
+    """Tarjeta PNG con la foto libre (Wikimedia Commons) del jugador y su crédito, o None si no hay foto libre."""
+    try:
+        import fotos_jugadores as FJ
+        url = FJ.fotos([nombre], "nba").get(nombre)
+        if not url:
+            return None
+        datos = _bajar_commons(url)
+        cr = FJ.credito(nombre, "nba") or {}
+        txt = f"Foto: {cr.get('autor', '')} · {cr.get('licencia', '')}".strip(" ·")
+        return foto_tarjeta(datos, color, txt) if datos else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _hay_analisis_auto():
     import importlib.util
     return importlib.util.find_spec("analisis_auto") is not None
@@ -1304,8 +1369,46 @@ def render():
         cierre = st.text_input("Frase de cierre", key="vid_cierre", placeholder="Ej.: Mi lectura: tiene respaldo. ¿Tú qué ves?",
                                help="Lo último que se dice. Vacío = «¿X o Y? Comenta.».")
         auto = st.session_state.get("vid_jug_auto") or []
-        if not auto:
-            st.caption("Pulsa 🧠 Analizar el partido: se añaden solas la figura de cada equipo y las bajas clave, con su foto.")
+        fotos_on = st.toggle("📸 Fotos reales de los jugadores (Wikimedia Commons)", False, key="vid_fotos",
+                             help="Fotos con licencia libre, con el autor y la licencia escritos sobre cada foto, como "
+                                  "exige la licencia. Ojo: la licencia cubre la foto, no la imagen de la persona; en un "
+                                  "video promocional, usar la cara de un jugador sin su permiso puede afectar su derecho "
+                                  "a la propia imagen. Apagado, cada jugador sale como tarjeta con sus iniciales.")
+        if not auto and vis in por_nombre and loc in por_nombre:
+            st.markdown("**Jugadores que salen en el video**")
+            plantel = {eq: _jugadores_lista(por_nombre[eq]["id"]) for eq in (vis, loc)}
+            ninguno_j = "— Nadie —"
+
+            def _etq(j):
+                return j["nombre"] + (f" · {j['ppg']:.1f} pts" if j.get("ppg") else "")
+            f1, f2 = st.columns(2)
+            for col_ui, eq, lado in ((f1, vis, "v"), (f2, loc, "l")):
+                ops = {_etq(j): j for j in plantel[eq]}
+                sel = col_ui.selectbox(f"⭐ Figura de {eq}", [ninguno_j] + list(ops), index=1 if ops else 0,
+                                       key=f"vid_fig_{lado}_{zlib.crc32(eq.encode())}")
+                if sel != ninguno_j:
+                    j = ops[sel]
+                    auto_m = {"nombre": j["nombre"], "id": j["id"], "ppg": j.get("ppg"), "rol": "figura", "lado": lado,
+                              "equipo": eq.split()[-1] if not eq.endswith("Trail Blazers") else "Trail Blazers"}
+                    jugadores.append(auto_m)
+            ops_b = {f"{_etq(j)} ({eq.split()[-1]})": (j, eq, lado) for eq, lado in ((vis, "v"), (loc, "l")) for j in plantel[eq]}
+            bajas = st.multiselect("🚑 Bajas importantes (no juegan)", list(ops_b), max_selections=2,
+                                   key=f"vid_bajas_{zlib.crc32((vis + loc).encode())}",
+                                   help="Salen con su foto en blanco y negro y un sello de «FUERA». Confírmalas antes de publicar.")
+            for b in bajas:
+                j, eq, lado = ops_b[b]
+                jugadores.append({"nombre": j["nombre"], "id": j["id"], "ppg": j.get("ppg"), "rol": "baja", "fuera": True,
+                                  "lado": lado, "equipo": eq.split()[-1]})
+            if fotos_on and jugadores:
+                with st.spinner("Buscando fotos con licencia libre…"):
+                    for j in jugadores:
+                        col_eq = por_nombre[vis if j["lado"] == "v" else loc].get("color")
+                        j["foto"] = _foto_libre(j["nombre"], col_eq)
+                sin = [j["nombre"] for j in jugadores if not j.get("foto")]
+                if sin:
+                    st.caption("Sin foto libre (salen con iniciales): " + ", ".join(sin))
+        elif not auto:
+            st.caption("Elige visita y local para escoger la figura de cada equipo y las bajas.")
         for i, j in enumerate(auto):
             etiqueta = (f"{'🚑 Baja' if j['rol'] == 'baja' else '⭐ Figura'} · {j['nombre']} ({j['equipo']}"
                         + (f", {j['ppg']:g} pts)" if j.get("ppg") else ")"))
