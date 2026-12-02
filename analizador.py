@@ -13,6 +13,7 @@ from html import escape as _esc
 import streamlit as st
 
 import ficha_equipos as fe
+import planes
 
 VENTANAS = [5, 10, 15, 20, 25]
 MERCADO_GRATIS = "Puntos del equipo"
@@ -447,7 +448,7 @@ def _consulta(prefijo, equipos, por_id, es_pro, etiqueta=""):
         st.session_state[f"{prefijo}_eq"] = _rival_hoy(a_id) or next(i for i in ids if i != a_id)
     tid = col_eq.selectbox("Equipo", ids, key=f"{prefijo}_eq", format_func=lambda i: por_id[i]["nombre"])
     nombre_m = col_m.selectbox("Mercado", opciones, key=f"{prefijo}_merc",
-                               help=None if es_pro else "Con Pro: hándicap, totales, cuartos, rebotes, triples y más.")
+                               help=None if es_pro or not planes.promocionar() else "Con Pro: hándicap, totales, cuartos, rebotes, triples y más.")
     mercado = dict(mercados)[nombre_m]
     mas = True
     if mercado.tipo == "over":
@@ -477,7 +478,7 @@ def _consulta_jugador(prefijo, jugadores, por_id, es_pro, etiqueta=""):
     pid = col_eq.selectbox("Jugador", ids, key=f"{prefijo}_jug",
                            format_func=lambda i: f'{por_id[i]["nombre"]} · {por_id[i].get("equipo", "")}')
     nombre_m = col_m.selectbox("Mercado", opciones, key=f"{prefijo}_merc_j",
-                               help=None if es_pro else "Con Pro: rebotes, asistencias, triples, combinadas y más.")
+                               help=None if es_pro or not planes.promocionar() else "Con Pro: rebotes, asistencias, triples, combinadas y más.")
     dirc = col_d.segmented_control("Apuesta", ["Más de", "Menos de"], default="Más de", key=f"{prefijo}_dir_j")
     j = por_id[pid]
     ent = {"id": pid, "nombre": j["nombre"], "abbr": j.get("equipo", ""), "sub": j.get("equipo", ""),
@@ -505,7 +506,7 @@ def _consulta_futbol(prefijo, t, equipos, es_pro, etiqueta="", col_liga=None):
             st.session_state[clave] = next((i for i in ids if i != a_id), ids[0])
     tid = col_eq.selectbox("Equipo", ids, key=clave, format_func=lambda i: por_id[i]["nombre"])
     nombre_m = col_m.selectbox("Mercado", opciones, key=f"{prefijo}_merc_f", format_func=_nombre_mercado,
-                               help=None if es_pro else "Con Pro: ambos anotan, resultado, tiempos, córners, tarjetas y más.")
+                               help=None if es_pro or not planes.promocionar() else "Con Pro: ambos anotan, resultado, tiempos, córners, tarjetas y más.")
     mercado = fl.MERCADOS[nombre_m]
     mas = True
     if mercado.tipo == "over":
@@ -640,9 +641,12 @@ def render():
             a = _consulta("az_a", equipos, por_id, es_pro, "A" if comparar else "")
             b = _consulta("az_b", equipos, por_id, es_pro, "B") if comparar else None
         c_n, c_f, c_casa = st.columns([4, 1.1, 2.4], vertical_alignment="bottom")
-        ventana = c_n.segmented_control("Últimos partidos", VENTANAS, default=5, key="az_n",
+        # Sin promoción del Pro, el usuario gratis solo ve la ventana que tiene (5), sin opciones «10 Pro», «15 Pro»…
+        ventanas = VENTANAS if (es_pro or planes.promocionar()) else [v for v in VENTANAS if v == 5]
+        ventana = c_n.segmented_control("Últimos partidos", ventanas, default=5, key="az_n",
                                         format_func=lambda v: f"{v}" if (es_pro or v == 5) else f"{v} Pro",
-                                        help=None if es_pro else "Las ventanas de 10 a 25 partidos son parte de Pro.") or 5
+                                        help=None if es_pro or not planes.promocionar() else
+                                        "Las ventanas de 10 a 25 partidos son parte de Pro.") or 5
         if not es_pro and ventana != 5:
             st.session_state["az_pide_pro"] = True
             ventana = 5
@@ -720,7 +724,7 @@ def render():
                     f'<div><span>Mínimo / máximo</span><b>{coma(min(calc["vals"]) if calc["vals"] else None)} / {coma(max(calc["vals"]) if calc["vals"] else None)}</b></div>'
                     '</div>', unsafe_allow_html=True)
         with der:
-            if not es_pro:
+            if not es_pro and planes.promocionar():
                 st.markdown('<div class="az-pro"><b>Mira 10, 15, 20 o 25 partidos</b>'
                             '<p>Con 5 partidos un solo resultado cambia el porcentaje en 20 puntos. '
                             'Pro abre todas las ventanas y todos los mercados.</p></div>', unsafe_allow_html=True)

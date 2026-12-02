@@ -691,7 +691,8 @@ def tarjeta_html(regs_hoy: list[dict], por_id: dict, res: dict, es_pro: bool) ->
     orden = {"in": 0, "pre": 1}
     regs = sorted(regs_hoy, key=lambda r: (orden.get((por_id.get(r["id"]) or {}).get("state"), 2), r.get("fecha", "")))
     if not es_pro:   # gratis: 3 visibles y 3 de muestra bloqueadas (el botón dice cuántas más hay)
-        regs = regs[:GRATIS_VISIBLES * 2]
+        # sin promoción del Pro: solo las visibles, sin filas bloqueadas
+        regs = regs[:GRATIS_VISIBLES * (2 if planes.promocionar() else 1)]
     filas = "".join(fila_html(r, por_id.get(r["id"]), not es_pro and i >= GRATIS_VISIBLES) for i, r in enumerate(regs))
     if not filas:
         filas = '<div class="spr-empty">Aún no hay líneas publicadas para los partidos de hoy.</div>'
@@ -730,7 +731,7 @@ def render(partidos: list[dict]) -> None:
     es_pro = planes.es_pro()
     st.markdown(tarjeta_html(regs_hoy, por_id, resumen(registros, hoy), es_pro), unsafe_allow_html=True)
     ocultos = len(regs_hoy) - GRATIS_VISIBLES
-    if not es_pro and ocultos > 0:
+    if not es_pro and ocultos > 0 and planes.promocionar():
         if st.button(f"Ver los {ocultos} pronósticos restantes", key="btn_prono_pro", use_container_width=True):
             st.session_state["_abrir_modal_pro"] = ("Todos los pronósticos de ScoreLine, con su probabilidad y "
                                                     "seguimiento en vivo, son parte del plan Pro.")

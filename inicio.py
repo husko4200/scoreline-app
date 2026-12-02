@@ -938,6 +938,8 @@ def _render_tarjetas_partido(lista, prefijo_key):
                         f'</div>'
                         f'</div>'
                     )
+                elif not planes.promocionar():
+                    prob_html = ""   # sin promoción del Pro: no se muestra la barra bloqueada
                 else:
                     prob_html = (
                         '<div class="sl-prob-wrap" style="position:relative;" title="Prob. de victoria solo con Acceso Pro">'

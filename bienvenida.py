@@ -434,9 +434,9 @@ def _ceja_html(partidos) -> str:
 
 
 _FEATS = [
-    ("svg:icono_en_vivo.svg", "En vivo, al instante", "Marcadores y estadísticas de NBA, fútbol y tenis mientras se juegan."),
+    ("svg:icono_en_vivo.svg", "En vivo", "Marcadores y estadísticas de NBA, fútbol y tenis mientras se juegan."),
     ("svg:icono_rachas.svg", "Rachas que importan", "Quién llega encendido: 30+ puntos seguidos, invictos y victorias en fila."),
-    ("svg:icono_pronosticos.svg", "Pronósticos con %", "Probabilidad de cada resultado, cuota justa y aciertos que puedes revisar."),
+    ("svg:icono_pronosticos.svg", "Pronósticos con %", "Probabilidad estimada de cada resultado, cuota justa y aciertos y fallos que puedes revisar."),
     ("img:robot_ai_icono.png", "ScoreLine AI", "Pregunta por un equipo o jugador y recibe un análisis en segundos."),
 ]
 _ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
@@ -618,7 +618,8 @@ def _form_registro():
         c3, c4 = st.columns(2)
         tel = c3.text_input("Teléfono", placeholder="Teléfono (+56 9…)", key="bv_tel", label_visibility=oculto)
         pwd = c4.text_input("Contraseña", type="password", placeholder="Contraseña", key="bv_pwd", label_visibility=oculto)
-        terminos = st.checkbox("Acepto los Términos y Condiciones y la Política de Privacidad", key="bv_terminos")
+        terminos = st.checkbox("Acepto los [Términos y Condiciones](?sec=terminos) y la "
+                               "[Política de Privacidad](?sec=privacidad)", key="bv_terminos")
         mayor = st.checkbox("Confirmo que soy mayor de 18 años", key="bv_mayor")
         novedades = st.checkbox("Quiero recibir novedades y promociones (opcional)", key="bv_novedades")
         if st.form_submit_button("Crear cuenta gratis", type="primary", use_container_width=True):

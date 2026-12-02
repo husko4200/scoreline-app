@@ -50,7 +50,7 @@ def ordenar(lista: list[dict], menos: bool) -> list[dict]:
 
 
 def cerrar_apuesta(ap: dict, hits: int, total: int, p_mercado: float | None) -> dict:
-    """Completa la apuesta con la probabilidad ScoreLine, el valor esperado y la cuota mínima rentable."""
+    """Completa la apuesta con la probabilidad ScoreLine, el valor esperado y la cuota mínima con valor a favor."""
     p = af.probabilidad(hits, total, p_mercado)
     ap.update(prob=p, hits=hits, n=total, minima=1 / p if p > 0 else None)
     if ap.get("cuota"):
@@ -80,7 +80,7 @@ def bloque_apuesta(ap: dict, nota_base: str = "") -> str:
     if ap.get("cuota"):
         ve = ap["ve"]
         cls = {"rentable": "ok", "ajustada": "eq", "no": "no"}[ap["veredicto"]]
-        txt = {"rentable": "Rentable", "ajustada": "Cuota justa", "no": "No rentable"}[ap["veredicto"]]
+        txt = {"rentable": "Valor a favor", "ajustada": "Cuota justa", "no": "Sin valor"}[ap["veredicto"]]
         cuota = (f'<div class="af-odd"><small>{_esc(ap["casa"])}</small><b>{cuota_txt(ap["cuota"])}</b></div>'
                  f'<div class="af-kpi"><small>Prob. ScoreLine</small><b>{round(100 * ap["prob"])}%</b></div>'
                  f'<div class="af-kpi"><small>Valor esperado</small><b>{"+" if ve >= 0 else ""}{round(100 * ve)}%</b></div>'
@@ -88,7 +88,7 @@ def bloque_apuesta(ap: dict, nota_base: str = "") -> str:
     else:
         cuota = (f'<div class="af-odd is-sin"><small>Cuota</small><b>sin publicar</b></div>'
                  f'<div class="af-kpi"><small>Prob. ScoreLine</small><b>{round(100 * ap["prob"])}%</b></div>'
-                 f'<div class="af-kpi"><small>Rentable desde</small><b>{cuota_txt(ap["minima"])}</b></div>'
+                 f'<div class="af-kpi"><small>Con valor desde</small><b>{cuota_txt(ap["minima"])}</b></div>'
                  '<div class="af-ver is-eq">Compara la cuota</div>')
     base = f'{ap["hits"]} de {ap["n"]} partidos recientes' + (f" {nota_base}" if nota_base else "")
     nota = f'<div class="af-nota">{_esc(ap["nota"])}</div>' if ap.get("nota") else ""

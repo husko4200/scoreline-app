@@ -16,7 +16,7 @@ Pro y administradores nunca lo ven. Se configura en `.streamlit/secrets.toml`:
     url = "https://..."
     imagen = "https://.../logo.png"   # opcional, cuadrada
 
-El botón «Quitar anuncios» abre el modal de ScoreLine Pro.
+El botón «Quitar anuncios» abre el modal de ScoreLine Pro. Hoy todo está apagado: ver PUBLICIDAD_ACTIVA.
 
 Resguardos legales:
   · La simulación usa marcas ficticias: solo la ven los administradores (vista previa del espacio), nunca un usuario.
@@ -32,6 +32,10 @@ from html import escape as _esc
 
 import streamlit as st
 
+# Sin publicidad: ScoreLine es gratis y no tiene fines de lucro. Con anuncios pagados el sitio pasaría a ser comercial
+# (uso comercial de los datos de ESPN, SII, etc.). Ni la franja superior ni los anuncios de auth.py se dibujan mientras
+# esto sea False, aunque los secretos digan lo contrario.
+PUBLICIDAD_ACTIVA = False
 _DEFAULT = {"activo": True, "modo": "simulacion"}
 _CLAVES = ("activo", "modo", "demo", "anunciante", "titulo", "descripcion", "cta", "url", "imagen", "categoria", "licencia")
 AVISO_APUESTAS = "+18 · Juega con responsabilidad"
@@ -198,7 +202,7 @@ def _quitar_anuncios() -> None:
 
 def banner_superior() -> None:
     """Dibuja la franja publicitaria superior si corresponde (plan gratis y espacio activo)."""
-    if _sin_anuncios():
+    if not PUBLICIDAD_ACTIVA or _sin_anuncios():
         return
     cfg = configuracion()
     if not cfg:

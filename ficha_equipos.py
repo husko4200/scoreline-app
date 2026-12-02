@@ -1964,6 +1964,8 @@ def render():
         otras_ventanas = [f"Últimos {v}" for v in (10, 15, 20, 25)] + (["⚔️ Enfrentamientos directos"] if idb else [])
 
         def _chips_blur(items):
+            if not planes.promocionar():
+                return ""   # sin promoción del Pro: el usuario gratis solo ve lo que tiene, sin candados
             return "".join(
                 f'<span class="sl-chip-blur-wrap" title="Disponible en ScoreLine Pro">'
                 f'<span class="sl-chip-lock-ico">🔒</span>'
@@ -1982,7 +1984,7 @@ def render():
             '</div>',
             unsafe_allow_html=True,
         )
-        if st.button("🔒 Desbloquear todos los mercados y ventanas con ScoreLine Pro",
+        if planes.promocionar() and st.button("🔒 Desbloquear todos los mercados y ventanas con ScoreLine Pro",
                      key="lock_fe_mercados", use_container_width=True):
             planes.modal_pro()
     h2h = ventana == "h2h"

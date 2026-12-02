@@ -41,10 +41,15 @@ def test_pagina_de_privacidad_y_creditos(monkeypatch):
 def test_terminos_y_condiciones(monkeypatch):
     monkeypatch.setattr(legal, "_config", lambda n: {"LEGAL_RESPONSABLE": "Axel V.", "LEGAL_CORREO": "hola@x.cl"}.get(n, ""))
     t = legal.terminos_html()
-    for clave in ("No es una casa de apuestas", "no son asesoría", "Mayores de 18", "9.990 CLP", "retracto",
-                  "3 bis", "Ley 19.496", "SERNAC", "Axel V.", "mailto:hola@x.cl", "inteligencia artificial",
-                  "operadores autorizados", legal.PLAZO_RETIRO):
+    for clave in ("No es una casa de apuestas", "no son asesoría", "Mayores de 18", "Servicio gratuito",
+                  "no vendemos planes", "acceso ampliado", "por invitación", "Sin publicidad", "Ley 19.496", "SERNAC",
+                  "Axel V.", "mailto:hola@x.cl", "inteligencia artificial", legal.PLAZO_RETIRO):
         assert clave in t, clave
+    assert "9.990" not in t and "retracto" not in t                    # sin venta no hay precio ni retracto
+    import planes
+    monkeypatch.setattr(planes, "PROMOCIONAR_PRO", True)
+    con_venta = legal.terminos_html()
+    assert "9.990 CLP" in con_venta and "retracto" in con_venta and "3 bis" in con_venta
     assert "Términos" in legal.VISTAS
 
 

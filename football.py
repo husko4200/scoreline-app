@@ -264,6 +264,15 @@ VISTAS = {
 GRUPOS = {grupo: list(vistas) for grupo, vistas in VISTAS.items()}
 
 
+def vistas_visibles(grupo: str) -> dict:
+    """Las vistas del grupo que ve esta persona: sin promoción del Pro, «Próximos» (solo Pro) no aparece para los demás."""
+    import planes
+    vistas = VISTAS[grupo]
+    if PROXIMOS in vistas and not planes.promocionar() and not planes.es_pro(planes.uid_actual()):
+        vistas = {k: v for k, v in vistas.items() if k != PROXIMOS}
+    return vistas
+
+
 def _temporadas_por_defecto():
     """La temporada en curso y la anterior (las europeas empiezan en agosto), solo si existen en TEMPORADAS."""
     hoy = pd.Timestamp.today()
@@ -397,17 +406,18 @@ def render():
         st.session_state[f"f_vista_{G_EQUIPOS}"] = LINEAS   # el grupo (Equipos) ya lo fijó app.py antes del menú
     # El grupo (Equipos o Jugadores) se elige en el submenú «Estadísticas» del menú lateral (app.py).
     grupo = G_JUGADORES if st.session_state.get(EST_GRUPO) == EST_JUGADORES else G_EQUIPOS
-    if st.session_state.get(f"f_vista_{grupo}") not in VISTAS[grupo]:   # p. ej. quedó guardada una vista que ya no existe
+    vistas = vistas_visibles(grupo)
+    if st.session_state.get(f"f_vista_{grupo}") not in vistas:   # p. ej. quedó guardada una vista que ya no existe
         st.session_state.pop(f"f_vista_{grupo}", None)
-    if len(VISTAS[grupo]) > 1:   # con una sola vista no hace falta el selector
-        nombre = st.radio("Vista", list(VISTAS[grupo]), horizontal=True, label_visibility="collapsed",
+    if len(vistas) > 1:   # con una sola vista no hace falta el selector
+        nombre = st.radio("Vista", list(vistas), horizontal=True, label_visibility="collapsed",
                           key=f"f_vista_{grupo}")
     else:
-        nombre = next(iter(VISTAS[grupo]))
+        nombre = next(iter(vistas))
     st.divider()
     if nombre == JUGADOR:   # el buscador de jugadores no usa la liga ni las temporadas
-        VISTAS[grupo][nombre](None)
+        vistas[nombre](None)
         return
     liga = _cargar_liga()
     if liga is not None:
-        VISTAS[grupo][nombre](liga)
+        vistas[nombre](liga)

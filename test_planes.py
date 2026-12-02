@@ -26,8 +26,20 @@ def test_usuario_pro_en_servidor(monkeypatch):
     assert planes.es_pro(uid) is True
 
 
+def test_sin_promocion_el_gratis_no_ve_el_pro(monkeypatch):
+    _setup_memoria(monkeypatch)
+    assert planes.PROMOCIONAR_PRO is False and planes.promocionar() is False   # ScoreLine no vende ni muestra el Pro
+    html = planes.html_bloque_pro("Línea recomendada", "LAL -6.5 · 68%", "EQU -3.5 · 55%", uid="gratis@test.com")
+    assert html == ""                                                          # ni candado ni dato real
+    llamadas = []
+    monkeypatch.setattr(planes, "_modal_pro", lambda *a: llamadas.append(a))
+    planes.modal_pro("motivo")
+    assert llamadas == []                                                      # la ventana de planes no se abre
+
+
 def test_seguridad_html_gratis_no_filtra_dato_real(monkeypatch):
     _setup_memoria(monkeypatch)
+    monkeypatch.setattr(planes, "PROMOCIONAR_PRO", True)                       # el modo con el Pro a la venta
     uid = "gratis@test.com"
     real = "LAL -6.5 · 68% · Cuota 1.91"
     falso = "EQU -3.5 · 55% · Cuota 1.85"

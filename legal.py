@@ -63,8 +63,39 @@ def contacto_html() -> str:
 def terminos_html() -> str:
     """Términos y Condiciones. Describen lo que la app hace hoy (planes.py, auth.py, chatbot_ai.py, opiniones.py):
     si eso cambia, hay que actualizarlos. Deben ser revisados por un abogado antes de publicarse."""
+    import anuncios
     import planes
     precio = f"${planes.PRECIO_MENSUAL_CLP:,.0f}".replace(",", ".")
+    if planes.promocionar():   # solo si algún día se cobra el Pro (hoy no): precio, renovación y retracto
+        seccion_plan = _seccion("Plan Pro", _lista([
+            f"El plan Pro cuesta <b>{precio} CLP al mes</b> (o US${planes.PRECIO_MENSUAL_USD}). El precio final, con "
+            "descuentos u ofertas de bienvenida si los hay, se muestra antes de pagar.",
+            "Se renueva cada mes hasta que lo canceles. Puedes cancelarlo en cualquier momento: no se cobra el mes "
+            "siguiente y mantienes el acceso hasta el fin del período pagado.",
+            "<b>Derecho de retracto:</b> como es una contratación a distancia, puedes retractarte dentro de 10 días desde "
+            "que contrataste (artículo 3 bis de la Ley 19.496) y te devolvemos lo pagado.",
+            "Las preguntas a ScoreLine AI en el plan Pro no tienen cupo, sujetas a un uso razonable y personal "
+            "(no automatizado).",
+            "Los cupones tienen las condiciones que se indiquen al publicarlos.",
+        ]))
+    else:
+        seccion_plan = _seccion("Servicio gratuito", _lista([
+            "ScoreLine es <b>gratis</b>: no vendemos planes, suscripciones ni pronósticos, y no te pediremos ningún pago "
+            "dentro de la página.",
+            "Algunas cuentas tienen un <b>acceso ampliado</b> que el administrador entrega por invitación y sin costo. "
+            "No se puede comprar ni pedir, y el administrador puede quitarlo cuando quiera.",
+            "Las preguntas a ScoreLine AI tienen un cupo, para cuidar el costo del servicio. En las cuentas con acceso "
+            "ampliado no tienen cupo, sujetas a un uso razonable y personal (no automatizado).",
+            "Si alguien te ofrece vender una cuenta de ScoreLine o pronósticos a nombre de ScoreLine, no es nuestro: "
+            "avísanos.",
+        ]))
+    if anuncios.PUBLICIDAD_ACTIVA:
+        seccion_publicidad = _seccion("Publicidad", "<p>El plan gratuito puede mostrar anuncios, siempre marcados como "
+                                      "«Publicidad». Solo aceptamos anuncios de apuestas de operadores autorizados para "
+                                      "operar en Chile, con el aviso +18.</p>")
+    else:
+        seccion_publicidad = _seccion("Sin publicidad", "<p>ScoreLine no muestra anuncios ni promociona casas de "
+                                      "apuestas, y no recibe dinero de ellas.</p>")
     responsable = _esc(_config("LEGAL_RESPONSABLE") or "ScoreLine")
     partes = [
         _seccion("Quién presta el servicio", f"<p><b>{responsable}</b> presta el servicio ScoreLine. Para cualquier "
@@ -85,15 +116,7 @@ def terminos_html() -> str:
             "Cuida tu contraseña. Si crees que alguien entró a tu cuenta, avísanos.",
             "Puedes cerrar tu cuenta cuando quieras pidiéndolo por el contacto de arriba.",
         ])),
-        _seccion("Plan Pro", _lista([
-            f"El plan Pro cuesta <b>{precio} CLP al mes</b> (o US${planes.PRECIO_MENSUAL_USD}). El precio final, con "
-            "descuentos u ofertas de bienvenida si los hay, se muestra antes de pagar.",
-            "Se renueva cada mes hasta que lo canceles. Puedes cancelarlo en cualquier momento: no se cobra el mes "
-            "siguiente y mantienes el acceso hasta el fin del período pagado.",
-            "<b>Derecho de retracto:</b> como es una contratación a distancia, puedes retractarte dentro de 10 días desde "
-            "que contrataste (artículo 3 bis de la Ley 19.496) y te devolvemos lo pagado.",
-            "Los cupones tienen las condiciones que se indiquen al publicarlos.",
-        ])),
+        seccion_plan,
         _seccion("Uso permitido", _lista([
             "Usa ScoreLine para fines personales. No está permitido copiar o descargar datos de forma automatizada, "
             "revenderlos, ni usar el servicio para algo ilegal.",
@@ -110,8 +133,7 @@ def terminos_html() -> str:
             "Si eres titular de un derecho o la persona que aparece en una imagen, puedes pedir que se retire un "
             f"contenido: lo revisamos en un plazo máximo de {PLAZO_RETIRO}.",
         ])),
-        _seccion("Publicidad", "<p>El plan gratuito puede mostrar anuncios, siempre marcados como «Publicidad». Solo "
-                 "aceptamos anuncios de apuestas de operadores autorizados para operar en Chile, con el aviso +18.</p>"),
+        seccion_publicidad,
         _seccion("Responsabilidad", "<p>Hacemos lo posible para que ScoreLine funcione bien y la información sea "
                  "correcta, pero no respondemos por pérdidas derivadas de apuestas u otras decisiones tomadas con ella. "
                  "Esto no limita los derechos que te da la Ley 19.496 sobre protección de los derechos de los "
@@ -138,7 +160,7 @@ def privacidad_html() -> str:
     partes = [
         _seccion("Quién es responsable", f"<p>{contacto_html()}</p>"),
         _seccion("Qué datos guardamos", _lista([
-            "<b>Tu cuenta:</b> nombre de usuario, correo, teléfono, si aceptas recibir novedades, tu plan, su vencimiento "
+            "<b>Tu cuenta:</b> nombre de usuario, correo, teléfono, si aceptas recibir novedades, el tipo de acceso de tu cuenta y su vencimiento "
             "y, si lo indicas, cómo nos conociste. La contraseña no se guarda: solo una huella cifrada que no permite "
             "recuperarla.",
             "<b>Si entras con Google:</b> el nombre y el correo que Google nos entrega.",
@@ -154,7 +176,8 @@ def privacidad_html() -> str:
             "Crear tu cuenta y mantener tu sesión abierta aunque recargues la página (hasta 30 días).",
             "Mostrarte primero lo que sigues y recordar tus preferencias.",
             "Responder tus preguntas en ScoreLine AI y limitar las preguntas del plan gratuito.",
-            "Gestionar tu plan Pro y, solo si lo aceptaste, enviarte novedades.",
+            "Gestionar el acceso de tu cuenta (incluido el acceso ampliado, si te lo dimos) y, solo si lo aceptaste, "
+            "enviarte novedades.",
         ]) + "<p>No vendemos tus datos ni los usamos para publicidad personalizada.</p>"),
         _seccion("Con quién se comparten", _lista([
             "<b>Google (Firebase):</b> base de datos donde se guardan las cuentas, y el inicio de sesión con Google.",

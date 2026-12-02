@@ -652,11 +652,15 @@ def dialogo_autenticacion():
             '<div style="text-align:center;margin-bottom:8px;">'
             '<div style="font-size:1.15rem;font-weight:800;color:#0F172A;letter-spacing:-0.02em;">ScoreLine · Acceso a tu cuenta</div>'
             '<div style="font-size:.82rem;color:#64748B;margin-top:3px;">'
-            'Guarda tus equipos favoritos, sigue marcadores en vivo y accede a proyecciones avanzadas.'
+            'Guarda tus equipos favoritos, sigue marcadores en vivo y revisa estadísticas y pronósticos.'
             '</div></div>',
             unsafe_allow_html=True,
         )
-        t1, t2, t3 = st.tabs(["Iniciar sesión", "Crear cuenta gratis", "ScoreLine Pro"])
+        import planes   # aquí y no arriba: planes importa auth
+        # Sin promoción del Pro, la pestaña «ScoreLine Pro» (ventajas y cómo activarlo) no aparece.
+        pestanas = st.tabs(["Iniciar sesión", "Crear cuenta gratis"] + (["ScoreLine Pro"] if planes.promocionar() else []))
+        t1, t2 = pestanas[0], pestanas[1]
+        t3 = pestanas[2] if len(pestanas) > 2 else None
 
         with t1:
             with st.form("form_modal_login"):
@@ -731,22 +735,24 @@ def dialogo_autenticacion():
                         else:
                             st.error(msg)
 
-        with t3:
-            st.markdown(
-                """
-                <div style="background:linear-gradient(180deg,#F5F7FF 0%,#FFFFFF 60%);border:1px solid #C7D2FE;border-radius:14px;padding:16px 18px;margin-bottom:10px;">
-                  <div style="font-weight:800;font-size:1.05rem;color:#1E1B4B;margin-bottom:8px;">★ Ventajas de ScoreLine Pro</div>
-                  <div style="font-size:.85rem;color:#334155;line-height:1.7;">
-                    <div><b style="color:#4F46E5;">✓</b> <b>Experiencia limpia:</b> navegación fluida sin interrupciones.</div>
-                    <div><b style="color:#4F46E5;">✓</b> <b>Picks predictivos:</b> modelo Poisson con cuotas de valor esperado (EV).</div>
-                    <div><b style="color:#4F46E5;">✓</b> <b>Simulación avanzada (4.000 iteraciones):</b> minutos y estadísticas proyectadas NBA.</div>
-                    <div><b style="color:#4F46E5;">✓</b> <b>Lector de boletas con IA:</b> analiza combinadas y probabilidad real al instante.</div>
-                  </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-            st.caption("👉 ¿Listo para activarlo? Inicia sesión o crea tu cuenta gratis y elige el plan Pro.")
+        if t3 is not None:
+            with t3:
+                st.markdown(
+                    """
+                    <div style="background:linear-gradient(180deg,#F5F7FF 0%,#FFFFFF 60%);border:1px solid #C7D2FE;border-radius:14px;padding:16px 18px;margin-bottom:10px;">
+                      <div style="font-weight:800;font-size:1.05rem;color:#1E1B4B;margin-bottom:8px;">★ Ventajas de ScoreLine Pro</div>
+                      <div style="font-size:.85rem;color:#334155;line-height:1.7;">
+                        <div><b style="color:#4F46E5;">✓</b> <b>Experiencia limpia:</b> navegación fluida sin interrupciones.</div>
+                        <div><b style="color:#4F46E5;">✓</b> <b>Estimaciones con modelo Poisson:</b> probabilidad estimada y valor esperado frente a la cuota.</div>
+                        <div><b style="color:#4F46E5;">✓</b> <b>Simulación de 4.000 escenarios:</b> minutos y estadísticas estimadas en la NBA.</div>
+                        <div><b style="color:#4F46E5;">✓</b> <b>Lector de boletas con IA:</b> lee tu combinada y calcula su probabilidad estimada.</div>
+                      </div>
+                      <div style="margin-top:8px;font-size:.74rem;color:#64748B;">Las probabilidades son estimaciones hechas con partidos pasados: no garantizan resultados. Solo +18.</div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+                st.caption("👉 ¿Listo para activarlo? Inicia sesión o crea tu cuenta gratis y elige el plan Pro.")
         if st.button("← Volver a ScoreLine", key="cerrar_modal", use_container_width=True):
             st.session_state[MODAL_KEY] = False
             st.rerun()
@@ -789,6 +795,9 @@ def perfil_sidebar():
 
 def tarjeta_bloqueo_pro(herramienta: str = "esta herramienta", descripcion: str = ""):
     """Muestra un candado visual llamativo cuando una función es exclusiva para clientes PRO."""
+    import planes
+    if not planes.promocionar():
+        return
     st.markdown(_CSS_AUTH, unsafe_allow_html=True)
     desc = descripcion or "Esta herramienta incluye cálculos avanzados de inteligencia artificial, modelos predictivos y proyecciones de alto valor reservadas para miembros suscriptores."
     st.markdown(
@@ -851,6 +860,9 @@ def _obtener_anuncio(formato: str) -> dict | None:
 def mostrar_anuncio(formato: str = "banner"):
     """Si el usuario es PRO o Admin, NUNCA muestra anuncios. Si es gratuito, muestra el espacio publicitario."""
     try:
+        import anuncios
+        if not anuncios.PUBLICIDAD_ACTIVA:
+            return   # sin publicidad: ScoreLine no tiene fines de lucro (ver anuncios.py)
         if es_pro():
             return  # Sin anuncios para usuarios de pago
 

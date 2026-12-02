@@ -484,7 +484,7 @@ def _barra_superior(seccion_actual):
                                     '<path d="M3.5 10h17M8 3v4M16 3v4"/></svg>'
                                     f'<div><b>{resta}</b><span>{detalle or "Tu plan Pro no tiene fecha de término"}</span>'
                                     '</div></div>', unsafe_allow_html=True)
-                    if not es_pro and st.button("Hazte Pro", key="sl_top_pro", type="primary",
+                    if not es_pro and planes.promocionar() and st.button("Hazte Pro", key="sl_top_pro", type="primary",
                                                          icon=":material/workspace_premium:", use_container_width=True):
                         st.session_state["_abrir_modal_pro"] = "Analiza hasta 25 partidos y todos los mercados con ScoreLine Pro."
                         st.rerun()
@@ -873,7 +873,7 @@ PAGINAS = {
 
 # Si un diálogo solicitó abrir el modal Pro, se abre aquí fuera de cualquier otro diálogo.
 _motivo_pro = st.session_state.pop("_abrir_modal_pro", None)
-if _motivo_pro:
+if _motivo_pro and planes.promocionar():   # sin promoción del Pro la ventana de planes no se abre
     planes.modal_pro(_motivo_pro)
 elif (_partido_voto := st.session_state.pop("_abrir_pronostico", None)):
     pronostico_partido.abrir(_partido_voto)
