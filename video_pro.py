@@ -41,6 +41,7 @@ MARCA = "ScoreLine"
 BPM = 104.0
 BEAT = 60.0 / BPM
 TRANS = 0.24          # duración del barrido entre escenas (más corto = más ágil)
+LATIGAZO = 0.30       # duración del «whip pan» entre escenas cuando la cámara está activa
 SR = 44100
 _AQUI = Path(__file__).resolve().parent
 
@@ -57,6 +58,7 @@ class _CtxP(V._Ctx):
     def __init__(self, d):
         self.dyn = True
         self.cine = bool(d.get("cine", True))
+        self.movimiento = bool(d.get("movimiento", True))      # cámara viva y latigazos entre escenas
         super().__init__(d)
         self.nv = _apodo(self.vis["nombre"]) if self.vis else ""
         self.nl = _apodo(self.loc["nombre"]) if self.loc else ""
@@ -164,11 +166,17 @@ def _txt_t(s, peso, px, fill, trazo=5):
     return im
 
 
-@lru_cache(maxsize=400)
-def _capa_subs(palabras, px, maxw, activo=-1):
-    """Subtítulo centrado. `activo` = índice de la palabra que se está diciendo: va en amarillo sobre una píldora oscura."""
+_POP = (1.0, 1.07, 1.16, 1.26, 1.34)        # escala de la palabra que se está diciendo, según hace cuánto empezó
+
+
+@lru_cache(maxsize=600)
+def _capa_subs(palabras, px, maxw, activo=-1, pop=0):
+    """Subtítulo centrado, estilo TikTok/CapCut.
+    · Sin voz (`activo` = -1): todo el trozo, con los números en ámbar.
+    · Con voz: las palabras aparecen a medida que se dicen (las que faltan no se ven todavía); la que suena va en
+      amarillo, más grande (`pop` 0-4: el «salto» de los primeros cuadros) y sobre una píldora oscura."""
     f = V._f(800, px)
-    esp = f.getlength(" ") + 6
+    esp = f.getlength(" ") + 8
     lineas, act, w = [], [], 0.0
     for p in palabras:
         wp = f.getlength(p)
@@ -180,24 +188,36 @@ def _capa_subs(palabras, px, maxw, activo=-1):
             act.append(p)
     if act:
         lineas.append(act)
-    lh, tr = int(px * 1.22), max(4, px // 10)
+    lh, tr = int(px * 1.2), max(5, px // 9)
     anchos = [sum(f.getlength(p) for p in l) + esp * (len(l) - 1) for l in lineas]
-    capa = Image.new("RGBA", (int(max(anchos)) + 2 * tr + 24, lh * len(lineas) + 2 * tr + 16), (0, 0, 0, 0))
-    k = 0
+    marg = int(px * 0.4)                      # sitio para que la palabra que salta no se corte
+    mx = int(max(f.getlength(p) for p in palabras) * (_POP[-1] - 1)) + marg     # crece hacia la derecha: margen a los dos lados
+    capa = Image.new("RGBA", (int(max(anchos)) + 2 * tr + 24 + 2 * mx, lh * len(lineas) + 2 * tr + 16 + 2 * marg), (0, 0, 0, 0))
+    k, activa = 0, None
     for i, l in enumerate(lineas):
-        x = (capa.width - anchos[i]) / 2
+        x = mx + (capa.width - 2 * mx - anchos[i]) / 2
         for p in l:
-            if k == activo:
-                col = (255, 224, 46)
-                ImageDraw.Draw(capa).rounded_rectangle([x - tr - 2, i * lh + tr + 2, x + f.getlength(p) + tr + 2, i * lh + lh + tr - 2],
-                                                       radius=px // 5, fill=(10, 12, 28, 170))
-            elif activo >= 0:
-                col = (255, 255, 255)
+            y = marg + i * lh + 4
+            if activo >= 0 and k > activo:
+                pass                          # todavía no se dice: no se dibuja (el renglón ya tiene su sitio reservado)
+            elif k == activo:
+                activa = (p, x, y)
             else:
-                col = C["ambar"] if re.search(r"[\d%]", p) else (255, 255, 255)
-            capa.alpha_composite(_txt_t(p, 800, px, col, tr), (int(x - tr - 4), i * lh + 4))
+                col = (255, 255, 255) if activo >= 0 else (C["ambar"] if re.search(r"[\d%]", p) else (255, 255, 255))
+                capa.alpha_composite(_txt_t(p, 800, px, col, tr), (int(x - tr - 4), int(y)))
             x += f.getlength(p) + esp
             k += 1
+    if activa:      # la palabra activa va encima, agrandada desde su borde izquierdo: crece hacia donde aún no hay texto
+        p, x, y = activa
+        esc = _POP[max(0, min(4, pop))]
+        pxa = int(px * esc)
+        wb = V._f(800, pxa).getlength(p)
+        cy = y + tr + 4 + px * 0.55
+        pad = int(px * 0.14)
+        ImageDraw.Draw(capa).rounded_rectangle([x - pad, cy - pxa * 0.62, x + wb + pad, cy + pxa * 0.62],
+                                               radius=pxa // 4, fill=(12, 14, 34, 200))
+        t_ = _txt_t(p, 800, pxa, (255, 224, 46), max(5, pxa // 9))
+        capa.alpha_composite(t_, (int(x - max(5, pxa // 9) - 4), int(cy - t_.height / 2 + pxa * 0.02)))
     return capa
 
 
@@ -758,6 +778,69 @@ def _icono(tipo, d, col):
 
 
 
+def dato_clave(texto):
+    """El número que resume una clave, para mostrarlo grande: «7 de sus últimos 10» → (7, 10, «/10»), «8-2» → récord,
+    «62 %» → porcentaje. None si el texto no trae un dato así (entonces la escena usa el ícono)."""
+    t = V._norm(texto)
+    m = re.search(r"\b(\d{1,2})\s+de\s+(?:sus\s+|los\s+)?(?:ultimos\s+)?(\d{1,2})\b", t)
+    if m and 0 < int(m.group(2)) <= 82 and int(m.group(1)) <= int(m.group(2)):
+        return int(m.group(1)), int(m.group(2)), f"/{m.group(2)}"
+    m = re.search(r"\b(\d{1,2})\s*-\s*(\d{1,2})\b", t)
+    if m and int(m.group(1)) + int(m.group(2)) > 0:
+        a, b = int(m.group(1)), int(m.group(2))
+        return a, a + b, f"-{b}"
+    m = re.search(r"\b(\d{1,3})(?:[.,]\d+)?\s*(?:%|por ciento)", t)
+    if m and int(m.group(1)) <= 100:
+        return int(m.group(1)), 100, "%"
+    return None
+
+
+@lru_cache(maxsize=256)
+def _aro(r, frac_q, col):
+    """Anillo completo con brillo: pista tenue y arco del color del equipo hasta `frac_q`/200, con la punta luminosa."""
+    S, pad = 2, 60
+    ancho = int(r * 0.16)
+    n = (2 * r + 2 * pad) * S
+    capa = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    d = ImageDraw.Draw(capa)
+    box = [pad * S, pad * S, (pad + 2 * r) * S, (pad + 2 * r) * S]
+    d.ellipse(box, outline=(40, 48, 90, 255), width=ancho * S)
+    frac = frac_q / 200
+    if frac > 0.003:
+        arco = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+        da = ImageDraw.Draw(arco)
+        da.arc(box, -90, -90 + 360 * frac, fill=tuple(col) + (255,), width=ancho * S)
+        c0, rm = (pad + r) * S, (r - ancho / 2) * S
+        ang = math.radians(-90 + 360 * frac)
+        x, y = c0 + rm * math.cos(ang), c0 + rm * math.sin(ang)
+        da.ellipse([x - ancho * S * 0.62, y - ancho * S * 0.62, x + ancho * S * 0.62, y + ancho * S * 0.62], fill=(255, 255, 255, 255))
+        capa.alpha_composite(arco.filter(ImageFilter.GaussianBlur(18 * S)))     # resplandor
+        capa.alpha_composite(arco)
+    return capa.resize((n // S, n // S), Image.LANCZOS)
+
+
+def _s_clave_dato(c, im, t, e, dato, col):
+    """Versión «dato protagonista» de la clave: el número cuenta hacia arriba mientras el anillo se llena."""
+    W, H = c.W, c.H
+    a, b, suf = dato
+    cx, cy, r = W / 2, H * 0.27, int(W * 0.22)
+    ka = _ent(t, 0.05, 0.35)
+    kf = FX._expo_out(_ent(t, 0.15, 1.0))
+    esc = 0.55 + 0.45 * _back(ka)
+    aro = _aro(r, int(round(200 * kf * a / b)), tuple(col))
+    _pega(im, V._escala(aro, esc) if esc < 0.995 else aro, cx, cy, _out(ka * 2.5), "m", "m")
+    val = int(round(a * kf))
+    num = _txt(str(val), 800, int(W * 0.21), (255, 255, 255))
+    sufi = _txt(suf, 800, int(W * 0.085), V._mezcla((255, 255, 255), col, 0.55))
+    ancho = num.width + sufi.width - 10
+    x0 = cx - ancho / 2
+    kn = _out(_ent(t, 0.12, 0.3))
+    _pega(im, num, x0, cy + 6, kn, "l", "m")
+    _pega(im, sufi, x0 + num.width - 10, cy + int(W * 0.045), kn, "l", "m")
+    if 1.12 <= t < 2.2:                                     # chispas cuando el anillo termina de llenarse
+        _chispas(im, t, 1.12, cx, cy - r * 0.0, [tuple(col), (255, 255, 255), C["ambar"]], n=30, vel=620, seed=e.data.get("idx", 1))
+
+
 def _s_clave(c, im, t, e):
     W, H, P = c.W, c.H, c.P
     d = e.data
@@ -766,7 +849,11 @@ def _s_clave(c, im, t, e):
     alto = H >= 1800        # en 4:5 no cabe el ícono grande: se usa el diseño compacto de antes
     _pega(im, _pill(f"CLAVE {d['idx']} / {d['n']}", col, 24), W / 2, H * 0.135 - 10 * (1 - _out(k)), _out(k * 2), "m")
     y_tit = H * 0.20
-    if alto:
+    dato = dato_clave(d["detalle"]) if alto else None
+    if dato:
+        _s_clave_dato(c, im, t, e, dato, col)
+        y_tit = H * 0.45
+    elif alto:
         di = int(W * 0.36)
         ki = _out(_ent(t, 0.0, 0.5))
         ic = _icono(_tipo_icono(d["titulo"]), di, tuple(col))
@@ -1317,10 +1404,15 @@ def _progreso(c, im, g):
 def _subs(c, im, e, t):
     for a, b, palabras, inicios in e.chunks:
         if a <= t < b:
-            activo = max([k for k, x in enumerate(inicios) if t >= x] or [0]) if inicios else -1
-            capa = _capa_subs(palabras, int(c.W * (0.056 if inicios else 0.046)), int(c.W * 0.86), activo)
-            sc = 0.82 + 0.18 * _back(_ent(t, a, 0.16))              # cada trozo entra con un pequeño rebote
-            _pega(im, V._escala(capa, sc) if sc < 0.995 else capa, c.W / 2, c.H * (0.745 if c.H >= 1800 else 0.79), 1, "m", "m")
+            pop, activo = 0, -1
+            if inicios:
+                activo = max([k for k, x in enumerate(inicios) if t >= x] or [0])
+                dt = t - inicios[activo]
+                pop = 0 if dt >= 0.13 else 4 - int(dt / 0.0325)       # salta al decirse y se asienta en ~4 cuadros
+            capa = _capa_subs(palabras, int(c.W * (0.074 if inicios else 0.05)), int(c.W * 0.84), activo, pop)
+            sc = 0.7 + 0.3 * _back(_ent(t, a, 0.14))                   # cada trozo entra con rebote
+            y = c.H * (0.735 if c.H >= 1800 else 0.78) - 10 * (1 - _out(_ent(t, a, 0.14)))
+            _pega(im, V._escala(capa, sc) if sc < 0.995 else capa, c.W / 2, y, 1, "m", "m")
             return
 
 
@@ -1339,6 +1431,8 @@ def _barrido(c, im, fondo, t):
 
 
 def _cuadro(c, e, t, g):
+    if getattr(c, "_esc", None) is not e:           # cambio de escena: el último cuadro de la anterior alimenta el latigazo
+        c._prev_fin, c._esc = getattr(c, "_ultimo", None), e
     fondo = c.bg(g)
     im = fondo.copy()
     e.fn(c, im, t, e)
@@ -1356,8 +1450,16 @@ def _cuadro(c, e, t, g):
         im = im.crop((x0, y0, x0 + cw, y0 + chh)).resize((c.W, c.H), Image.BILINEAR)
     if amp > 0.8:
         im = ImageChops.offset(im, dx, dy)
-    if t < TRANS:
+    if c.movimiento:                                 # cámara viva: golpe de entrada, empuje, giro, latido y salida veloz
+        pulso = max(0.0, math.cos(math.pi * ((g / BEAT) % 1.0))) ** 10
+        im, vel = FX.camara(im, t, e.dur, g, pulso, getattr(e, "idx", 0))
+        im = FX.zoom_blur(im, vel)
+    prev = getattr(c, "_prev_fin", None)
+    if c.movimiento and prev is not None and t < LATIGAZO:
+        im = FX.latigazo(prev, im, t / LATIGAZO, getattr(e, "idx", 0) % 4)
+    elif t < TRANS:
         im = (_barrido, _glitch, _zoomflash)[getattr(e, "idx", 0) % 3](c, im, fondo, t)
+    c._ultimo = im.copy()
     _hud(c, im)
     _progreso(c, im, g)
     _subs(c, im, e, t)
@@ -1643,6 +1745,8 @@ def _mezclar(ff, tmp, video, esc, total, hay_voz, avisos):
 
 
 def crear_video(datos, narrar=False, voz="en-US-AndrewMultilingualNeural", progreso=None):
+    global FPS
+    FPS = 60 if int(datos.get("fps") or 30) >= 60 else 30         # 60 = movimiento más fluido (tarda casi el doble)
     ff = V.buscar_ffmpeg()
     if not ff:
         raise RuntimeError("No se encontró ffmpeg. Instálalo en el sistema o ejecuta:  pip install imageio-ffmpeg")

@@ -1,41 +1,45 @@
 """Voz para los videos de análisis: natural, como la de los videos de TikTok y Reels.
 
-Motores, del más natural al más simple:
-  · ElevenLabs (si hay clave): lo que usa la mayoría de los creadores de TikTok y Reels. Modelo multilingüe, con entonación
-    humana. Necesita `ELEVENLABS_API_KEY` en los secrets de Streamlit (o en el entorno). El plan gratuito de ElevenLabs no
-    permite uso comercial: para publicar videos de la marca hace falta un plan de pago.
-  · Voces neuronales de Microsoft (edge-tts, gratis, necesita internet): las de conversación (Andrew, Ava, Emma, Brian),
-    que hablan español con el ritmo de una persona, y las latinas clásicas (Jorge, Dalia, Lorenzo, Catalina…).
+Motores, del más natural al más simple (cada uno se activa con su clave en los secrets de Streamlit o en el entorno):
+  · Gemini TTS de Google (`GEMINI_API_KEY`): de lo mejor en las pruebas a ciegas de 2026 y barato. Se le indica el estilo
+    con palabras («locutor deportivo de TikTok, enérgico»), así que no lee plano como un traductor.
+  · ElevenLabs (`ELEVENLABS_API_KEY`): la referencia de los creadores de TikTok y Reels. El plan gratuito no permite uso
+    comercial: para publicar videos de la marca hace falta un plan de pago.
+  · OpenAI gpt-4o-mini-tts (`OPENAI_API_KEY`): muy natural y la más económica; también recibe instrucciones de estilo.
+  · Voces neuronales de Microsoft (edge-tts, gratis, sin clave): el respaldo. Suenan correctas, pero menos humanas.
 
 No se usa gTTS: es la voz de traductor que suena robótica. Si ningún motor responde, el video sale sin voz, con subtítulos.
 
-Los dos motores devuelven, además del audio, el instante en que se dice cada palabra: con eso los subtítulos se iluminan
-palabra por palabra, sincronizados con la voz (el estilo «karaoke» de TikTok y CapCut).
+Todos devuelven, además del audio, el instante en que se dice cada palabra (ElevenLabs y edge-tts lo informan; en Gemini y
+OpenAI se calcula con los silencios del audio): con eso los subtítulos aparecen palabra por palabra al ritmo de la voz.
 """
 from __future__ import annotations
 
 import asyncio
 import base64
+import io
 import os
 import re
+import subprocess
+import tempfile
 import threading
+import wave
+from functools import lru_cache
 from pathlib import Path
 
-# etiqueta → (motor, id de la voz, ritmo, tono). El ritmo y el tono solo se aplican a edge-tts.
-VOCES_EDGE = {
-    "Andrew · conversacional, cálido (recomendada)": ("edge", "en-US-AndrewMultilingualNeural", "+8%", "+0Hz"),
-    "Ava · conversacional, expresiva": ("edge", "en-US-AvaMultilingualNeural", "+8%", "+0Hz"),
-    "Emma · conversacional, alegre": ("edge", "en-US-EmmaMultilingualNeural", "+8%", "+0Hz"),
-    "Brian · conversacional, relajado": ("edge", "en-US-BrianMultilingualNeural", "+8%", "+0Hz"),
-    "Jorge · locutor deportivo, México": ("edge", "es-MX-JorgeNeural", "+10%", "+2Hz"),
-    "Dalia · narradora, México": ("edge", "es-MX-DaliaNeural", "+8%", "+0Hz"),
-    "Alonso · locutor latino, EE. UU.": ("edge", "es-US-AlonsoNeural", "+8%", "+0Hz"),
-    "Tomás · Argentina": ("edge", "es-AR-TomasNeural", "+6%", "+0Hz"),
-    "Lorenzo · Chile": ("edge", "es-CL-LorenzoNeural", "+6%", "+0Hz"),
-    "Catalina · Chile": ("edge", "es-CL-CatalinaNeural", "+6%", "+0Hz"),
+# Cómo debe sonar: lo que separa una voz «de locutor de TikTok» de una que lee un texto.
+ESTILO = ("Habla en español latinoamericano neutro, como un creador de TikTok que comenta deportes: enérgico, cercano y "
+          "seguro, con ritmo ágil, pausas cortas y naturales, y énfasis en los números y nombres. Nada de tono de lectura.")
+
+# etiqueta → (motor, id de la voz, ajuste 1, ajuste 2). En edge-tts los ajustes son ritmo y tono.
+VOCES_GEMINI = {
+    "Gemini · Fenrir (enérgico, locutor) ★": ("gemini", "Fenrir", "", ""),
+    "Gemini · Puck (alegre, juvenil)": ("gemini", "Puck", "", ""),
+    "Gemini · Sadachbia (vivaz)": ("gemini", "Sadachbia", "", ""),
+    "Gemini · Orus (firme, seguro)": ("gemini", "Orus", "", ""),
+    "Gemini · Zephyr (brillante, femenina)": ("gemini", "Zephyr", "", ""),
+    "Gemini · Laomedeia (animada, femenina)": ("gemini", "Laomedeia", "", ""),
 }
-# Voces prediseñadas de ElevenLabs (hablan español con el modelo multilingüe). También se puede pegar el ID de cualquier
-# voz de su biblioteca (hay narradores latinos muy usados en TikTok).
 VOCES_ELEVEN = {
     "ElevenLabs · Brian (narrador profundo)": ("eleven", "nPczCjzI2devNBz4zQrH", "", ""),
     "ElevenLabs · Adam (locutor enérgico)": ("eleven", "pNInz6obpgDQGcFmaJgB", "", ""),
@@ -43,21 +47,52 @@ VOCES_ELEVEN = {
     "ElevenLabs · Sarah (joven, clara)": ("eleven", "EXAVITQu4vr4xnSDxMQK", "", ""),
     "ElevenLabs · Laura (viral, entusiasta)": ("eleven", "FGY2WhTYpPnrIDTdsKH5", "", ""),
 }
+VOCES_OPENAI = {
+    "OpenAI · Ash (enérgico)": ("openai", "ash", "", ""),
+    "OpenAI · Cedar (natural, masculina)": ("openai", "cedar", "", ""),
+    "OpenAI · Marin (natural, femenina)": ("openai", "marin", "", ""),
+    "OpenAI · Coral (alegre)": ("openai", "coral", "", ""),
+}
+VOCES_EDGE = {
+    "Microsoft · Andrew (conversacional)": ("edge", "en-US-AndrewMultilingualNeural", "+8%", "+0Hz"),
+    "Microsoft · Ava (conversacional)": ("edge", "en-US-AvaMultilingualNeural", "+8%", "+0Hz"),
+    "Microsoft · Emma (conversacional)": ("edge", "en-US-EmmaMultilingualNeural", "+8%", "+0Hz"),
+    "Microsoft · Brian (conversacional)": ("edge", "en-US-BrianMultilingualNeural", "+8%", "+0Hz"),
+    "Microsoft · Jorge (locutor, México)": ("edge", "es-MX-JorgeNeural", "+10%", "+2Hz"),
+    "Microsoft · Dalia (narradora, México)": ("edge", "es-MX-DaliaNeural", "+8%", "+0Hz"),
+    "Microsoft · Lorenzo (Chile)": ("edge", "es-CL-LorenzoNeural", "+6%", "+0Hz"),
+    "Microsoft · Catalina (Chile)": ("edge", "es-CL-CatalinaNeural", "+6%", "+0Hz"),
+}
 MODELO_ELEVEN = "eleven_multilingual_v2"
 MUESTRA = ("Esta noche, Celtics contra Lakers. Y ojo con esto: Boston gana siete de sus últimos diez, "
            "y el total se fue por encima en cuatro de cinco. ¿Tú qué ves?")
 
 
+def _clave(*nombres) -> str:
+    """Primer valor no vacío entre los secrets de Streamlit y las variables de entorno."""
+    for n in nombres:
+        try:
+            import streamlit as st
+            k = st.secrets.get(n, "")
+            if k:
+                return str(k).strip()
+        except Exception:  # noqa: BLE001
+            pass
+        if os.environ.get(n):
+            return os.environ[n].strip()
+    return ""
+
+
 def clave_eleven() -> str:
-    """Clave de ElevenLabs: secrets de Streamlit o variable de entorno. Vacía si no hay."""
-    try:
-        import streamlit as st
-        k = st.secrets.get("ELEVENLABS_API_KEY", "")
-        if k:
-            return str(k).strip()
-    except Exception:  # noqa: BLE001
-        pass
-    return (os.environ.get("ELEVENLABS_API_KEY") or "").strip()
+    return _clave("ELEVENLABS_API_KEY")
+
+
+def clave_gemini() -> str:
+    return _clave("GEMINI_API_KEY", "GOOGLE_API_KEY")
+
+
+def clave_openai() -> str:
+    return _clave("OPENAI_API_KEY")
 
 
 def edge_disponible() -> bool:
@@ -66,23 +101,34 @@ def edge_disponible() -> bool:
 
 
 def disponible() -> bool:
-    return bool(clave_eleven()) or edge_disponible()
+    return bool(clave_gemini() or clave_eleven() or clave_openai()) or edge_disponible()
 
 
 def voces() -> dict:
-    """Las voces que se pueden usar ahora: primero las de ElevenLabs (si hay clave), luego las de Microsoft."""
-    out = dict(VOCES_ELEVEN) if clave_eleven() else {}
+    """Las voces que se pueden usar ahora, de la más natural a la más simple. La primera es la que viene elegida."""
+    out = {}
+    if clave_gemini():
+        out.update(VOCES_GEMINI)
+    if clave_eleven():
+        out.update(VOCES_ELEVEN)
+    if clave_openai():
+        out.update(VOCES_OPENAI)
     if edge_disponible():
         out.update(VOCES_EDGE)
     return out
 
 
+def premium() -> bool:
+    """¿Hay alguna voz de calidad de estudio configurada (no solo la de respaldo)?"""
+    return bool(clave_gemini() or clave_eleven() or clave_openai())
+
+
 def resolver(voz) -> tuple:
-    """Acepta una etiqueta de `voces()`, una tupla (motor, id, ritmo, tono), un ID de edge (es-MX-JorgeNeural) o uno de ElevenLabs."""
+    """Acepta una etiqueta de `voces()`, una tupla (motor, id, a, b), un ID de edge (es-MX-JorgeNeural) o uno de ElevenLabs."""
     if isinstance(voz, tuple):
         return voz
     v = str(voz or "")
-    todas = {**VOCES_EDGE, **VOCES_ELEVEN}
+    todas = {**VOCES_GEMINI, **VOCES_ELEVEN, **VOCES_OPENAI, **VOCES_EDGE}
     if v in todas:
         return todas[v]
     for t in todas.values():
@@ -91,6 +137,90 @@ def resolver(voz) -> tuple:
     if re.fullmatch(r"[A-Za-z0-9]{18,24}", v):            # ID de una voz de la biblioteca de ElevenLabs
         return ("eleven", v, "", "")
     return ("edge", v or "en-US-AndrewMultilingualNeural", "+6%", "+0Hz")
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Utilidades de audio
+# ----------------------------------------------------------------------------------------------------------------------
+def _ffmpeg():
+    import video_analisis
+    ff = video_analisis.buscar_ffmpeg()
+    if not ff:
+        raise RuntimeError("falta ffmpeg")
+    return ff
+
+
+def _a_mp3(datos_wav: bytes, ruta):
+    """Convierte un WAV en memoria al mp3 que espera el resto del video."""
+    with tempfile.TemporaryDirectory() as d:
+        w = Path(d) / "v.wav"
+        w.write_bytes(datos_wav)
+        r = subprocess.run([_ffmpeg(), "-y", "-loglevel", "error", "-i", str(w), "-c:a", "libmp3lame", "-b:a", "192k",
+                            "-ar", "44100", str(ruta)], capture_output=True, text=True)
+        if r.returncode != 0:
+            raise RuntimeError("no se pudo convertir el audio: " + r.stderr[-200:])
+
+
+def _pcm_a_wav(pcm: bytes, rate=24000) -> bytes:
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(pcm)
+    return buf.getvalue()
+
+
+def _tramos_de_voz(ruta):
+    """[(inicio, fin)] de los tramos en que se habla (lo que no es silencio) y la duración total."""
+    r = subprocess.run([_ffmpeg(), "-hide_banner", "-nostats", "-i", str(ruta), "-af", "silencedetect=noise=-35dB:d=0.09",
+                        "-f", "null", "-"], capture_output=True, text=True)
+    m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", r.stderr)
+    dur = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3)) if m else 0.0
+    silencios, ini = [], None
+    for ln in r.stderr.splitlines():
+        a = re.search(r"silence_start: (-?[\d.]+)", ln)
+        if a:
+            ini = max(0.0, float(a.group(1)))
+            continue
+        b = re.search(r"silence_end: ([\d.]+)", ln)
+        if b and ini is not None:
+            silencios.append((ini, float(b.group(1))))
+            ini = None
+    if ini is not None:
+        silencios.append((ini, dur))
+    tramos, t = [], 0.0
+    for a, b in silencios:
+        if a > t + 0.02:
+            tramos.append((t, a))
+        t = max(t, b)
+    if dur > t + 0.02:
+        tramos.append((t, dur))
+    return tramos or [(0.0, dur)], dur
+
+
+def estimar_palabras(ruta, texto):
+    """Tiempos de cada palabra cuando el motor no los da: reparte las palabras por su largo dentro de los tramos con voz
+    (los silencios no cuentan), así cada frase cae en su tramo y el subtítulo no se adelanta en las pausas."""
+    palabras = [w for w in str(texto).split() if re.search(r"\w", w)]
+    if not palabras:
+        return []
+    tramos, _ = _tramos_de_voz(ruta)
+    total = sum(b - a for a, b in tramos) or 1.0
+    pesos = [len(re.sub(r"\W", "", w)) + 1.5 for w in palabras]
+    escala = total / sum(pesos)
+
+    def a_real(x):                     # segundos «de habla» → segundos del audio
+        for a, b in tramos:
+            if x <= b - a:
+                return a + x
+            x -= b - a
+        return tramos[-1][1]
+    out, acu = [], 0.0
+    for w, p in zip(palabras, pesos):
+        a, acu = a_real(acu), acu + p * escala
+        out.append((a, a_real(acu - 1e-6), re.sub(r"^[^\w¿¡%$]+|[^\w%?!]+$", "", w)))
+    return out
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -129,10 +259,10 @@ def _eleven(texto, ruta, vid):
     r = requests.post(f"https://api.elevenlabs.io/v1/text-to-speech/{vid}/with-timestamps",
                       params={"output_format": "mp3_44100_128"},
                       headers={"xi-api-key": clave_eleven(), "Content-Type": "application/json"},
-                      json={"text": texto, "model_id": MODELO_ELEVEN,
-                            "voice_settings": {"stability": 0.38, "similarity_boost": 0.8, "style": 0.35,
+                      json={"text": texto, "model_id": _clave("ELEVENLABS_MODEL") or MODELO_ELEVEN,
+                            "voice_settings": {"stability": 0.35, "similarity_boost": 0.8, "style": 0.45,
                                                "use_speaker_boost": True, "speed": 1.06}},
-                      timeout=90)
+                      timeout=120)
     if r.status_code != 200:
         raise RuntimeError(f"ElevenLabs respondió {r.status_code}: {r.text[:160]}")
     d = r.json()
@@ -152,30 +282,93 @@ def _eleven(texto, ruta, vid):
         act, t1 = act + ch, b
     if act:
         palabras.append((t0, t1, act))
-    return [(a, b, re.sub(r"^[^\w¿¡%$]+|[^\w%?!]+$", "", w)) for a, b, w in palabras if re.search(r"\w", w)]
+    out = [(a, b, re.sub(r"^[^\w¿¡%$]+|[^\w%?!]+$", "", w)) for a, b, w in palabras if re.search(r"\w", w)]
+    return out or estimar_palabras(ruta, texto)
+
+
+@lru_cache(maxsize=1)
+def _modelo_gemini(clave: str) -> str:
+    """El modelo TTS más nuevo que ofrezca la cuenta (los nombres cambian seguido). GEMINI_TTS_MODEL lo fija a mano."""
+    fijo = _clave("GEMINI_TTS_MODEL")
+    if fijo:
+        return fijo
+    try:
+        import requests
+        r = requests.get("https://generativelanguage.googleapis.com/v1beta/models", params={"pageSize": 1000},
+                         headers={"x-goog-api-key": clave}, timeout=20)
+        nombres = [m["name"].split("/", 1)[-1] for m in r.json().get("models", []) if "tts" in m.get("name", "").lower()]
+
+        def orden(n):            # versión más alta primero; a igual versión, flash (rápida) antes que pro
+            v = re.search(r"gemini-(\d+(?:\.\d+)?)", n)
+            return (-(float(v.group(1)) if v else 0), "pro" in n, "lite" in n, n)
+        if nombres:
+            return sorted(nombres, key=orden)[0]
+    except Exception:  # noqa: BLE001
+        pass
+    return "gemini-2.5-flash-preview-tts"
+
+
+def _gemini(texto, ruta, vid):
+    import requests
+    clave = clave_gemini()
+    modelo = _modelo_gemini(clave)
+    r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent",
+                      headers={"x-goog-api-key": clave, "Content-Type": "application/json"},
+                      json={"contents": [{"parts": [{"text": f"{ESTILO}\n\nDi exactamente esto:\n{texto}"}]}],
+                            "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {
+                                "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": vid}}}}},
+                      timeout=180)
+    if r.status_code != 200:
+        raise RuntimeError(f"Gemini ({modelo}) respondió {r.status_code}: {r.text[:160]}")
+    parte = r.json()["candidates"][0]["content"]["parts"][0]["inlineData"]
+    rate = int((re.search(r"rate=(\d+)", parte.get("mimeType", "")) or [0, 24000])[1])
+    _a_mp3(_pcm_a_wav(base64.b64decode(parte["data"]), rate), ruta)
+    return estimar_palabras(ruta, texto)
+
+
+def _openai(texto, ruta, vid):
+    import requests
+    r = requests.post("https://api.openai.com/v1/audio/speech",
+                      headers={"Authorization": f"Bearer {clave_openai()}", "Content-Type": "application/json"},
+                      json={"model": _clave("OPENAI_TTS_MODEL") or "gpt-4o-mini-tts", "voice": vid, "input": texto,
+                            "instructions": ESTILO, "response_format": "mp3"},
+                      timeout=180)
+    if r.status_code != 200:
+        raise RuntimeError(f"OpenAI respondió {r.status_code}: {r.text[:160]}")
+    Path(ruta).write_bytes(r.content)
+    return estimar_palabras(ruta, texto)
+
+
+_NOMBRES = {"gemini": "Gemini (Google)", "eleven": "ElevenLabs", "openai": "OpenAI", "edge": "voz neuronal de Microsoft"}
 
 
 def sintetizar(texto, ruta, voz):
     """Genera el mp3. Devuelve (motor, palabras) o (None, []) con el motivo en `sintetizar.error`.
-    Si ElevenLabs falla (cupo agotado, sin red), prueba con la voz de Microsoft recomendada."""
+    Si la voz elegida falla (cupo agotado, clave mala, sin red), prueba con las otras de calidad y al final con Microsoft."""
     sintetizar.error = ""
-    motor, vid, ritmo, tono = resolver(voz)
+    motor, vid, a1, a2 = resolver(voz)
+    fns = {"gemini": (clave_gemini, lambda v: _gemini(texto, ruta, v), VOCES_GEMINI),
+           "eleven": (clave_eleven, lambda v: _eleven(texto, ruta, v), VOCES_ELEVEN),
+           "openai": (clave_openai, lambda v: _openai(texto, ruta, v), VOCES_OPENAI)}
     intentos = []
-    if motor == "eleven" and clave_eleven():
-        intentos.append(("ElevenLabs", lambda: _eleven(texto, ruta, vid)))
+    if motor in fns and fns[motor][0]():
+        intentos.append((motor, lambda: fns[motor][1](vid)))
+    for m, (clave, fn, cat) in fns.items():            # respaldo: otro motor de calidad con su primera voz
+        if m != motor and clave():
+            intentos.append((m, lambda fn=fn, cat=cat: fn(next(iter(cat.values()))[1])))
     if edge_disponible():
-        e_vid, e_r, e_t = (vid, ritmo, tono) if motor == "edge" else VOCES_EDGE[next(iter(VOCES_EDGE))][1:]
-        intentos.append(("voz neuronal de Microsoft", lambda: _edge(texto, ruta, e_vid, e_r, e_t)))
+        e_vid, e_r, e_t = (vid, a1, a2) if motor == "edge" else next(iter(VOCES_EDGE.values()))[1:]
+        intentos.append(("edge", lambda: _edge(texto, ruta, e_vid, e_r, e_t)))
     if not intentos:
-        sintetizar.error = "no hay motor de voz: instala edge-tts o configura ELEVENLABS_API_KEY"
+        sintetizar.error = "no hay motor de voz: configura GEMINI_API_KEY (u otra clave) o instala edge-tts"
         return None, []
-    for nombre, fn in intentos:
+    for m, fn in intentos:
         try:
             palabras = fn()
             if Path(ruta).exists() and Path(ruta).stat().st_size > 500:
-                return nombre, palabras
+                return _NOMBRES[m], palabras
         except Exception as e:  # noqa: BLE001
-            sintetizar.error += f"{nombre}: {str(e)[:140] or type(e).__name__}. "
+            sintetizar.error += f"{_NOMBRES[m]}: {str(e)[:140] or type(e).__name__}. "
     return None, []
 
 
@@ -191,7 +384,11 @@ _NUM = re.compile(r"^\d+([.,]\d+)?$")
 def palabras_pantalla(palabras):
     """Convierte lo que dijo la voz en lo que se lee en pantalla: «Scor Láin» → ScoreLine, «8 y medio» → 8,5,
     «60 por ciento» → 60 %, «3 coma 6» → 3,6. Cada entrada es (inicio, fin, PALABRA)."""
-    p = [(a, b, str(w)) for a, b, w in palabras if str(w).strip()]
+    p = []
+    for a, b, w in palabras:                  # edge-tts a veces junta dos palabras en un evento («3 coma»): se separan
+        partes = str(w).split()
+        for k, x in enumerate(partes):
+            p.append((a + (b - a) * k / len(partes), a + (b - a) * (k + 1) / len(partes), x))
     out, i = [], 0
     while i < len(p):
         a, b, w = p[i]

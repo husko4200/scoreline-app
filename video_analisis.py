@@ -1139,7 +1139,7 @@ def _selector_voz():
         return None
     a, b = st.columns([3, 1.1], vertical_alignment="bottom")
     etiqueta = a.selectbox("Voz", list(ops), key="vid_voz2",
-                           help="Las «conversacionales» y las de ElevenLabs suenan como una persona hablando, no como un traductor.")
+                           help="Gemini, ElevenLabs y OpenAI son voces de estudio (actúan el texto); las de Microsoft son el respaldo gratis.")
     elegida = ops[etiqueta]
     if VZ.clave_eleven():
         propia = st.text_input("ID de una voz de ElevenLabs (opcional)", key="vid_voz_id",
@@ -1147,9 +1147,11 @@ def _selector_voz():
                                help="En ElevenLabs › Voice Library, elige un narrador en español y copia su ID. Tiene prioridad.")
         if propia.strip():
             elegida = ("eleven", propia.strip(), "", "")
-    else:
-        st.caption("¿Quieres la voz más natural? Configura `ELEVENLABS_API_KEY` en los secrets y aparecen sus narradores. "
-                   "Para publicar videos de la marca, ElevenLabs exige un plan de pago (el gratuito no permite uso comercial).")
+    if not VZ.premium():
+        st.warning("Ahora solo están las voces de respaldo de Microsoft, que suenan menos humanas. Para la voz de locutor "
+                   "real, pon en los secrets de Streamlit una de estas claves (aparecen solas en esta lista): "
+                   "`GEMINI_API_KEY` (Google AI Studio; recomendada: muy natural y barata), `ELEVENLABS_API_KEY` u "
+                   "`OPENAI_API_KEY`.")
     if b.button("▶️ Escuchar", key="vid_voz_prueba", use_container_width=True):
         with st.spinner("Generando la muestra…"):
             audio, motor, err = _muestra_voz(elegida, VZ.MUESTRA)
@@ -1321,6 +1323,14 @@ def render():
                                format_func=lambda v: f"{v} s", help="30 s o menos funciona mejor para enganchar en TikTok y Reels.")
     cine = st.toggle("🎬 Efectos de cine (resplandor, grano, color)", True, key="vid_cine",
                      help="Da el acabado de motion graphics. Si lo apagas, el video se genera más rápido pero se ve más plano.")
+    m1, m2 = st.columns(2)
+    movimiento = m1.toggle("🎥 Cámara en movimiento", True, key="vid_mov",
+                           help="Golpes de zoom, giro y deriva continuos, latigazos con desenfoque entre escenas. Es lo que "
+                                "quita el aspecto de presentación.")
+    en_nube = os.path.exists("/mount/src")          # Streamlit Cloud: CPU compartida, 60 cuadros tardaría demasiado
+    fluido = m2.toggle("⚡ 60 cuadros por segundo", not en_nube, key="vid_60",
+                       help="Movimiento más suave. Tarda más del doble: unos 7 min en un PC para 30 s de video "
+                            "(en Streamlit Cloud bastante más).")
     escudos = st.toggle("Mostrar escudos oficiales", False, key="vid_escudos",
                         help="Apagado: cada equipo sale con su sigla y sus colores. Los logos son marcas registradas y un video "
                              "para redes es publicidad: actívalos solo si tienes autorización.")
@@ -1330,7 +1340,7 @@ def render():
     narrar = bool(narrar and voz)
 
     proyeccion = {"pts_v": pts_v, "pts_l": pts_l, "prob_l": prob_l or None} if pts_v > 0 and pts_l > 0 else None
-    datos = {"estilo": estilo, "proyeccion": proyeccion, "jugador": jugador_datos, "max_s": dur_max, "cine": cine, "narrar": narrar, "titulo": titulo, "detalle": detalle, "formato": FORMATOS[formato], "picks": picks, "explicacion": expl,
+    datos = {"estilo": estilo, "movimiento": movimiento, "fps": 60 if fluido else 30, "proyeccion": proyeccion, "jugador": jugador_datos, "max_s": dur_max, "cine": cine, "narrar": narrar, "titulo": titulo, "detalle": detalle, "formato": FORMATOS[formato], "picks": picks, "explicacion": expl,
              "confianza": confianza, "firma": firma, "jugadores": jugadores, "gancho": gancho, "cierre": cierre, "viral": viral, "fecha_datos": st.session_state.get("vid_datos_al", ""), "voz_map": st.session_state.get("vid_voz_map") or {}, "gancho_alt": st.session_state.get("vid_gancho_alt", ""),
              "visita": _info_equipo(por_nombre[vis], escudos) if vis in por_nombre else None,
              "local": _info_equipo(por_nombre[loc], escudos) if loc in por_nombre else None}
